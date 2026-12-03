@@ -66,8 +66,8 @@ test("skill folders Codex does not list are named", () => {
 });
 
 test("missing events are named", () => {
-  assert.deepEqual(missingCodexHookEvents(["userPromptSubmit", "preToolUse", "stop"]), []);
-  assert.deepEqual(missingCodexHookEvents([]), ["userPromptSubmit", "preToolUse", "stop"]);
+  assert.deepEqual(missingCodexHookEvents(["userPromptSubmit", "preToolUse", "stop"]), ["postToolUse", "sessionStart"]);
+  assert.deepEqual(missingCodexHookEvents([]), ["userPromptSubmit", "preToolUse", "postToolUse", "sessionStart", "stop"]);
 });
 
 // Asks a real Codex. It starts Codex's local app server and sends nothing to a
@@ -86,7 +86,57 @@ test("an installed Codex lists the hooks in the packaged plugin", { skip: proces
     // Every skill folder must reach Codex too; a skill Codex cannot list is never chosen.
     assert.deepEqual(missingCodexSkills({ pluginFolder: staged, skills: result.skills }), []);
     assert.ok(result.skills.includes("super-outer:edge-cases"));
+    assert.ok(result.skills.includes("super-outer:gearbox"));
   } finally {
     fs.rmSync(staged, { recursive: true, force: true });
   }
+});
+
+// This function runs as a standalone mock app server, written to a temporary executable.
+function serveFixture() {
+  const events = ["userPromptSubmit", "preToolUse", "postToolUse", "sessionStart", "stop"];
+  const mode = process.env.FIXTURE_MODE;
+  const hooks = events.map((eventName) => ({
+    eventName, enabled: true, trustStatus: "trusted", key: "super-outer@market:" + eventName,
+    sourcePath: process.env.FIXTURE_SOURCE,
+  }));
+  if (mode === "offline") process.exit(1);
+  if (mode === "foreign") hooks.forEach((hook) => { hook.sourcePath += "-elsewhere"; });
+  if (mode === "modified") hooks[3].trustStatus = "modified";
+  if (mode === "disabled") hooks[0].enabled = false;
+  if (mode === "unknown") delete hooks[0].trustStatus;
+  if (mode === "missing") hooks.pop();
+  const results = {
+    initialize: {},
+    "plugin/read": { plugin: { hooks: events.map((eventName) => ({ eventName })), skills: [] } },
+    "hooks/list": { data: [{ cwd: process.cwd(), hooks }] },
+  };
+  require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
+    const request = JSON.parse(line);
+    if (request.id) console.log(JSON.stringify({ id: request.id, result: results[request.method] }));
+  });
+}
+
+test("installed CLI checks current trust and enablement for the exact hook source", async (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "so-installed-check-"));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(folder, ".codex-plugin"));
+  fs.mkdirSync(path.join(folder, "hooks"));
+  fs.writeFileSync(path.join(folder, ".codex-plugin/plugin.json"), '{"name":"super-outer"}');
+  fs.writeFileSync(path.join(folder, "hooks/hooks.json"), '{}');
+  fs.writeFileSync(path.join(folder, "codex"), "#!" + process.execPath + "\n(" + serveFixture.toString() + ")();", { mode: 0o755 });
+  for (const mode of ["modified", "disabled", "foreign", "unknown", "missing", "offline", "trusted"]) {
+    const result = spawnSync(process.execPath, [path.join(root, "scripts/check-codex-hooks.mjs"), folder], {
+      env: { PATH: folder, FIXTURE_MODE: mode, FIXTURE_SOURCE: path.join(folder, "hooks/hooks.json") },
+      encoding: "utf8", timeout: 3000,
+    });
+    assert.equal(result.status, mode === "trusted" ? 0 : 1, mode + " " + result.stdout + result.stderr);
+    if (mode === "modified") assert.match(result.stderr, /sessionStart.*modified/);
+    if (mode === "trusted") assert.match(result.stdout, /execution.*unverified/i);
+  }
+  const silent = path.join(folder, "slow-codex");
+  fs.writeFileSync(silent, "#!" + process.execPath + "\nprocess.stdin.resume();", { mode: 0o755 });
+  const timeout = await readCodexPluginHooks({ pluginFolder: folder, installed: true, codex: silent, timeoutMs: 100 });
+  assert.equal(timeout.ran, false);
+  assert.match(timeout.reason, /in time/);
 });

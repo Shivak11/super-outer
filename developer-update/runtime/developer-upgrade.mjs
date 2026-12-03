@@ -7,9 +7,11 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const VERSION = "6.6.0";
+export const VERSION = "6.9.0";
 export const MARKETPLACE = "super-outer-developer-update";
-export const PAYLOAD_DIGEST = "41dd783e59fda8ada94bcc3cdefb7b46be850f1aeed68849c294f7653b924072";
+/** This runtime's rollback can undo one named install, including one that was cut off before it finished. */
+export const RECOVERS_NAMED_TRANSACTION = true;
+export const PAYLOAD_DIGEST = "b3669706be82ed7ba64a34d8ce6d5232a22eebd1d5caa8e946b221d9bf2d4d8b";
 const MINIMUM_NODE_MAJOR = 22;
 /**
  * The optional plugins that ship beside the core, keyed by plugin name. The
@@ -28,6 +30,7 @@ const SUPPORTED_PLATFORMS = Object.freeze(["darwin", "linux"]);
 const ROLE_FILES = Object.freeze([
   "benchmark-researcher.toml",
   "design-prototyper.toml",
+  "dimension-reviewer.toml",
   "experience-reviewer.toml",
   "failure-scout.toml",
   "independent-verifier.toml",
@@ -73,6 +76,12 @@ Before material engineering work, apply the installed Super-outer v4 guidance.
 - Do not repeat approval for unchanged scope. Keep source, CI, installation,
   runtime, and direct journey proof separate.`;
 const LEGACY_CODEX_BLOCK = /<super-outer-v4>[\s\S]*?<\/super-outer-v4>\s*/g;
+/**
+ * Codex skips hook scripts that changed until a person reviews them, and
+ * 6.7.0 was installed without anyone being told. Every receipt for a computer
+ * with Codex now says so in one line.
+ */
+export const CODEX_REVIEW_STEP = "Codex skips hook scripts that changed until you review them. Open Codex, type /hooks, review and trust the Super-outer entries, then start a new session.";
 
 const runtimeDirectory = path.dirname(fileURLToPath(import.meta.url));
 const defaultBundleRoot = path.dirname(runtimeDirectory);
@@ -809,7 +818,21 @@ export const verifyDeveloperUpgrade = async ({ home: requestedHome, bundleRoot =
   };
 };
 
-export const installDeveloperUpgrade = async ({ home: requestedHome, bundleRoot = defaultBundleRoot, yes = false, components: requestedComponents } = {}) => {
+/**
+ * `hostCheck`, when given, runs after the install has verified itself and says
+ * whether the hosts would run the hooks. It separates two things that used to
+ * be one: a real installation failure, which is rolled back like any other,
+ * and "installed, pending your review" (Codex has not yet been told to trust
+ * the changed hook scripts), which is a normal state and stays installed.
+ * It returns `{ outcome: "ok" | "pending-review" | "failed", reason }`; only
+ * "failed" rolls back.
+ *
+ * `onTransaction`, when given, is told `{ id, directory }` once every backup
+ * has been taken and before the first file or host is changed. A caller that
+ * keeps its own recovery record writes it then, so an install that is cut off
+ * part-way still names the backups that undo it.
+ */
+export const installDeveloperUpgrade = async ({ home: requestedHome, bundleRoot = defaultBundleRoot, yes = false, components: requestedComponents, hostCheck, onTransaction } = {}) => {
   assertRuntime();
   const home = resolveHome({ home: requestedHome, yes, mutation: true });
   const bundle = await loadBundle(bundleRoot);
@@ -825,7 +848,9 @@ export const installDeveloperUpgrade = async ({ home: requestedHome, bundleRoot 
   const savedNow = (() => { try { return readComponents(home); } catch { return null; } })();
   if (already.valid && JSON.stringify(savedNow) === JSON.stringify(components)) {
     writeLauncher(home);
-    return { ...already, installed: true, idempotent: true, transaction: null };
+    // Nothing changed, so there is nothing to roll back; the check still reports.
+    const hostCheckResult = hostCheck ? await hostCheck({ home, bundle, components, idempotent: true }) : null;
+    return { ...already, installed: true, idempotent: true, transaction: null, host_check: hostCheckResult };
   }
   const targets = managedTargets({ legacy, extra: foreignInstallTargets({ home, hostBefore }) });
   const configRoots = ["claude", "codex"]
@@ -833,6 +858,7 @@ export const installDeveloperUpgrade = async ({ home: requestedHome, bundleRoot 
     .map(hostConfigRelative);
   const transaction = prepareTransaction({ home, targets, configRoots });
   try {
+    if (onTransaction) await onTransaction({ id: transaction.id, directory: transaction.directory });
     createMissingHostConfigRoots({ home, record: transaction });
     const persistentMarketplace = targetPath(home, `.super-outer/developer-marketplace/${VERSION}`);
     removePath(persistentMarketplace);
@@ -885,6 +911,7 @@ export const installDeveloperUpgrade = async ({ home: requestedHome, bundleRoot 
       design_system_authority: "repository-native",
       guidance: guidanceApplied,
       cursor_touched: false,
+      ...(hostBefore.codex.present ? { codex_review_step: CODEX_REVIEW_STEP } : {}),
       rollback: "Run Roll Back Super-outer.command from the same unzipped package.",
     };
     atomicJson(targetPath(home, ".super-outer/developer-upgrade-receipt.json"), receipt);
@@ -896,6 +923,7 @@ export const installDeveloperUpgrade = async ({ home: requestedHome, bundleRoot 
       "Cursor was not read or changed.",
       `Recovery transaction: ${transaction.directory}`,
       "Restart Claude Code and Codex before the next task.",
+      ...(hostBefore.codex.present ? [CODEX_REVIEW_STEP] : []),
       "",
     ].join("\n"), 0o600);
     const completed = { ...transaction, status: "COMPLETED", completed_at: new Date().toISOString() };
@@ -905,17 +933,48 @@ export const installDeveloperUpgrade = async ({ home: requestedHome, bundleRoot 
     });
     const verification = await verifyDeveloperUpgrade({ home, bundleRoot, components });
     if (!verification.valid) throw new Error(`Final verification failed: ${verification.failures.join(", ")}`);
-    return { ...verification, installed: true, idempotent: false, transaction: transaction.id, receipt };
+    let hostCheckResult = null;
+    if (hostCheck) {
+      hostCheckResult = await hostCheck({ home, bundle, components, idempotent: false });
+      // Trust pending is not a failed install. Only a real fault undoes it.
+      if (hostCheckResult?.outcome === "failed") {
+        const failure = new Error(`The hosts would not run the installed hooks: ${hostCheckResult.reason || "no reason given"}`);
+        failure.hostCheck = hostCheckResult;
+        throw failure;
+      }
+    }
+    return { ...verification, installed: true, idempotent: false, transaction: transaction.id, receipt, host_check: hostCheckResult };
   } catch (error) {
     restoreTransaction({ home, record: transaction, status: "FAILED_ROLLED_BACK" });
     throw error;
   }
 };
 
-export const rollbackDeveloperUpgrade = async ({ home: requestedHome, bundleRoot = defaultBundleRoot, yes = false } = {}) => {
+/**
+ * Puts back what the latest install replaced. `transaction`, when given as
+ * `{ id, directory }`, names one install instead: an install that was cut off
+ * before it finished never became "the latest", and its record still says
+ * ACTIVE. Every backup was taken before its first change, so restoring them
+ * returns exactly the state from before it began.
+ */
+export const rollbackDeveloperUpgrade = async ({ home: requestedHome, bundleRoot = defaultBundleRoot, yes = false, transaction } = {}) => {
   assertRuntime();
   await loadBundle(bundleRoot);
   const home = resolveHome({ home: requestedHome, yes, mutation: true });
+  if (transaction) {
+    const id = String(transaction.id ?? "");
+    if (!/^[a-z0-9]+-[a-f0-9]+$/.test(id)) throw new Error("The interrupted install's recovery record has an unusable name.");
+    const directory = targetPath(home, `.super-outer/developer-upgrades/${id}`);
+    if (transaction.directory && path.resolve(transaction.directory) !== directory) throw new Error("The interrupted install's recovery record is not in this home folder.");
+    const recordFile = path.join(directory, "record.json");
+    if (!fs.existsSync(recordFile)) throw new Error("The interrupted install's recovery record is missing.");
+    const record = JSON.parse(fs.readFileSync(recordFile, "utf8"));
+    if (record.id !== id) throw new Error("The interrupted install's recovery record names another install.");
+    if (["ROLLED_BACK", "FAILED_ROLLED_BACK"].includes(record.status)) return { rolledBack: false, idempotent: true, transaction: id };
+    if (!["ACTIVE", "COMPLETED"].includes(record.status)) throw new Error(`The interrupted install is not recoverable from status ${record.status}.`);
+    restoreTransaction({ home, record: { ...record, directory }, status: "ROLLED_BACK" });
+    return { rolledBack: true, idempotent: false, transaction: id, restoredTargets: record.targets.length, legacyArchivesRetained: true, interrupted: record.status === "ACTIVE" };
+  }
   const latestFile = targetPath(home, ".super-outer/latest-developer-upgrade.json");
   if (!fs.existsSync(latestFile)) return { rolledBack: false, idempotent: true, reason: "No developer upgrade transaction was found." };
   const latest = JSON.parse(fs.readFileSync(latestFile, "utf8"));
@@ -948,6 +1007,7 @@ const plainResult = (command, result) => {
           "The repository's own design system remains authoritative.",
           "Cursor was not touched.",
           "Restart Claude Code and Codex before the next task.",
+          ...(result.hosts?.codex?.present ? [CODEX_REVIEW_STEP] : []),
         ].join("\n");
   }
   if (command === "verify") return result.valid

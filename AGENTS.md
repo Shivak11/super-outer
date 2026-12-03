@@ -17,12 +17,14 @@ UI/UX. Repository-native rules strengthen the general plugin; no company's
 taste becomes universal policy.
 
 Layout: `hooks/super-outer-hook.mjs` is the one hook every host runs; `src/`
-holds routing, the work record and Jev; `skills/super-outer/` is the skill with
+holds routing, the work record, Jev and the table of commands the hook stops
+(`critical-commands.mjs`); `skills/super-outer/` is the skill with
 its references, modules and failure-mode libraries; `skills/draw-system-diagram/`
 is the diagram skill that ships beside it; `skills/jev-opportunities/` and
 `skills/caveman-opportunities/` are the read-only finders for closed-decision
-LLM calls and machine-only text; `skills/edge-cases/` ranks the common ways a
-change can break; `adapters/cursor/` bridges
+LLM calls and machine-only text; `skills/agent-tool-review/` reviews the design
+of MCP servers and agent tools as the agent meets them; `skills/edge-cases/`
+ranks the common ways a change can break; `adapters/cursor/` bridges
 Cursor; `developer-update/` is the installer package; `optional/` holds the
 learning plugin.
 
@@ -104,13 +106,28 @@ Use one-line Conventional Commit subjects.
   Run it before every push.
 - The package is built from committed files. After a change to shipped files,
   commit, run `npm run -s sync:digest`, and commit the digest file it updates.
+  The command refuses while a new file is untracked: `git add` it first.
 - Speed tests (credential words, hook wait) fail when the machine is heavily
   loaded. Rerun the file alone before treating a failure as a regression.
 - Release: bump the version everywhere except history (`CHANGELOG.md`), add a
   CHANGELOG entry, sync the digest, then run `npm run verify`.
-- A change reaches people only when installed: `npm run -s setup -- --components
-  skills` (Claude Code and Codex), `npm run -s install:cursor` (Cursor keeps
-  its own runtime copy). Run each installed hook once.
+- CI also proves the hosts: it builds the bundle once, and the "Hosts" jobs
+  install that bundle into pinned Claude Code and Codex (`ci/host-versions.json`)
+  in throwaway homes and run `scripts/ci-hosts.mjs`. Run the same proof locally
+  with `npm run -s ci:hosts -- --scratch` before pushing a change to hooks, the
+  installer or doctor. It needs no key and makes no paid call.
+- A change reaches people only when installed, and every install comes from a
+  GitHub branch whose checks passed: push the branch, wait for CI, then
+  `npm run -s install:github -- --ref <branch> --components skills`
+  (Claude Code, Codex and Cursor where present). `npm run setup` refuses when
+  run by hand; `--from-local-dev` and a throwaway `--home` are for development
+  and tests only.
+- After an update that changes hook scripts, the owner reviews them once in
+  Codex: open Codex, type `/hooks`, review and trust the Super-outer entries,
+  start a new session. Until then the installer and `super-outer doctor`
+  report "installed, pending your review" (exit code 3), which is not a failed
+  install. Run `super-outer doctor` after every install; `--live` proves the
+  hooks run with one small prompt per host.
 
 ## Diagrams
 

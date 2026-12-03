@@ -84,7 +84,14 @@ test("journey map: the interview goes through every phase with the owner before 
   assert.match(text, /every phase that applies gets at least one question/);
   assert.match(text, /phases still to come/);
   assert.match(text, /outside the per-task question allowance/);
+  // 6.8: the wait has two branches. Without an authorised build nothing is
+  // built until the owner replies, and defaults do not change that.
+  assert.match(text, /^## Show the plan, then wait or proceed$/m);
   assert.match(text, /nothing is built until the owner\s+replies/i);
+  assert.match(text, /defaults replace answers, never the owner's look at the plan/);
+  // With one, the map is still shown and the authorised parts are built.
+  assert.match(text, /When the owner's request authorised the build, the map is still drafted and\s+shown/);
+  assert.match(text, /build the authorised parts in the same turn/);
   // The design terms are named once, for the agent. A question never uses them.
   assert.equal(count(text, /affordance/gi), 1, "affordance is named once");
   assert.equal(count(text, /signifier/gi), 1, "signifier is named once");

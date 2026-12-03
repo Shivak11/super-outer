@@ -14,8 +14,9 @@ test("CI checks the exact pull-request head on every supported platform and runt
   assert.match(workflow, /github\.event\.pull_request\.head\.sha \|\| github\.sha/);
   assert.match(workflow, /os: \[macos-latest, ubuntu-latest\]/);
   assert.doesNotMatch(workflow, /windows-latest/);
-  assert.equal((workflow.match(/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\.0\.1/g) || []).length, 2);
-  assert.equal((workflow.match(/actions\/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7\.0\.0/g) || []).length, 2);
+  // From 6.8 the bundle job and the three host jobs check out and set up Node as well.
+  assert.equal((workflow.match(/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\.0\.1/g) || []).length, 6);
+  assert.equal((workflow.match(/actions\/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7\.0\.0/g) || []).length, 6);
   assert.doesNotMatch(workflow, /uses:\s+[^\s]+@v\d+/);
   assert.match(workflow, /fetch-depth: 0/g);
   assert.match(workflow, /persist-credentials: false/g);

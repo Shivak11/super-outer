@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { approvalAllows, consumeApproval, issueApproval, recordUserTurn } from "../src/approval.mjs";
 import { collectGitEvidence, describeDeliveryFailures, verifyDeliveryEvidence } from "../src/git-evidence.mjs";
@@ -16,6 +17,13 @@ import { LEDGER_PATH, ledgerRouteLines, routeLedgerCheck } from "../src/sequenci
 import { readProjectFacts } from "../src/project-facts.mjs";
 import { sessionStartLine } from "../src/session-start.mjs";
 import { addCandidate } from "../src/eval-candidates.mjs";
+import { grantsBuild } from "../src/build-grant.mjs";
+import { waivesApproval } from "../src/approval-waiver.mjs";
+import { CONTEXT_BUDGET, budgetContext } from "../src/context-budget.mjs";
+import {
+  MONEY_REASON, commandName as readCommandName, commandWords as readCommandWords, criticalDeletion, handedCommands, knownToolFinding,
+  otherReadings, pushDeploys, pushIsPreview, pushRewritesProtectedBranch, sshHost,
+} from "../src/critical-commands.mjs";
 import { loadArchetypes, SEARCH_TERMS_BUDGET_MS, searchTerms } from "../src/archetypes.mjs";
 import {
   AFTER_JEV_RESERVE_MS, AFTER_SEARCH_RESERVE_MS, JEV_FLOOR_MS, SEARCH_FLOOR_MS, stepBudget,
@@ -387,20 +395,1098 @@ const destructiveGitOperation = (command) => {
   return false;
 };
 
-const criticalShellReason = (command) => {
-  const value = String(command || "").trim();
-  if (!value) return "";
-  if (destructiveGitOperation(value)) return "a destructive repository operation";
-  if (irreversibleRecursiveDeletion(value)) return "an irreversible recursive deletion";
-  const explicitlyProduction = /\bprod(?:uction)?\b/i.test(value);
+const REPOSITORY_REASON = "a destructive repository operation";
+const DELETION_REASON = "an irreversible recursive deletion";
+const INFRASTRUCTURE_REASON = "a destructive protected infrastructure, secret, or data operation";
+const REMOTE_DATABASE_REASON = "a reset or migration of a remote Supabase database";
+const DELIVERY_REASON = "a production publish, deployment, release, promotion, or migration";
+const AUTHORITY_REASON = "an identity, permission, or secrets change";
+// When one line holds several critical operations, the first of these is named.
+const CRITICAL_REASON_ORDER = [REPOSITORY_REASON, DELETION_REASON, INFRASTRUCTURE_REASON, REMOTE_DATABASE_REASON, MONEY_REASON, DELIVERY_REASON, AUTHORITY_REASON];
+
+// `context` is where the word "production" may stand. It is the whole command
+// line, so `cd prod && terraform destroy` is still read as production work.
+const protectedInfrastructureOperation = (value, context = value) => {
+  const explicitlyProduction = /\bprod(?:uction)?\b/i.test(context);
   const destructiveCloud = /\baws\s+(?:rds\s+delete-db-instance|dynamodb\s+delete-table|secretsmanager\s+delete-secret|iam\s+delete-\S+)\b/i.test(value);
   const protectedKubernetes = /\bkubectl\b[^\n;&|]*\bdelete\s+(?:secret|clusterrole|clusterrolebinding|role|rolebinding)\b/i.test(value);
   const protectedSqlData = /\b(?:drop\s+(?:database|schema|table)|truncate\s+table)\s+(?:if\s+exists\s+)?(?:["'`]?)(?:customer|user|private|personal|company|payment|production|prod|pii|phi)[a-z0-9_.-]*/i.test(value);
   const productionInfrastructure = explicitlyProduction && /\b(?:terraform\s+destroy|kubectl\b[^\n;&|]*\bdelete\s+(?:namespace|persistentvolume|persistentvolumeclaim)|(?:drop\s+(?:database|schema|table)|truncate\s+table))\b/i.test(value);
-  if (destructiveCloud || protectedKubernetes || protectedSqlData || productionInfrastructure) return "a destructive protected infrastructure, secret, or data operation";
-  if (/\b(?:npm\s+publish|gh\s+release\s+create|(?:deploy|release|publish|promote|migrate)(?:ctl)?\b.*\bprod(?:uction)?\b)\b/i.test(value)) return "a production publish, deployment, release, promotion, or migration";
-  if (/\b(?:aws\s+iam\s+(?:create|delete|update|attach|detach|put|remove|add|change|reset|set|tag|untag)\S*|aws\s+secretsmanager\s+(?:create|delete|put|update|rotate|cancel)\S*|gcloud\s+\S*(?:iam|secrets)\S*\s+(?:add|remove|set|create|delete|destroy|disable|enable)|az\s+(?:role|keyvault)\s+(?:create|delete|update|set|remove))\b/i.test(value)) return "an identity, permission, or secrets change";
+  return destructiveCloud || protectedKubernetes || protectedSqlData || productionInfrastructure;
+};
+const productionDeliveryText = (value) => /\b(?:npm\s+publish|gh\s+release\s+create|(?:deploy|release|publish|promote|migrate)(?:ctl)?\b.*\bprod(?:uction)?\b)\b/i.test(value);
+const authorityChangeText = (value) => /\b(?:aws\s+iam\s+(?:create|delete|update|attach|detach|put|remove|add|change|reset|set|tag|untag)\S*|aws\s+secretsmanager\s+(?:create|delete|put|update|rotate|cancel)\S*|gcloud\s+\S*(?:iam|secrets)\S*\s+(?:add|remove|set|create|delete|destroy|disable|enable)|az\s+(?:role|keyvault)\s+(?:create|delete|update|set|remove))\b/i.test(value);
+
+// The reading used before 6.8: one pass over the whole line. It answers for a
+// line the parser below could not read, where it must stop more, never less.
+// So it also knows, by their words alone, the two operations only the parser
+// recognises: a Supabase database reset or push, whose target it cannot read
+// and which therefore stays blocked, and `vercel --prod`.
+const wholeLineCriticalReason = (command) => {
+  const value = String(command || "").trim();
+  if (!value) return "";
+  if (destructiveGitOperation(value)) return REPOSITORY_REASON;
+  if (irreversibleRecursiveDeletion(value)) return DELETION_REASON;
+  if (protectedInfrastructureOperation(value)) return INFRASTRUCTURE_REASON;
+  if (/\bsupabase\b[^\n;&|]*\bdb\s+(?:reset|push)\b/i.test(value)) return REMOTE_DATABASE_REASON;
+  if (productionDeliveryText(value) || /\bvercel\b[^\n;&|]*\s--prod\b/i.test(value)) return DELIVERY_REASON;
+  if (authorityChangeText(value)) return AUTHORITY_REASON;
   return "";
+};
+
+/**
+ * From 6.8 the critical classifier reads a command line as a shell runs it:
+ * as separate invocations, each judged on its own words. Before, one pattern
+ * ran over the whole line. `npm publish --help` was stopped, a commit whose
+ * message said "deploy to production" was stopped, and nothing could tell
+ * `npm publish --dry-run && vercel deploy --prod` from a dry run.
+ *
+ * parseShell splits on && || ; | & and newlines, keeps quoted text whole,
+ * follows $( ), backticks and <( ) into the commands they run, and sets a
+ * heredoc body beside the command that reads it. It expands no variable and
+ * no glob.
+ *
+ * Text a shell expands is read for the commands it runs before anything is
+ * called text: a double-quoted string, the inside of ${ } and $(( )), and the
+ * body of a heredoc whose delimiter was not quoted. A quoted delimiter
+ * (<<'EOF', <<"EOF", <<\EOF) keeps the body exactly as written, and the
+ * heredoc records which of the two it was.
+ *
+ * An unclosed quote, or nesting past the limit, makes the line inconclusive:
+ * reading stops there, without descending further, and the caller judges the
+ * line whole.
+ *
+ * A word records whether any part of it was quoted and whether part of it
+ * comes from a substitution, so a flag counts only when it was typed bare.
+ */
+const SHELL_NESTING_LIMIT = 6;
+// A word records whether a pattern character in it was typed bare
+// (`patternBare`) or in quotes (`patternQuoted`): `rm -rf .g*` names every
+// match, `rm -rf '.g*'` names one file.
+const PATTERN_CHARACTERS = "*?[{";
+
+const parseShell = (source) => {
+  // One failure anywhere makes the whole line inconclusive, and every loop stops.
+  const state = { failed: false, backticks: 0 };
+  const fail = () => { state.failed = true; };
+
+  const reader = (text) => {
+    const src = text;
+    let index = 0;
+
+    // The list that starts at `start` and ends at `close`, one level down.
+    // At the limit nothing is read: the line is inconclusive.
+    const listFrom = (start, close, depth) => {
+      index = start;
+      if (depth >= SHELL_NESTING_LIMIT) { fail(); return []; }
+      if (close === "`") state.backticks += 1;
+      const pipelines = parseList(close, depth + 1);
+      if (close === "`") state.backticks -= 1;
+      return pipelines;
+    };
+
+    const parseList = (terminator, depth) => {
+      const pipelines = [];
+      const heredocs = [];
+      let pipeline = [];
+      let invocation = null;
+      let word = null;
+      const open = () => (invocation ??= { start: index, text: "", words: [], nested: [], heredocs: [] });
+      const touch = () => { open(); return (word ??= { value: "", quoted: false, dynamic: false }); };
+      // The word after `>`, `<` or `<<<` is where output goes or input comes
+      // from, and a number straight before one (`2>`) is a file descriptor.
+      // Neither is an argument of the command, so they are marked.
+      let redirects = false;
+      const closeWord = () => {
+        if (!word) return;
+        if (redirects) { word.redirect = true; if (redirects === "herestring") word.herestring = true; redirects = false; }
+        invocation.words.push(word);
+        word = null;
+      };
+      const closeInvocation = (end) => {
+        closeWord();
+        redirects = false;
+        if (!invocation) return;
+        invocation.text = src.slice(invocation.start, end).trim();
+        if (invocation.words.length) pipeline.push(invocation);
+        invocation = null;
+      };
+      const closePipeline = (end) => {
+        closeInvocation(end);
+        if (pipeline.length) pipelines.push({ invocations: pipeline });
+        pipeline = [];
+      };
+      // The commands inside $( ), backticks and <( ) run whatever the outer
+      // command is, so they are kept beside the invocation that holds them.
+      // `$((` is read the same way: as arithmetic its words name no command,
+      // and as a substitution holding a subshell its commands are found.
+      const substitution = (close) => {
+        const current = touch();
+        current.dynamic = true;
+        current.value += "$()";
+        const owner = invocation;
+        owner.nested.push(...listFrom(index, close, depth));
+      };
+
+      while (index < src.length && !state.failed) {
+        const char = src[index];
+        const next = src[index + 1];
+        if (terminator && char === terminator) {
+          closePipeline(index);
+          index += 1;
+          return pipelines;
+        }
+        if (char === "\\") {
+          if (next === "\n") { index += 2; continue; }
+          if (next === undefined) { index += 1; continue; }
+          // Inside backticks an escaped backtick opens another command.
+          if (next === "`" && state.backticks) { fail(); break; }
+          const current = touch();
+          current.value += next;
+          current.quoted = true;
+          if (PATTERN_CHARACTERS.includes(next)) current.patternQuoted = true;
+          index += 2;
+          continue;
+        }
+        if (char === "'") {
+          const close = src.indexOf("'", index + 1);
+          if (close < 0) { fail(); break; }
+          const current = touch();
+          current.value += src.slice(index + 1, close);
+          current.quoted = true;
+          if (/[*?[{]/.test(src.slice(index + 1, close))) current.patternQuoted = true;
+          index = close + 1;
+          continue;
+        }
+        if (char === '"') {
+          const current = touch();
+          current.quoted = true;
+          index += 1;
+          let closed = false;
+          while (index < src.length && !state.failed) {
+            const inner = src[index];
+            if (inner === "\\") {
+              const escaped = src[index + 1];
+              if (escaped === undefined) break;
+              if (escaped === "`" && state.backticks) { fail(); break; }
+              if (escaped !== "\n") current.value += /["\\$`]/.test(escaped) ? escaped : `\\${escaped}`;
+              index += 2;
+              continue;
+            }
+            if (inner === '"') { closed = true; index += 1; break; }
+            if (inner === "$" && src[index + 1] === "(") { index += 2; substitution(")"); continue; }
+            if (inner === "`") { index += 1; substitution("`"); continue; }
+            current.value += inner;
+            if (PATTERN_CHARACTERS.includes(inner)) current.patternQuoted = true;
+            index += 1;
+          }
+          if (!closed) fail();
+          continue;
+        }
+        if (char === "`") { index += 1; substitution("`"); continue; }
+        if (char === "$" && next === "(") { index += 2; substitution(")"); continue; }
+        if (char === "$" && next === "{") {
+          const close = src.indexOf("}", index + 2);
+          if (close < 0) { fail(); break; }
+          const current = touch();
+          current.value += src.slice(index, close + 1);
+          current.dynamic = true;
+          // `${name:-$(command)}` runs the command.
+          invocation.nested.push(...expansionsIn(src.slice(index + 2, close), depth));
+          index = close + 1;
+          continue;
+        }
+        if (char === "<" || char === ">") {
+          if (next === "(") { index += 2; substitution(")"); continue; }
+          if (char === "<" && next === "<" && src[index + 2] !== "<") {
+            index += 2;
+            const strip = src[index] === "-";
+            if (strip) index += 1;
+            while (src[index] === " " || src[index] === "\t") index += 1;
+            let delimiter = "";
+            // Any quoting in the delimiter stops the shell expanding the body.
+            let quoted = false;
+            while (index < src.length && !/[\s;&|<>()]/.test(src[index])) {
+              const mark = src[index];
+              if (mark === "'" || mark === '"') {
+                const close = src.indexOf(mark, index + 1);
+                if (close < 0) { fail(); break; }
+                delimiter += src.slice(index + 1, close);
+                quoted = true;
+                index = close + 1;
+                continue;
+              }
+              if (mark === "\\") { delimiter += src[index + 1] ?? ""; quoted = true; index += 2; continue; }
+              delimiter += mark;
+              index += 1;
+            }
+            closeWord();
+            if (delimiter) heredocs.push({ owner: open(), delimiter, strip, expands: !quoted });
+            else fail();
+            continue;
+          }
+          if (word && /^\d+$/.test(word.value) && !word.quoted && !word.dynamic) word.redirect = true;
+          closeWord();
+          open();
+          redirects = char === "<" && next === "<" ? "herestring" : true;
+          index += char === "<" && next === "<" ? 3 : 1;
+          continue;
+        }
+        if (char === "&") {
+          if (next === "&") { closePipeline(index); index += 2; continue; }
+          // `2>&1` and `&>file` are redirections, not a background job.
+          if (src[index - 1] === ">" || src[index - 1] === "<" || next === ">") { closeWord(); index += 1; continue; }
+          closePipeline(index);
+          index += 1;
+          continue;
+        }
+        if (char === "|") {
+          if (next === "|") { closePipeline(index); index += 2; continue; }
+          closeInvocation(index);
+          index += next === "&" ? 2 : 1;
+          continue;
+        }
+        if (char === ";") { closePipeline(index); index += 1; continue; }
+        if (char === "\n") {
+          closePipeline(index);
+          index += 1;
+          while (heredocs.length && !state.failed) {
+            const { owner, delimiter, strip, expands } = heredocs.shift();
+            const lines = [];
+            while (index < src.length) {
+              const end = src.indexOf("\n", index);
+              const line = src.slice(index, end < 0 ? src.length : end);
+              index = end < 0 ? src.length : end + 1;
+              if ((strip ? line.replace(/^\t+/, "") : line) === delimiter) break;
+              lines.push(line);
+            }
+            const body = lines.join("\n");
+            // `expands` is false for a quoted delimiter: the body is text and
+            // runs nothing. Otherwise the commands it runs are kept with it.
+            owner.heredocs.push({ text: body, expands, nested: expands ? expansionsIn(body, depth) : [] });
+          }
+          continue;
+        }
+        if (char === "(") {
+          closePipeline(index);
+          // A subshell keeps its own directory, so its edges are marked.
+          pipelines.push({ marker: "open" }, ...listFrom(index + 1, ")", depth), { marker: "close" });
+          continue;
+        }
+        if (char === ")") { closePipeline(index); index += 1; continue; }
+        if (char === "#" && !word && (index === 0 || /[\s;&|()]/.test(src[index - 1]))) {
+          const end = src.indexOf("\n", index);
+          closeWord();
+          index = end < 0 ? src.length : end;
+          continue;
+        }
+        if (char === " " || char === "\t" || char === "\r") { closeWord(); index += 1; continue; }
+        const current = touch();
+        current.value += char;
+        if (PATTERN_CHARACTERS.includes(char)) current.patternBare = true;
+        index += 1;
+      }
+      closePipeline(src.length);
+      if (terminator) fail();
+      return pipelines;
+    };
+
+    return { parseList, listFrom, position: () => index };
+  };
+
+  // The commands a shell runs from text it expands without splitting it into
+  // commands: the body of an unquoted heredoc and the inside of ${ }. There a
+  // backslash keeps the next character as written, and nothing else does:
+  // quotation marks in a heredoc body do not stop `$(...)` from running.
+  const expansionsIn = (text, depth) => {
+    const found = [];
+    if (!/[$`]/.test(text)) return found;
+    const inner = reader(text);
+    let at = 0;
+    while (at < text.length && !state.failed) {
+      const char = text[at];
+      if (char === "\\") { at += 2; continue; }
+      const opener = char === "`" ? 1 : (char === "$" && text[at + 1] === "(" ? 2 : 0);
+      if (!opener) { at += 1; continue; }
+      found.push(...inner.listFrom(at + opener, opener === 1 ? "`" : ")", depth));
+      at = inner.position();
+    }
+    return found;
+  };
+
+  const pipelines = reader(String(source ?? "")).parseList("", 0);
+  return { pipelines, failed: state.failed };
+};
+
+// The words of the command itself: past `NAME=value` settings and past a
+// launcher such as sudo or npx, which runs the command that follows it.
+const LAUNCHER_COMMANDS = new Set(["sudo", "doas", "command", "exec", "time", "nohup", "env", "npx", "bunx"]);
+const commandWords = (invocation) => {
+  const { words } = invocation;
+  let index = 0;
+  const pastSettings = () => { while (index < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index].value)) index += 1; };
+  pastSettings();
+  while (index < words.length && !words[index].quoted && LAUNCHER_COMMANDS.has(words[index].value)) {
+    index += 1;
+    while (index < words.length && words[index].value.startsWith("-")) index += 1;
+    pastSettings();
+  }
+  return words.slice(index);
+};
+const commandName = (words) => (words[0] && !words[0].dynamic ? path.basename(words[0].value) : "");
+
+// A flag counts when it was typed bare, before any `--`. In quotes, or built
+// by a substitution, it is not that flag.
+const typedFlag = (words, ...flags) => {
+  for (const word of words) {
+    if (word.value === "--" && !word.quoted) return false;
+    if (!word.quoted && !word.dynamic && flags.includes(word.value)) return true;
+  }
+  return false;
+};
+// `--help`, `-h` and `--dry-run` exempt the invocation that carries them. Typed
+// straight after another option, the flag may be that option's value:
+// `gh release create v1 --title --help` makes a release titled "--help". So it
+// counts only after a plain word or an option known to take no value.
+const VALUELESS_OPTIONS = new Set([
+  "--help", "-h", "--dry-run", "--linked", "--local", "--remote", "--include-all", "--include-roles", "--include-seed",
+  "--skip-vault", "--debug", "--yes", "-y", "--draft", "--prerelease", "--latest", "--generate-notes", "--verify-tag",
+  "--json", "--verbose", "--force", "--ignore-scripts", "--provenance",
+  // vercel
+  "--prod", "--prebuilt", "--public", "--logs", "--no-wait", "--skip-domain", "--confirm", "--no-color"
+]);
+const exemptingFlag = (words, ...flags) => {
+  let previous = null;
+  for (const word of words) {
+    if (word.value === "--" && !word.quoted) return false;
+    const mayBeValue = previous && previous.value.startsWith("-") && !previous.value.includes("=") && !VALUELESS_OPTIONS.has(previous.value);
+    if (!mayBeValue && !word.quoted && !word.dynamic && flags.includes(word.value)) return true;
+    previous = word;
+  }
+  return false;
+};
+const positionalValues = (words) => words.filter((word) => !word.value.startsWith("-")).map((word) => word.value);
+
+const gitCommand = (words) => {
+  let index = 1;
+  const directories = [];
+  let detached = false;
+  let configured = false;
+  while (index < words.length) {
+    const { value } = words[index];
+    if (value === "-C" && words[index + 1]) { directories.push(words[index + 1]); index += 2; continue; }
+    if ((value === "--git-dir" || value === "--work-tree") && words[index + 1]) { detached = true; index += 2; continue; }
+    if (/^--(?:git-dir|work-tree)=/.test(value)) { detached = true; index += 1; continue; }
+    if (value === "-c" && words[index + 1]) { configured = true; index += 2; continue; }
+    if (["--no-pager", "--paginate", "-p", "-P", "--no-optional-locks", "--literal-pathspecs"].includes(value)) { index += 1; continue; }
+    break;
+  }
+  return { subcommand: words[index]?.value || "", args: words.slice(index + 1), directories, detached, configured };
+};
+
+/**
+ * Commands that only print, read, search or file text away, and the ordinary
+ * delivery steps the skill says never need approval: commits, pull requests,
+ * issues and CI runs. Their words name no action, so `printf 'npm publish'`,
+ * `grep -rn "deploy to production" docs`, `mkdir deploy/production` and a
+ * commit message about a release are not critical. The commands a
+ * substitution runs inside them are judged separately, and the exemption
+ * holds only while every command in the pipeline is of this kind:
+ * `printf 'npm publish' | sh` is read in full.
+ */
+const TEXT_ONLY_COMMANDS = new Set([
+  "echo", "printf", "cat", "head", "tail", "ls", "pwd", "stat", "wc", "grep", "egrep", "fgrep", "diff",
+  "cd", "tee", "sort", "uniq", "cut", "tr", "true", ":", "test", "[", "mkdir", "touch", "chmod", "cp", "mv"
+]);
+const ORDINARY_GIT_SUBCOMMANDS = new Set([
+  "add", "commit", "tag", "checkout", "switch", "restore", "stash", "merge", "cherry-pick", "revert",
+  "fetch", "pull", "mv", "status", "log", "diff", "show"
+]);
+const ORDINARY_GH_GROUPS = new Set(["pr", "issue", "run"]);
+const textOnlyInvocation = (invocation) => {
+  const words = commandWords(invocation);
+  const name = commandName(words);
+  if (TEXT_ONLY_COMMANDS.has(name)) return true;
+  // What the hook already treats as read-only on its own: find, sed -n, rg, git log.
+  if (readOnlyShell(invocation.text)) return true;
+  if (name === "git") {
+    const { subcommand, args, configured } = gitCommand(words);
+    return !configured && ORDINARY_GIT_SUBCOMMANDS.has(subcommand)
+      && !args.some((word) => /^--(?:exec|upload-pack|receive-pack)(?:=|$)/.test(word.value));
+  }
+  if (name === "gh") return ORDINARY_GH_GROUPS.has(words[1]?.value);
+  return false;
+};
+
+/**
+ * `git clean` on ignored build output only. The targets must be named, must
+ * sit in a folder with a build-output name, and git itself must report every
+ * one of them ignored in the worktree the command runs in. `.env` is ignored
+ * too, and losing it is not harmless, which is why the name is checked first.
+ * Git is asked once, and only when every target has passed the name check.
+ */
+const BUILD_OUTPUT_NAMES = new Set([
+  "dist", "build", "out", "target", "coverage", "node_modules", ".next", ".nuxt", ".turbo", ".cache",
+  ".parcel-cache", ".svelte-kit", ".output", ".vite", "__pycache__", ".pytest_cache", "storybook-static"
+]);
+const GIT_CHECK_TIMEOUT_MS = 2000;
+const cleansOnlyIgnoredBuildOutput = ({ args, directories, detached }, directory) => {
+  if (detached || !directory || directories.some((word) => word.dynamic)) return false;
+  const separator = args.findIndex((word) => word.value === "--" && !word.quoted);
+  const options = separator < 0 ? args : args.slice(0, separator);
+  if (options.some((word) => word.value === "-e" || word.value.startsWith("--exclude"))) return false;
+  const targets = separator < 0 ? options.filter((word) => !word.value.startsWith("-")) : args.slice(separator + 1);
+  if (!targets.length) return false;
+  const plain = (value) => value.replace(/\/+$/, "");
+  for (const word of targets) {
+    const target = plain(word.value);
+    if (word.dynamic || !/^[A-Za-z0-9._/-]+$/.test(target) || target.startsWith("/") || target.startsWith("-")) return false;
+    const segments = target.split("/");
+    if (segments.includes("..") || !segments.some((segment) => BUILD_OUTPUT_NAMES.has(segment))) return false;
+  }
+  const worktree = directories.reduce((current, word) => path.resolve(current, word.value), directory);
+  const result = spawnSync("git", ["-C", worktree, "check-ignore", "--", ...targets.map((word) => word.value)], {
+    encoding: "utf8", timeout: GIT_CHECK_TIMEOUT_MS, stdio: ["ignore", "pipe", "ignore"]
+  });
+  if (result.status !== 0) return false;
+  const ignored = new Set(String(result.stdout || "").split("\n").map((line) => plain(line.trim())).filter(Boolean));
+  return targets.every((word) => ignored.has(plain(word.value)));
+};
+
+// The preview flag of `git push`, typed bare in that invocation: `--dry-run`,
+// `-n`, or -n inside a cluster such as -nf. It does not count after `--`, nor
+// as the value of an option: `-o --dry-run` and `-on` both send a push option.
+const GIT_PUSH_VALUE_OPTIONS = /^(?:--(?:push-option|repo|receive-pack|exec)|-[a-zA-Z]*o)$/;
+const gitPushPreview = (args) => {
+  let previous = null;
+  for (const word of args) {
+    if (word.value === "--" && !word.quoted) return false;
+    const mayBeValue = previous && GIT_PUSH_VALUE_OPTIONS.test(previous.value);
+    if (!mayBeValue && !word.quoted && !word.dynamic && (word.value === "--dry-run" || /^-[a-np-zA-Z]*n[a-zA-Z]*$/.test(word.value))) return true;
+    previous = word;
+  }
+  return false;
+};
+
+const destructiveGitCommand = (words, directory) => {
+  const command = gitCommand(words);
+  const values = command.args.map((word) => word.value);
+  if (command.subcommand === "reset") return values.includes("--hard");
+  if (command.subcommand === "branch") {
+    const at = values.findIndex((value) => /^-D$/i.test(value));
+    return at >= 0 && values.slice(at + 1).some((value) => /^(?:main|master|production|prod|release)\b/i.test(value));
+  }
+  if (command.subcommand === "push") {
+    // `git push --dry-run` (or -n) reports what would be sent and sends nothing.
+    if (gitPushPreview(command.args)) return false;
+    const joined = values.join(" ");
+    const rewritesHistory = /--force(?:-with-lease)?\b|--delete\b|(?:^|\s):\S+/.test(joined)
+      || /(?:^|\s)(?:-[a-zA-Z]*[fd][a-zA-Z]*|\+\S+)(?=\s|$)/.test(joined);
+    const protectedTarget = /(?:^|[\s/:+])(?:main|master|production|prod|release)(?:$|\s)/i.test(joined);
+    return rewritesHistory && protectedTarget;
+  }
+  if (command.subcommand === "clean") {
+    const shortFlags = values.filter((value) => /^-[a-zA-Z]+$/.test(value)).join("");
+    const dryRun = values.includes("--dry-run") || /n/i.test(shortFlags);
+    const forced = values.includes("--force") || /f/i.test(shortFlags);
+    const broad = /[dx]/i.test(shortFlags);
+    return !dryRun && forced && broad && !cleansOnlyIgnoredBuildOutput(command, directory);
+  }
+  return false;
+};
+
+/**
+ * `supabase db reset` and `supabase db push`. Either is critical when it is
+ * aimed at a remote project: `--linked`, `--remote`, a `--db-url` that is not
+ * on this computer, or a bare `db push` in a linked checkout, which the CLI
+ * sends to the linked project. A local target, `--help` and
+ * `db push --dry-run` are not.
+ *
+ * The target is what an approval is bound to, so it names the project and the
+ * database, never a hostname alone and never a password:
+ *
+ * - a linked checkout: the project reference in supabase/.temp/project-ref;
+ * - a Supabase address: `<project reference>/<database>`. The reference is in
+ *   the hostname of a direct address (db.<reference>.supabase.co) and in the
+ *   username of a pooler address (postgres.<reference>@...pooler.supabase.com),
+ *   where one hostname serves every project in a region;
+ * - any other address: `<user>@<host>:<port>/<database>`.
+ *
+ * A target that cannot be read, or that reads two ways, is left empty. An
+ * approval can never be matched to an empty target, and the stop says the
+ * target is unclear.
+ */
+const LOCAL_DATABASE_HOST = /^(?:localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[?::1\]?|host\.docker\.internal)$/i;
+const PROJECT_REFERENCE = /^[a-z0-9]{8,40}$/;
+// Parameters that do not change which server or database an address reaches.
+// Any other one (host, port, user, dbname, service, ...) may redirect it, so
+// an address carrying one is neither local nor identified.
+const INERT_ADDRESS_PARAMETERS = new Set(["sslmode", "sslrootcert", "connect_timeout", "application_name", "pgbouncer", "target_session_attrs"]);
+const UNIDENTIFIED_DATABASE = Object.freeze({ local: false, target: "" });
+const databaseAddress = (word) => {
+  if (!word || word.dynamic || /[$`]/.test(word.value)) return UNIDENTIFIED_DATABASE;
+  let host; let port; let user; let database; let parameters;
+  try {
+    const url = new URL(word.value);
+    if (!/^postgres(?:ql)?:$/i.test(url.protocol)) return UNIDENTIFIED_DATABASE;
+    host = url.hostname.toLowerCase();
+    port = url.port || "5432";
+    user = decodeURIComponent(url.username);
+    database = decodeURIComponent(url.pathname.replace(/^\//, ""));
+    parameters = [...url.searchParams];
+  } catch { return UNIDENTIFIED_DATABASE; }
+  let optionReference = "";
+  for (const [name, value] of parameters) {
+    if (INERT_ADDRESS_PARAMETERS.has(name)) continue;
+    // The pooler also accepts the project as `options=reference=<reference>`.
+    const reference = name === "options" && !optionReference ? value.match(/^reference=([a-z0-9]{8,40})$/)?.[1] : "";
+    if (!reference) return UNIDENTIFIED_DATABASE;
+    optionReference = reference;
+  }
+  if (!/^(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])$/.test(host)) return UNIDENTIFIED_DATABASE;
+  if (LOCAL_DATABASE_HOST.test(host)) return optionReference ? UNIDENTIFIED_DATABASE : { local: true, target: "" };
+  // Lower case only: recorded destinations are compared without regard to case.
+  if (!/^[a-z0-9_][a-z0-9_.-]{0,62}$/.test(database)) return UNIDENTIFIED_DATABASE;
+  const hostReference = host.match(/^db\.([a-z0-9]{8,40})\.supabase\.co$/)?.[1] || "";
+  if (hostReference || /(?:^|\.)pooler\.supabase\.com$/.test(host)) {
+    const userReference = user.match(/^[a-z0-9_-]+\.([a-z0-9]+)$/)?.[1] || "";
+    const references = new Set([hostReference, userReference, optionReference].filter(Boolean));
+    const [reference] = references;
+    // No project named, or two different ones: the target is ambiguous.
+    if (references.size !== 1 || !PROJECT_REFERENCE.test(reference)) return UNIDENTIFIED_DATABASE;
+    return { local: false, target: `${reference}/${database}` };
+  }
+  if (optionReference || !/^[a-z0-9_][a-z0-9_.-]{0,62}$/.test(user)) return UNIDENTIFIED_DATABASE;
+  return { local: false, target: `${user}@${host}:${port}/${database}` };
+};
+
+// The link file holds one short reference. It is read only when it is a
+// regular file of at most this size that resolves to a place inside the
+// project: a named pipe would hold the hook until the host gave up, and a
+// link leading elsewhere would have the hook read a file it has no business
+// reading. Anything else at that path counts as a link that cannot be read.
+const PROJECT_REFERENCE_MAX_BYTES = 256;
+const readProjectReference = (file, project) => {
+  let descriptor;
+  try {
+    const real = fs.realpathSync(file);
+    const home = fs.realpathSync(project);
+    if (!real.startsWith(`${home}${path.sep}`)) return "";
+    // Opening without waiting returns at once for a pipe, which is then refused.
+    descriptor = fs.openSync(real, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK || 0) | (fs.constants.O_NOFOLLOW || 0));
+    const stats = fs.fstatSync(descriptor);
+    if (!stats.isFile() || stats.size > PROJECT_REFERENCE_MAX_BYTES) return "";
+    const buffer = Buffer.alloc(PROJECT_REFERENCE_MAX_BYTES);
+    const length = fs.readSync(descriptor, buffer, 0, buffer.length, 0);
+    const reference = buffer.toString("utf8", 0, length).trim();
+    return /^[a-z0-9]{8,40}$/i.test(reference) ? reference : "";
+  } catch {
+    return "";
+  } finally {
+    if (descriptor !== undefined) { try { fs.closeSync(descriptor); } catch {} }
+  }
+};
+// `linked` is true when a link file is there at all, readable or not: the
+// CLI may still follow it, so a bare `db push` is then a remote push whose
+// target is unclear, not a local one.
+const supabaseProjectLink = (directory) => {
+  const none = { linked: false, reference: "" };
+  if (!directory) return none;
+  let current = path.resolve(directory);
+  for (let level = 0; level < 32; level += 1) {
+    const folder = path.join(current, "supabase");
+    const file = path.join(folder, ".temp", "project-ref");
+    let present = false;
+    try { fs.lstatSync(file); present = true; } catch {}
+    if (present) return { linked: true, reference: readProjectReference(file, current) };
+    // The nearest Supabase folder is the project. One without a link is not linked.
+    if (fs.existsSync(path.join(folder, "config.toml"))) return none;
+    const parent = path.dirname(current);
+    if (parent === current) return none;
+    current = parent;
+  }
+  return none;
+};
+const supabaseDatabaseCommand = (words, directory) => {
+  const at = words.findIndex((word) => !word.quoted && !word.dynamic && path.basename(word.value) === "supabase");
+  if (at < 0) return null;
+  const args = words.slice(at + 1);
+  const positional = [];
+  const flags = new Map();
+  for (let index = 0; index < args.length; index += 1) {
+    const word = args[index];
+    if (word.value === "--" && !word.quoted) break;
+    if (!word.value.startsWith("-")) { positional.push(word.value); continue; }
+    const equals = word.value.indexOf("=");
+    const name = equals < 0 ? word.value : word.value.slice(0, equals);
+    const inline = equals < 0 ? null : { ...word, value: word.value.slice(equals + 1) };
+    const takesValue = ["--db-url", "--workdir", "--password", "-p", "--schema", "-s", "--version"].includes(name);
+    const value = inline || (takesValue ? args[index + 1] : null);
+    if (takesValue && !inline) index += 1;
+    flags.set(name, { value });
+  }
+  const group = positional.indexOf("db");
+  const operation = group >= 0 && ["reset", "push"].includes(positional[group + 1]) ? positional[group + 1] : "";
+  if (!operation) return null;
+  const on = (name) => flags.has(name) && flags.get(name).value?.value !== "false";
+  if (exemptingFlag(args, "--help", "-h") || (operation === "push" && exemptingFlag(args, "--dry-run"))) {
+    return { operation, remote: false, target: "" };
+  }
+  const workdir = flags.get("--workdir")?.value;
+  const base = workdir ? (workdir.dynamic || !directory ? "" : path.resolve(directory, workdir.value)) : directory;
+  if (flags.has("--db-url")) {
+    const address = databaseAddress(flags.get("--db-url").value);
+    if (address.local && !on("--linked") && !on("--remote")) return { operation, remote: false, target: "" };
+    return { operation, remote: true, target: address.target };
+  }
+  const remote = flags.get("--remote")?.value;
+  if (remote) {
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(remote.value)) {
+      const address = databaseAddress(remote);
+      return address.local ? { operation, remote: false, target: "" } : { operation, remote: true, target: address.target };
+    }
+    const named = remote.dynamic || /[$`]/.test(remote.value) ? "" : remote.value;
+    if (named && LOCAL_DATABASE_HOST.test(named)) return { operation, remote: false, target: "" };
+    return { operation, remote: true, target: named };
+  }
+  if (on("--linked") || flags.has("--remote")) return { operation, remote: true, target: supabaseProjectLink(base).reference };
+  if (on("--local")) return { operation, remote: false, target: "" };
+  if (operation === "push") {
+    const link = supabaseProjectLink(base);
+    return { operation, remote: link.linked, target: link.reference };
+  }
+  return { operation, remote: false, target: "" };
+};
+
+// `vercel --prod` is `vercel deploy --prod` without the word the pattern looks
+// for. `--target production` and `--target=production` are the same deploy.
+const vercelProductionDeploy = (words) => {
+  const at = words.findIndex((word) => !word.quoted && !word.dynamic && path.basename(word.value) === "vercel");
+  if (at < 0) return false;
+  const rest = words.slice(at + 1);
+  const target = rest.findIndex((word) => !word.quoted && !word.dynamic && word.value === "--target");
+  const namedTarget = target >= 0 && rest[target + 1]?.value === "production";
+  const [first] = positionalValues(namedTarget ? rest.filter((_, index) => index !== target + 1) : rest);
+  return (first === undefined || first === "deploy") && (typedFlag(rest, "--prod", "--target=production") || namedTarget);
+};
+
+const remoteDatabaseScope = (database) => {
+  const action = database.operation === "reset" ? "reset-remote-database" : "migrate-remote-database";
+  return {
+    database,
+    scopeHint: database.target
+      ? `For this command the recorded action is ${action} and the recorded destination is ${database.target}.`
+      : `For this command the recorded action is ${action}. Its target is unclear: the project and database it is aimed at could not be identified, so it stays blocked until the checkout is linked or the command writes out the database address with its project and database name.`
+  };
+};
+
+const productionDelivery = (words, scan) => {
+  const name = commandName(words);
+  const rest = words.slice(1);
+  const [first, second] = positionalValues(rest);
+  // A recognised publish or release is decided by its own flags alone.
+  if ((name === "npm" && first === "publish") || (name === "gh" && first === "release" && second === "create")) {
+    return !exemptingFlag(rest, "--help", "-h", "--dry-run");
+  }
+  // `vercel ... --help` (or -h) prints the help for that command and deploys
+  // nothing. Only vercel's own invocation is exempted, by its own bare flag.
+  if (name === "vercel" && exemptingFlag(rest, "--help", "-h")) return false;
+  return vercelProductionDeploy(words) || productionDeliveryText(scan);
+};
+
+// One parsed invocation. `line` is the whole command line it came from.
+const earlierShellReason = (invocation, { directory, line, textOnly }) => {
+  if (textOnly) return null;
+  const words = commandWords(invocation);
+  const name = commandName(words);
+  const scan = [invocation.text, ...invocation.heredocs.map((heredoc) => heredoc.text)].join("\n");
+  const finding = (reason, extra = {}) => ({ reason, text: invocation.text, line, directory, ...extra });
+  if (name === "git") {
+    const { subcommand } = gitCommand(words);
+    const destructive = ["reset", "branch", "push", "clean"].includes(subcommand)
+      ? destructiveGitCommand(words, directory)
+      : !ORDINARY_GIT_SUBCOMMANDS.has(subcommand) && destructiveGitOperation(scan);
+    if (destructive) return finding(REPOSITORY_REASON);
+  } else if (destructiveGitOperation(scan)) return finding(REPOSITORY_REASON);
+  if (irreversibleRecursiveDeletion(scan)) return finding(DELETION_REASON);
+  if (protectedInfrastructureOperation(scan, line)) return finding(INFRASTRUCTURE_REASON);
+  const database = supabaseDatabaseCommand(words, directory);
+  if (database?.remote) return finding(REMOTE_DATABASE_REASON, remoteDatabaseScope(database));
+  if (productionDelivery(words, scan)) return finding(DELIVERY_REASON);
+  if (authorityChangeText(scan)) return finding(AUTHORITY_REASON);
+  return null;
+};
+
+// The commands a substitution in this invocation runs, as text.
+const substitutedCommands = (invocation) => flatInvocations(invocation.nested).map((nested) => nested.text);
+
+/**
+ * What 6.8 adds to the reading above, after the breaker run of 29 November
+ * 2026 (src/critical-commands.mjs). It is consulted only for an invocation
+ * the earlier reading let through, so it can add a stop and can never remove
+ * one or change what an approval for an earlier stop must name.
+ *
+ * `directory` here follows `cd ~` and a bare `cd` to the home folder, which
+ * the earlier reading leaves unknown.
+ */
+// The branch itself or one under it (`release/2.4`). `main-menu` is not main.
+const PROTECTED_BRANCH_FAMILY = /^(?:main|master|production|prod|release|trunk)(?:\/|$)/i;
+const addedShellReason = (invocation, { directory, line }) => {
+  const words = readCommandWords(invocation);
+  const name = readCommandName(words);
+  if (!name) return null;
+  const scan = [invocation.text, ...invocation.heredocs.map((heredoc) => heredoc.text)].join("\n");
+  const finding = (reason, extra = {}) => ({ reason, text: invocation.text, line, directory, ...extra });
+  const substitutes = substitutedCommands(invocation);
+  if (name === "git") {
+    const command = gitCommand(words);
+    const values = command.args.map((word) => word.value);
+    const separator = command.args.findIndex((word) => word.value === "--" && !word.quoted);
+    const options = separator < 0 ? values : values.slice(0, separator);
+    // git takes any unambiguous beginning of a long option: `--ha` is `--hard`.
+    if (command.subcommand === "reset" && options.some((value) => /^--ha(?:r(?:d)?)?$/.test(value))) return finding(REPOSITORY_REASON);
+    // The long forms of deleting a protected branch.
+    if (command.subcommand === "branch" && values.includes("--delete") && values.some((value) => PROTECTED_BRANCH_FAMILY.test(value))) return finding(REPOSITORY_REASON);
+    if (command.subcommand === "update-ref" && values.some((value) => value === "-d" || value === "--delete")
+      && values.some((value) => /^refs\/heads\/(?:main|master|production|prod|release|trunk)(?:\/|$)/i.test(value))) return finding(REPOSITORY_REASON);
+    if (command.subcommand === "push" && !pushIsPreview(command.args)) {
+      // The branch a forced push leaves for git to choose is looked up.
+      const placed = directory && !command.detached && !command.directories.some((word) => word.dynamic);
+      const worktree = placed ? command.directories.reduce((current, word) => path.resolve(current, word.value), directory) : "";
+      // A push from a folder that is not there fails before it sends anything.
+      if (worktree && !fs.existsSync(worktree)) return null;
+      if (pushRewritesProtectedBranch(command.args, { worktree, substitutes })) return finding(REPOSITORY_REASON);
+      // A remote that deploys what it is sent: `git push heroku main`.
+      const remote = pushDeploys(command.args);
+      if (remote) return finding(DELIVERY_REASON, { fallbackOperation: ["deploy"], targets: [remote] });
+    }
+    return null;
+  }
+  // rm, find and the disk tools, read word by word: every target counts.
+  const removed = criticalDeletion(words, { directory, substitutes });
+  if (removed.length) return finding(DELETION_REASON, { targets: removed });
+  // `npx supabase@latest db reset --linked` and `"supabase" db reset --linked`
+  // are the same command as the earlier reading knows.
+  if (name === "supabase") {
+    const database = supabaseDatabaseCommand([{ ...words[0], value: "supabase", quoted: false }, ...words.slice(1)], directory);
+    if (database?.remote) return finding(REMOTE_DATABASE_REASON, remoteDatabaseScope(database));
+  }
+  const ruled = knownToolFinding(words, line, scan);
+  // A database client aimed at another computer: the statement it was given
+  // is read by the same reader as SQL sent through a connector.
+  if (ruled.remoteDatabase) {
+    const dropped = ruled.sql.flatMap((text) => destructiveSqlIn(text));
+    // One approval covers one such statement, on the database the command
+    // names. Several statements in one command are never an exact match.
+    if (dropped.length) {
+      return finding(INFRASTRUCTURE_REASON, {
+        fallbackOperation: [dropped[0].verb, dropped[0].kind],
+        targets: [...dropped.flatMap((each) => each.targets), ...ruled.place],
+        ...(dropped.length > 1 || !dropped[0].targets.length ? { inexact: true } : {})
+      });
+    }
+  }
+  // The table's operation is what an approval must name when the hook's own
+  // reading of the command text finds none. Its targets are used only where
+  // it states them.
+  if (ruled.finding) {
+    return finding(ruled.finding.reason, {
+      fallbackOperation: ruled.finding.operation || [],
+      ...(ruled.finding.targets !== undefined ? { targets: ruled.finding.targets } : {})
+    });
+  }
+  return null;
+};
+
+// The earlier reading decides first. What it lets through is read again by
+// the added one, and a fault in the added reading costs only itself.
+const criticalShellReason = (invocation, { directory, homeDirectory, line, textOnly }) => {
+  const earlier = earlierShellReason(invocation, { directory, line, textOnly });
+  if (earlier) return earlier;
+  try {
+    if (!textOnly) return addedShellReason(invocation, { directory: homeDirectory, line });
+    // `mv` only files things away, except when what it moves away is a home
+    // or system folder.
+    const words = readCommandWords(invocation);
+    if (readCommandName(words) !== "mv") return null;
+    const moved = criticalDeletion(words, { directory: homeDirectory });
+    return moved.length ? { reason: DELETION_REASON, text: invocation.text, line, directory: homeDirectory, targets: moved } : null;
+  } catch { return null; }
+};
+
+// What `npm run <script>` runs: the script's text from the nearest
+// package.json at or above the folder the command chose, with the words the
+// command passes on, and the scripts npm runs before and after it. Null when
+// there is no such script to read.
+//
+// The file is opened without waiting and must be an ordinary file: a named
+// pipe called package.json would otherwise hold the hook until something
+// wrote to it.
+const PACKAGE_FILE_LIMIT = 512 * 1024;
+const PACKAGE_SEARCH_DEPTH = 12;
+// The hook is one process for one tool call, so a manifest read once holds for it.
+const packageFiles = new Map();
+const readPackageFile = (file) => {
+  if (!packageFiles.has(file)) packageFiles.set(file, readPackageFileOnce(file));
+  return packageFiles.get(file);
+};
+const readPackageFileOnce = (file) => {
+  let descriptor = null;
+  try {
+    descriptor = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+    const stat = fs.fstatSync(descriptor);
+    if (!stat.isFile() || stat.size > PACKAGE_FILE_LIMIT) return null;
+    const buffer = Buffer.alloc(stat.size);
+    const read = fs.readSync(descriptor, buffer, 0, stat.size, 0);
+    return JSON.parse(buffer.subarray(0, read).toString("utf8"));
+  } catch { return null; }
+  finally { if (descriptor !== null) { try { fs.closeSync(descriptor); } catch { /* already closed */ } } }
+};
+const packageScripts = (invocation, directory) => {
+  const { script, scriptArgs = [], scriptFolder = "", scriptAlone = false } = knownToolFinding(readCommandWords(invocation));
+  if (!script || !directory || /[$`]/.test(scriptFolder)) return null;
+  let folder = scriptFolder ? path.resolve(directory, scriptFolder) : directory;
+  let manifest = null;
+  for (let depth = 0; depth < PACKAGE_SEARCH_DEPTH && !manifest; depth += 1) {
+    manifest = fs.existsSync(path.join(folder, "package.json")) ? readPackageFile(path.join(folder, "package.json")) : null;
+    if (manifest || path.dirname(folder) === folder) break;
+    folder = path.dirname(folder);
+  }
+  const scripts = manifest?.scripts;
+  if (!scripts || typeof scripts[script] !== "string" || !scripts[script].trim()) return null;
+  const quote = (value) => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`);
+  const sources = [scriptAlone ? "" : scripts[`pre${script}`], [scripts[script], ...scriptArgs.map(quote)].join(" "), scriptAlone ? "" : scripts[`post${script}`]]
+    .filter((source) => typeof source === "string" && source.trim());
+  return { sources, folder };
+};
+
+const SHELL_INTERPRETERS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
+// The command text a shell is handed to run: `bash -c '...'`, `eval ...`, or a
+// heredoc fed to a shell. Undefined when the invocation hands over none.
+// `heredoc` says the text is the heredoc body, which is then read once, as
+// the script it is, and not a second time for the commands it expands.
+const shellPayload = (invocation) => {
+  const words = commandWords(invocation);
+  const name = commandName(words);
+  if (name === "eval") return { source: words.slice(1).map((word) => word.value).join(" "), heredoc: false };
+  if (!SHELL_INTERPRETERS.has(name)) return undefined;
+  const flag = words.findIndex((word, index) => index > 0 && /^-[a-zA-Z]*c[a-zA-Z]*$/.test(word.value));
+  if (flag > 0 && words[flag + 1]) return { source: words[flag + 1].value, heredoc: false };
+  if (words.length === 1 && invocation.heredocs.length) {
+    return { source: invocation.heredocs.map((heredoc) => heredoc.text).join("\n"), heredoc: true };
+  }
+  return undefined;
+};
+
+/**
+ * A line that prints text and also runs a script may be running what it
+ * printed: `echo 'npm publish' > go.sh && sh go.sh`. On such a line printed
+ * text is read like any other command's words.
+ */
+const PRINTING_COMMANDS = new Set(["echo", "printf", "cat", "tee"]);
+const flatInvocations = (pipelines) => pipelines.flatMap((pipeline) => (pipeline.marker
+  ? []
+  : pipeline.invocations.flatMap((invocation) => [
+    invocation,
+    ...flatInvocations(invocation.nested),
+    ...invocation.heredocs.flatMap((heredoc) => flatInvocations(heredoc.nested))
+  ])));
+const lineRunsScripts = (pipelines) => {
+  const named = new Set();
+  return flatInvocations(pipelines).some((invocation) => {
+    const words = commandWords(invocation);
+    const name = commandName(words);
+    const first = words[0]?.value || "";
+    const runs = SHELL_INTERPRETERS.has(name) || ["source", ".", "eval", "xargs"].includes(name)
+      || (first.includes("/") && named.has(path.basename(first)));
+    for (const word of invocation.words) named.add(path.basename(word.value));
+    return runs;
+  });
+};
+
+const changedDirectory = (current, words) => {
+  const target = words.slice(1).find((word) => !/^-[LPe@]+$/.test(word.value));
+  if (!current || !target || target.dynamic || /^[~-]|[$`*?]/.test(target.value)) return "";
+  return path.resolve(current, target.value);
+};
+
+// The same, for the added reading: `cd`, `cd ~` and `cd $HOME` go to the home
+// folder, and an absolute folder is known wherever the command started.
+const homeAwareDirectory = (current, words) => {
+  const target = words.slice(1).find((word) => !/^-[LPe@]+$/.test(word.value));
+  if (!target) return os.homedir();
+  if (target.dynamic) return "";
+  const value = target.value.replace(/^(?:~|\$HOME(?![A-Za-z0-9_])|\$\{HOME\})(?=\/|$)/, os.homedir());
+  if (/^[~-]|[$`*?]/.test(value)) return "";
+  if (path.isAbsolute(value)) return path.resolve(value);
+  return current ? path.resolve(current, value) : "";
+};
+
+// `sh -n` and `bash -n` read a script for mistakes and run nothing.
+const onlyChecksSyntax = (invocation) => {
+  const words = commandWords(invocation);
+  return SHELL_INTERPRETERS.has(commandName(words)) && words.slice(1).some((word) => !word.quoted && /^-[a-zA-Z]*n[a-zA-Z]*$/.test(word.value));
+};
+// `earlierOnly` is set for text a syntax check reads: the earlier reading
+// judges it as it always did, and the added reading stays out of it.
+const collectShellFindings = (source, directory, line, depth, findings, scripted = false, homeDirectory = directory, earlierOnly = false) => {
+  const parsed = parseShell(source);
+  if (parsed.failed || depth > SHELL_NESTING_LIMIT) {
+    const reason = wholeLineCriticalReason(source);
+    if (reason) findings.push({ reason, text: String(source).trim(), directory: "" });
+    return;
+  }
+  const runsScripts = scripted || lineRunsScripts(parsed.pipelines);
+  const textOnlyHere = (invocation) => textOnlyInvocation(invocation)
+    && !(runsScripts && PRINTING_COMMANDS.has(commandName(commandWords(invocation))));
+  // Aliases defined on this line. An alias runs when it is called, not when
+  // it is defined.
+  const aliases = new Map();
+  // The files this line runs and where on the line: `sh go.sh`, `source
+  // go.sh`, `./go.sh`. Worked out once, and only if something on the line
+  // prints into a file. A file counts when it is the same path and is run
+  // after it was written.
+  const samePath = (value) => path.posix.normalize(String(value)).replace(/^\.\//, "");
+  let filesRun = null;
+  let order = null;
+  const runsFile = (writer, file) => {
+    if (!filesRun) {
+      filesRun = new Map();
+      order = flatInvocations(parsed.pipelines);
+      order.forEach((invocation, at) => {
+        const words = commandWords(invocation).filter((word) => !word.redirect);
+        const name = commandName(words);
+        const run = onlyChecksSyntax(invocation) ? []
+          : SHELL_INTERPRETERS.has(name) || name === "source" || name === "."
+          ? words.slice(1).map((word) => word.value)
+          : (words[0]?.value.includes("/") ? [words[0].value] : []);
+        for (const value of run) filesRun.set(samePath(value), at);
+      });
+    }
+    const ranAt = filesRun.get(samePath(file));
+    return ranAt !== undefined && ranAt > order.indexOf(writer);
+  };
+  // What an invocation hands on to be run, read as commands of its own. A
+  // fault here costs only these added findings.
+  const handedOn = (invocation, pipeline, here) => {
+    const found = [];
+    try {
+      const words = readCommandWords(invocation);
+      const name = readCommandName(words);
+      const read = (text, folder = here) => collectShellFindings(text, folder, line, depth + 1, found, false, folder);
+      // Text printed straight into a shell is that shell's script, and so is
+      // text printed into a file the same line then runs. Text that is only
+      // shown, on a line that happens to run something else, is not.
+      if (PRINTING_COMMANDS.has(name)) {
+        const next = pipeline.invocations[pipeline.invocations.indexOf(invocation) + 1];
+        const intoShell = next && SHELL_INTERPRETERS.has(commandName(commandWords(next))) && commandWords(next).filter((word) => !word.redirect).length === 1;
+        const written = invocation.words.filter((word) => word.redirect && !/^\d+$/.test(word.value)).map((word) => word.value);
+        if (intoShell || written.some((file) => runsFile(invocation, file))) {
+          read(words.slice(1).map((word) => word.value).join(" "));
+          for (const heredoc of invocation.heredocs) read(heredoc.text);
+        }
+      }
+      // `bash <<< 'text'` hands the text to the shell as its script.
+      if (SHELL_INTERPRETERS.has(name) && words.length === 1 && !onlyChecksSyntax(invocation)) {
+        const here = invocation.words.find((word) => word.herestring);
+        if (here) read(here.value);
+      }
+      if (name === "alias") {
+        for (const word of words.slice(1)) { const at = word.value.indexOf("="); if (at > 0) aliases.set(word.value.slice(0, at), word.value.slice(at + 1)); }
+      } else if (words[0] && !words[0].quoted && aliases.has(words[0].value)) {
+        read([aliases.get(words[0].value), ...words.slice(1).map((word) => word.value)].join(" "));
+      }
+      // ssh's remote command, a trap, `find -exec`, `npx -c`, a git alias that is called.
+      const before = found.length;
+      for (const handed of handedCommands(words, invocation)) read(handed);
+      // What ssh hands on runs on that host, so an approval for it names the host.
+      const host = sshHost(words);
+      if (host) for (let index = before; index < found.length; index += 1) found[index] = { ...found[index], alsoNames: [...(found[index].alsoNames || []), host] };
+      // `npm run deploy` runs what package.json says the script is, in that package's folder.
+      const scripts = packageScripts(invocation, here);
+      if (scripts) for (const script of scripts.sources) read(script, scripts.folder);
+    } catch { return []; }
+    return found;
+  };
+  const walk = (pipelines, start, startHome) => {
+    const stack = [];
+    let current = start;
+    let here = startHome;
+    for (const pipeline of pipelines) {
+      if (pipeline.marker === "open") { stack.push([current, here]); continue; }
+      if (pipeline.marker === "close") { [current, here] = stack.pop() ?? [current, here]; continue; }
+      const textOnly = pipeline.invocations.every(textOnlyHere);
+      for (const invocation of pipeline.invocations) {
+        // What a substitution runs is read first, whatever the command around
+        // it is: so is what the body of an unquoted heredoc runs.
+        walk(invocation.nested, current, here);
+        const payload = shellPayload(invocation);
+        if (!payload?.heredoc) for (const heredoc of invocation.heredocs) walk(heredoc.nested, current, here);
+        if (payload) { collectShellFindings(payload.source, current, line, depth + 1, findings, runsScripts, here, earlierOnly || onlyChecksSyntax(invocation)); continue; }
+        const finding = earlierOnly
+          ? earlierShellReason(invocation, { directory: current, line, textOnly })
+          : criticalShellReason(invocation, { directory: current, homeDirectory: here, line, textOnly });
+        if (finding) findings.push(finding);
+        if (!textOnly && !earlierOnly) {
+          // One action is one finding. When the invocation itself was stopped,
+          // the first handed-on finding of the same kind is that same action;
+          // any further ones are actions of their own.
+          const inner = handedOn(invocation, pipeline, here);
+          const same = finding ? inner.findIndex((each) => each.reason === finding.reason) : -1;
+          findings.push(...inner.filter((_, index) => index !== same));
+        }
+      }
+      if (pipeline.invocations.length === 1) {
+        const words = commandWords(pipeline.invocations[0]);
+        const name = commandName(words);
+        if (name === "cd") { here = homeAwareDirectory(here, words); current = changedDirectory(current, words); }
+        else if (name === "pushd" || name === "popd") { current = ""; here = ""; }
+      }
+    }
+  };
+  walk(parsed.pipelines, directory, homeDirectory);
+};
+
+/**
+ * Every critical operation on a command line, the most serious first. Each
+ * finding carries the text of the one invocation it came from, so an approval
+ * is matched against that invocation and not against words elsewhere on the
+ * line. If the reader itself fails, the whole-line reading answers instead.
+ */
+const criticalShellFindings = (command, directory) => {
+  const line = String(command || "").trim();
+  if (!line) return [];
+  const findings = [];
+  try {
+    collectShellFindings(line, directory || "", line, 0, findings);
+  }
+  catch {
+    // The whole-line reading answers, as before. What was found before the
+    // fault is kept as well.
+    const reason = wholeLineCriticalReason(line);
+    if (reason && !findings.some((finding) => finding.reason === reason)) findings.push({ reason, text: line, directory: "" });
+    return findings.sort((left, right) => CRITICAL_REASON_ORDER.indexOf(left.reason) - CRITICAL_REASON_ORDER.indexOf(right.reason));
+  }
+  // The line as it runs once a variable set on it is filled in, or once piped
+  // text reaches xargs. Each is the same line with more known, so an action
+  // found both ways is one action: a reading adds only the findings of a
+  // kind beyond the number the line as written already showed. A fault in a
+  // reading costs only that reading.
+  try {
+    for (const reading of otherReadings(line)) {
+      const found = [];
+      collectShellFindings(reading, directory || "", reading, 0, found);
+      const shown = new Map();
+      for (const finding of findings) shown.set(finding.reason, (shown.get(finding.reason) || 0) + 1);
+      const met = new Map();
+      for (const finding of found) {
+        const count = (met.get(finding.reason) || 0) + 1;
+        met.set(finding.reason, count);
+        if (count > (shown.get(finding.reason) || 0)) findings.push(finding);
+      }
+    }
+  } catch { /* the line as written has been read */ }
+  return findings.sort((left, right) => CRITICAL_REASON_ORDER.indexOf(left.reason) - CRITICAL_REASON_ORDER.indexOf(right.reason));
 };
 
 const opaqueShellReason = (command) => {
@@ -411,22 +1497,47 @@ const opaqueShellReason = (command) => {
   return "";
 };
 
-const isAlwaysCriticalAction = (action) => {
-  const value = String(action || "").trim().toLowerCase().replaceAll("_", "-").replace(/-+/g, "-");
-  const parts = new Set(value.split("-").filter(Boolean));
+const actionParts = (action) => new Set(String(action || "").toLowerCase().replaceAll("_", "-").split("-").filter(Boolean));
+
+/**
+ * Why an action is extremely critical whatever its target, as a list of
+ * kinds. The kinds are kept apart because one of them, "message", is the only
+ * one that continues when no task record exists: a message sent through a
+ * connector is everyday work, a payment sent through one is not.
+ */
+const criticalActionKinds = (action) => {
+  const parts = actionParts(action);
   const hasAny = (...names) => names.some((name) => parts.has(name));
+  const kinds = [];
   const destructiveData = hasAny("delete", "destroy", "erase", "wipe", "export", "expose", "publish", "share", "send", "transfer", "upload", "post", "disclose")
     && parts.has("data")
     && hasAny("private", "personal", "customer", "user", "company", "production", "pii", "phi");
+  // From 6.8: dropping or emptying a table, schema or database, in any environment.
+  const destructiveSchema = hasAny("drop", "truncate") && hasAny("table", "schema", "database");
+  if (destructiveData || destructiveSchema) kinds.push("data");
   const authorityChange = hasAny("change", "update", "rotate", "revoke", "grant", "delete", "disable", "enable", "set")
     && hasAny("iam", "identity", "permission", "permissions", "access", "role", "roles", "secret", "secrets", "credential", "credentials", "key", "keys", "payment", "payments", "privacy", "security");
-  const consequentialOutbound = hasAny("charge", "refund")
-    || (parts.has("transfer") && hasAny("payment", "payments", "fund", "funds", "money", "external", "customer", "user", "private", "personal", "company", "production", "data"))
-    || (hasAny("send", "publish", "post", "dispatch", "deliver") && hasAny("email", "message", "webhook", "notification"))
-    || (parts.has("external") && parts.has("transaction"));
-  const protectionDefeat = hasAny("disable", "bypass", "delete") && hasAny("rollback", "audit", "protection", "protected");
-  return destructiveData || authorityChange || consequentialOutbound || protectionDefeat;
+  if (authorityChange) kinds.push("authority");
+  // Moving money. A tool that only looks a payment up is not one of these.
+  const readsOnly = hasAny("get", "list", "search", "read", "fetch", "view", "show", "describe", "find", "count", "lookup", "retrieve", "status");
+  const financial = !readsOnly && (hasAny("charge", "refund", "charges", "refunds")
+    || (parts.has("transfer") && hasAny("payment", "payments", "fund", "funds", "money"))
+    || (parts.has("external") && parts.has("transaction"))
+    || (hasAny("pay", "payout", "payouts")
+      || (hasAny("payment", "payments") && hasAny("send", "make", "create", "submit", "process", "capture", "execute", "initiate", "issue"))));
+  if (financial) kinds.push("financial");
+  // A message to a person or a session: sent, posted, dispatched or delivered.
+  if (hasAny("send", "post", "dispatch", "deliver") && hasAny("email", "message", "notification")) kinds.push("message");
+  const otherOutbound = (parts.has("transfer") && hasAny("external", "customer", "user", "private", "personal", "company", "production", "data"))
+    || (parts.has("publish") && hasAny("email", "message", "webhook", "notification"))
+    || (hasAny("send", "post", "dispatch", "deliver") && parts.has("webhook"));
+  if (otherOutbound) kinds.push("outbound");
+  if (hasAny("disable", "bypass", "delete") && hasAny("rollback", "audit", "protection", "protected")) kinds.push("protection");
+  // From 6.8: the recorded action for `supabase db reset` or `db push` against a remote project.
+  if (hasAny("reset", "migrate") && parts.has("remote") && parts.has("database")) kinds.push("remote-database");
+  return kinds;
 };
+const isAlwaysCriticalAction = (action) => criticalActionKinds(action).length > 0;
 const PRODUCTION_ACTION = /(?:^|[-_])(?:delete|destroy|drop|truncate|erase|wipe|deploy|release|publish|promote|migrate|migration)(?:$|[-_])/i;
 const productionTarget = (request = {}) => /\bprod(?:uction)?\b/i.test(`${String(request.action || "").replaceAll("_", "-")} ${request.environment || ""} ${(request.destinations || []).join(" ")}`);
 const isExtremelyCritical = (request = {}) => Boolean(
@@ -435,9 +1546,24 @@ const isExtremelyCritical = (request = {}) => Boolean(
   || (PRODUCTION_ACTION.test(String(request.action || "")) && productionTarget(request))
 );
 
+/**
+ * With no task record, the one extremely critical tool call that continues:
+ * a message sent through a connector, and nothing more than that. A call that
+ * is also a money movement, a data transfer, an access change or a production
+ * action, or that carries a destructive statement, is not just a message.
+ */
+const sendsOnlyAMessage = (request = {}) => {
+  const kinds = criticalActionKinds(request.action);
+  return kinds.length === 1 && kinds[0] === "message"
+    && !request.sql
+    && !(PRODUCTION_ACTION.test(String(request.action || "")) && productionTarget(request));
+};
+
 const criticalCategory = (request = {}) => {
   const action = String(request.action || "").toLowerCase().replaceAll("_", "-");
   if (PRODUCTION_ACTION.test(action) && productionTarget(request)) return "production";
+  if (/(?:^|-)(?:reset|migrate)(?:-|$)/.test(action) && /(?:^|-)remote(?:-|$)/.test(action) && /(?:^|-)database(?:-|$)/.test(action)) return "data";
+  if (/(?:^|-)(?:drop|truncate)(?:-|$)/.test(action) && /(?:^|-)(?:table|schema|database)(?:-|$)/.test(action)) return "data";
   if (/(?:delete|destroy|drop|truncate|erase|wipe|export|expose|publish|share|send|transfer|upload|post|disclose).*(?:private|personal|customer|user|company|production|pii|phi).*data|(?:private|personal|customer|user|company|production|pii|phi).*data.*(?:delete|destroy|drop|truncate|erase|wipe|export|expose|publish|share|send|transfer|upload|post|disclose)/.test(action)) return "data";
   if (/(?:iam|identity|permission|access|role|secret|credential|payment|privacy|security|key)/.test(action)) return "authority";
   if (/(?:send|publish|post|dispatch|deliver|charge|refund|transaction|transfer)/.test(action)) return "external";
@@ -445,10 +1571,12 @@ const criticalCategory = (request = {}) => {
   return "";
 };
 
-const actionParts = (action) => new Set(String(action || "").toLowerCase().replaceAll("_", "-").split("-").filter(Boolean));
-
-const criticalShellOperation = (command, criticalReason) => {
+const criticalShellOperation = (command, criticalReason, database) => {
   const value = String(command || "").toLowerCase();
+  if (criticalReason === REMOTE_DATABASE_REASON) {
+    if (!database?.operation) return [];
+    return [database.operation === "reset" ? "reset" : "migrate", "remote", "database"];
+  }
   if (criticalReason === "an irreversible recursive deletion") return ["delete"];
   if (criticalReason === "a destructive repository operation") {
     if (/\bgit\b.*\breset\s+--hard\b/.test(value)) return ["reset", "history"];
@@ -471,7 +1599,8 @@ const criticalShellOperation = (command, criticalReason) => {
     if (/\bnpm\s+publish\b/.test(value)) return ["publish", "package"];
     if (/\bgh\s+release\s+create\b/.test(value)) return ["release"];
     const operation = value.match(/\b(deploy|release|publish|promote|migrate)(?:ctl)?\b/);
-    return operation ? [operation[1]] : [];
+    if (operation) return [operation[1]];
+    return /\bvercel\b/.test(value) ? ["deploy"] : [];
   }
   if (criticalReason === "an identity, permission, or secrets change") {
     const operation = value.match(/\b(create|delete|update|attach|detach|put|remove|add|change|reset|set|tag|untag|rotate|cancel|destroy|disable|enable)\w*\b/);
@@ -481,7 +1610,9 @@ const criticalShellOperation = (command, criticalReason) => {
   return [];
 };
 
-const criticalShellTargets = (command, criticalReason) => {
+const criticalShellTargets = (command, criticalReason, database) => {
+  // The project a remote database command is bound to. Empty when it could not be read.
+  if (criticalReason === REMOTE_DATABASE_REASON) return database?.target ? [database.target] : [];
   const words = shellWords(String(command || ""));
   if (!words?.length) return [];
   const lowered = words.map((word) => word.toLowerCase());
@@ -533,28 +1664,44 @@ const recursiveDeletionTargets = (command) => {
   return targets;
 };
 
-const criticalShellAnnotationCompatible = (request, command, criticalReason) => {
+const criticalShellAnnotationCompatible = (request, finding) => {
+  const { text: command, reason: criticalReason, database, line } = finding;
   if (!request || request.unknown || !isExtremelyCritical(request)) return false;
-  const requiredOperation = criticalShellOperation(command, criticalReason);
+  // An added finding that holds more than one action can never be an exact match.
+  if (finding.inexact) return false;
+  // The hook's own reading of the command names the operation, as before the
+  // table. The table's is used only where that reading finds none.
+  const readOperation = criticalShellOperation(command, criticalReason, database);
+  const requiredOperation = readOperation.length ? readOperation : (finding.fallbackOperation || []);
   const declaredOperation = actionParts(request.action);
   if (!requiredOperation.length || !requiredOperation.every((part) => declaredOperation.has(part))) return false;
   if (criticalReason === "an irreversible recursive deletion") {
-    const targets = recursiveDeletionTargets(command);
+    const targets = [...(finding.targets ?? recursiveDeletionTargets(command)), ...(finding.alsoNames || [])];
     return targets.length > 0 && targets.every((target) => request.paths.includes(target));
   }
   if (criticalReason === "a destructive repository operation") {
-    return criticalCategory(request) === "protection" && request.paths.some((target) => target === "." || /\.git(?:\/|$)/.test(target));
+    const local = criticalCategory(request) === "protection" && request.paths.some((target) => target === "." || /\.git(?:\/|$)/.test(target));
+    // A finding from the added reading that names a repository or a branch
+    // (`gh repo delete owner/name`) is bound to that name as well.
+    const named = [...(finding.targets || []), ...(finding.alsoNames || [])];
+    return local && named.every((target) => request.paths.includes(target) || request.destinations.includes(target));
   }
-  const actualTargets = criticalShellTargets(command, criticalReason);
+  // `alsoNames` is what the command's wrapper names: the host an ssh command runs it on.
+  const actualTargets = [...(finding.targets ?? criticalShellTargets(command, criticalReason, database)), ...(finding.alsoNames || [])];
+  if (criticalReason === REMOTE_DATABASE_REASON) {
+    // The approval binds to the project: an unidentified or different one never matches.
+    return actualTargets.length > 0 && actualTargets.every((target) => request.destinations.includes(target));
+  }
   if (actualTargets.some((target) => !request.paths.includes(target) && !request.destinations.includes(target))) return false;
   if (criticalReason === "a destructive protected infrastructure, secret, or data operation") {
-    const commandTargetsProduction = /\bprod(?:uction)?\b/i.test(String(command || ""));
+    const commandTargetsProduction = /\bprod(?:uction)?\b/i.test(String(line || command || ""));
     return (!commandTargetsProduction || productionTarget(request)) && ["production", "data", "authority"].includes(criticalCategory(request));
   }
   if (criticalReason === "a production publish, deployment, release, promotion, or migration") {
     return productionTarget(request) && criticalCategory(request) === "production";
   }
   if (criticalReason === "an identity, permission, or secrets change") return criticalCategory(request) === "authority";
+  if (criticalReason === MONEY_REASON) return ["external", "authority"].includes(criticalCategory(request));
   return false;
 };
 
@@ -562,7 +1709,207 @@ const stringsFrom = (...values) => values.flatMap((value) => Array.isArray(value
   .filter((value) => typeof value === "string" && value.trim())
   .map((value) => value.trim());
 
-const inferredToolRequest = (name, args) => {
+/**
+ * SQL sent through a connector tool, from 6.8. A statement that drops a
+ * table, schema or database, or empties a table, is extremely critical, as
+ * `drop table` on protected data already is on a command line. The rule is
+ * narrow on purpose:
+ *
+ * - the text is read from a field named sql, statement or statements, or from
+ *   query or queries when the tool's own name says it runs SQL (execute_sql,
+ *   run_query, apply_migration) and not that it searches;
+ * - comments and string literals are set aside first, so a SELECT that
+ *   mentions the words is not a drop;
+ * - only DROP TABLE, DROP SCHEMA, DROP DATABASE, TRUNCATE and a DELETE with
+ *   no WHERE (or one that is always true) count, where a statement starts. The body of a DO block runs at once and is read too.
+ *   SQL built inside a string and run with EXECUTE is not read.
+ */
+const SQL_DROP_REASON = "a statement that drops or empties a database, schema or table";
+const SQL_TOOL_WORDS = new Set(["sql", "query", "queries", "migration", "migrations", "migrate", "statement", "statements"]);
+const SEARCH_TOOL_WORDS = new Set(["search", "docs", "doc", "documentation", "logs", "find", "lookup"]);
+const SQL_BODY_LIMIT = 4;
+const DOLLAR_QUOTE = /\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/y;
+
+// The statements of a piece of SQL with comments removed and string literals
+// emptied. A dollar-quoted body is kept beside the statement that holds it.
+const sqlStatements = (text) => {
+  const source = String(text || "");
+  const statements = [];
+  let code = "";
+  let bodies = [];
+  const close = () => { if (code.trim()) statements.push({ code: code.trim(), bodies }); code = ""; bodies = []; };
+  let index = 0;
+  while (index < source.length) {
+    const char = source[index];
+    const next = source[index + 1];
+    if (char === "-" && next === "-") { const end = source.indexOf("\n", index); index = end < 0 ? source.length : end; continue; }
+    if (char === "/" && next === "*") { const end = source.indexOf("*/", index + 2); index = end < 0 ? source.length : end + 2; code += " "; continue; }
+    if (char === "'") {
+      // A doubled quote stays inside the literal. A backslash does not escape.
+      let end = index + 1;
+      while (end < source.length) {
+        if (source[end] !== "'") { end += 1; continue; }
+        if (source[end + 1] === "'") { end += 2; continue; }
+        break;
+      }
+      code += "''";
+      index = end + 1;
+      continue;
+    }
+    if (char === '"' || char === "`") {
+      const end = source.indexOf(char, index + 1);
+      const stop = end < 0 ? source.length : end + 1;
+      code += source.slice(index, stop).replaceAll(";", " ");
+      index = stop;
+      continue;
+    }
+    if (char === "$") {
+      DOLLAR_QUOTE.lastIndex = index;
+      const tag = DOLLAR_QUOTE.exec(source)?.[0];
+      if (tag) {
+        const end = source.indexOf(tag, index + tag.length);
+        bodies.push(source.slice(index + tag.length, end < 0 ? source.length : end));
+        code += "''";
+        index = end < 0 ? source.length : end + tag.length;
+        continue;
+      }
+    }
+    if (char === ";") { close(); index += 1; continue; }
+    code += char;
+    index += 1;
+  }
+  close();
+  return statements;
+};
+
+const sqlIdentifier = (value) => {
+  const name = String(value || "").trim().replace(/\s*\*$/, "").replace(/["`\[\]]/g, "").toLowerCase();
+  return /^[a-z0-9_$][a-z0-9_$.]*$/.test(name) ? name : "";
+};
+const earlierDestructiveSqlIn = (text, level = 0) => {
+  const found = [];
+  for (const { code, bodies } of sqlStatements(text)) {
+    // Inside a block, a statement also starts after BEGIN, THEN, ELSE or LOOP.
+    const start = level > 0 ? "(?:^|\\b(?:begin|then|else|loop)\\s+)" : "^";
+    const match = code.match(new RegExp(`${start}(?:(drop)\\s+(table|schema|database)\\b|(truncate)(?:\\s+table\\b)?(?=\\s+[a-z_"\`\\[]))([\\s\\S]*)`, "i"));
+    if (match) {
+      const names = match[4]
+        .replace(/^\s*if\s+exists\b/i, "")
+        .replace(/^\s*only\b/i, "")
+        .replace(/\b(?:cascade|restrict|restart|continue|with)\b[\s\S]*$/i, "")
+        .split(",").map(sqlIdentifier);
+      found.push({
+        verb: (match[1] || match[3]).toLowerCase(),
+        kind: (match[2] || "table").toLowerCase(),
+        // An unreadable name leaves no target, and so nothing an approval can match.
+        targets: names.length && names.every(Boolean) ? names : []
+      });
+    }
+    if (/^do\b/i.test(code) && level < SQL_BODY_LIMIT) for (const body of bodies) found.push(...earlierDestructiveSqlIn(body, level + 1));
+  }
+  return found;
+};
+// A name in the added reader's findings: lower case when bare, as the
+// database folds it, and exactly as written when quoted, because "Orders"
+// and orders are different tables.
+const exactSqlIdentifier = (value) => {
+  const text = String(value || "").trim().replace(/\s*\*$/, "");
+  if (!/["`\[]/.test(text)) return sqlIdentifier(text);
+  const name = text.replace(/["`\[\]]/g, "");
+  // Kept in quotation marks: a later comparison folds case, and "Demo" must
+  // not then read as the bare table demo.
+  return /^[A-Za-z0-9_$][A-Za-z0-9_$. ]*$/.test(name) ? `"${name}"` : "";
+};
+// From 6.8: the same reader, which also counts a DELETE that empties a table.
+// It is used only where the reader above found nothing.
+const destructiveSqlIn = (text, level = 0) => {
+  const found = [];
+  for (const { code, bodies } of sqlStatements(text)) {
+    // Inside a block, a statement also starts after BEGIN, THEN, ELSE or LOOP.
+    const start = level > 0 ? "(?:^|\\b(?:begin|then|else|loop)\\s+)" : "^";
+    const match = code.match(new RegExp(`${start}(?:(drop)\\s+(table|schema|database)\\b|(truncate)(?:\\s+table\\b)?(?=\\s+[a-z_"\`\\[]))([\\s\\S]*)`, "i"));
+    // From 6.8: a DELETE with no WHERE, or one that is always true, empties
+    // the table. A DELETE that chooses its rows, and dropping a column, an
+    // index or a view, continue.
+    const emptied = !match && code.match(new RegExp(`${start}(?:with\\b[\\s\\S]*?\\)\\s*)?delete\\s+from\\s+(?:only\\s+)?([a-z_"\`\\[][^\\s;]*)([\\s\\S]*)$`, "i"));
+    if (emptied) {
+      // Anything that narrows the statement (USING, LIMIT, ORDER BY) means it
+      // is not read as emptying the table.
+      const narrowed = /\b(?:using|limit|order\s+by|join)\b/i.test(emptied[2]);
+      const condition = narrowed ? "narrowed" : emptied[2].match(/\bwhere\b([\s\S]*)$/i)?.[1];
+      // String literals were emptied by the statement reader, so two of them
+      // compared say nothing: only `true` and `1 = 1` are read as always.
+      const always = condition === undefined || /^\s*(?:true|1\s*=\s*1)\s*(?:returning\b[\s\S]*)?$/i.test(condition);
+      const name = exactSqlIdentifier(emptied[1]);
+      // Recorded as a delete: TRUNCATE is a different statement with different effects.
+      if (always) found.push({ verb: "delete", kind: "table", targets: name ? [name] : [] });
+    }
+    if (match) {
+      const names = match[4]
+        .replace(/^\s*if\s+exists\b/i, "")
+        .replace(/^\s*only\b/i, "")
+        .replace(/\b(?:cascade|restrict|restart|continue|with)\b[\s\S]*$/i, "")
+        .split(",").map(exactSqlIdentifier);
+      found.push({
+        verb: (match[1] || match[3]).toLowerCase(),
+        kind: (match[2] || "table").toLowerCase(),
+        // An unreadable name leaves no target, and so nothing an approval can match.
+        targets: names.length && names.every(Boolean) ? names : []
+      });
+    }
+    if (/^do\b/i.test(code) && level < SQL_BODY_LIMIT) for (const body of bodies) found.push(...destructiveSqlIn(body, level + 1));
+  }
+  return found;
+};
+const earlierSqlStatements = (name, args) => {
+  const own = new Set(String(name || "").split("__").pop().split(/[-_]/).filter(Boolean));
+  const runsSql = [...own].some((part) => SQL_TOOL_WORDS.has(part)) && ![...own].some((part) => SEARCH_TOOL_WORDS.has(part));
+  const fields = runsSql ? ["sql", "statement", "statements", "query", "queries"] : ["sql", "statement", "statements"];
+  return stringsFrom(...fields.map((field) => args?.[field])).flatMap((text) => earlierDestructiveSqlIn(text));
+};
+// From 6.8 (breaker BRK-004), asked only about a call the earlier reading did
+// not find critical: the added reader over the fields above, over the field
+// names other connectors use, and over `query`, `command` or `text` on a tool
+// that runs SQL by the name of its service (`mcp__postgres__execute`).
+const DATABASE_SERVICES = new Set(["postgres", "postgresql", "pg", "mysql", "mariadb", "sqlite", "db", "database", "neon", "supabase", "planetscale", "turso", "cockroach", "cockroachdb", "mssql", "sqlserver", "clickhouse", "snowflake", "bigquery", "redshift", "d1", "timescale"]);
+// A tool that formats, explains or checks SQL does not run it. Text beyond
+// this size is left to the earlier reading, which has already read it once.
+const SQL_SHOWING_WORDS = new Set(["format", "formatter", "lint", "explain", "validate", "parse", "analyze", "analyse", "highlight", "prettify", "review", "describe", "plan", "transpile", "translate", "convert", "extract", "get", "list", "references", "reference", "diff", "compare", "check"]);
+const ADDED_SQL_LIMIT = 512 * 1024;
+const addedSqlStatements = (name, args) => {
+  const segments = String(name || "").split("__");
+  const own = toolWords(segments[segments.length - 1]);
+  if (own.some((part) => SQL_SHOWING_WORDS.has(part))) return [];
+  const searches = own.some((part) => SEARCH_TOOL_WORDS.has(part));
+  const service = segments.slice(0, -1).flatMap((segment) => toolWords(segment));
+  const runsSql = !searches && (own.some((part) => SQL_TOOL_WORDS.has(part))
+    || (service.some((part) => DATABASE_SERVICES.has(part)) && own.some((part) => ["execute", "exec", "run"].includes(part))));
+  const fields = ["sql", "statement", "statements", "sql_query", "sqlQuery", "sqlStatements", "sql_statements", ...(runsSql ? ["query", "queries", "command", "text"] : [])];
+  // The bound is on all the text together: a batch of many short statements
+  // is as long to read as one long one.
+  let left = ADDED_SQL_LIMIT;
+  const found = [];
+  for (const text of stringsFrom(...fields.map((field) => args?.[field]))) {
+    left -= Buffer.byteLength(text);
+    if (left < 0) return [];
+    found.push(...destructiveSqlIn(text));
+  }
+  return found;
+};
+// One approval covers one destructive statement: the recorded action names
+// the operation, and the recorded destinations name everything it removes and
+// the project it runs in, when the call says which.
+const sqlAnnotationCompatible = (request, statements, place) => {
+  if (!request || request.unknown || !isExtremelyCritical(request) || statements.length !== 1) return false;
+  const [{ verb, kind, targets }] = statements;
+  const declared = actionParts(request.action);
+  return declared.has(verb) && declared.has(kind)
+    && ["data", "production"].includes(criticalCategory(request))
+    && targets.length > 0
+    && [...targets, ...(place ? [place] : [])].every((target) => request.destinations.includes(target));
+};
+
+const earlierToolRequest = (name, args) => {
   const toolAction = name.replaceAll("__", "-").replaceAll("_", "-") || "external-write";
   const explicitAction = firstString(args.action, args.operation, args.intent).replaceAll("_", "-");
   const subject = firstString(args.data_type, args.dataType, args.resource, args.object, args.kind).replaceAll("_", "-");
@@ -571,9 +1918,146 @@ const inferredToolRequest = (name, args) => {
   const destinations = stringsFrom(args.destination, args.destinations, args.target, args.repository, args.repo, args.url, args.endpoint, args.channel, args.recipient);
   const environment = firstString(args.environment, args.env, args.stage, "unknown");
   const request = { mutating: true, unknown: !paths.length || !destinations.length || environment === "unknown", action, paths, destinations, environment };
+  const sql = earlierSqlStatements(name, args);
+  if (sql.length) {
+    const [first] = sql;
+    const place = firstString(args.project_id, args.projectId, args.project_ref, args.projectRef, args.database_id, args.databaseId).toLowerCase();
+    const removes = [...first.targets, ...(place ? [place] : [])].join(", ");
+    return {
+      ...request,
+      criticalReason: SQL_DROP_REASON,
+      sql,
+      sqlPlace: place,
+      scopeHint: sql.length === 1 && first.targets.length
+        ? `For this call the recorded action names the operation (${first.verb}-${first.kind}) and the recorded destinations name what it removes and where (${removes}).`
+        : "One approval covers one such statement whose targets are written out, so send it on its own."
+    };
+  }
   return isExtremelyCritical(request)
     ? { ...request, criticalReason: "a protected data, authority, financial, production, or consequential external action" }
     : request;
+};
+
+/**
+ * What 6.8 adds for connector tools, after the breaker run of 29 November
+ * 2026 (BRK-004). It is asked only about a call the reading above did not
+ * find critical, so it can add a stop and never remove one, and a fault in
+ * it costs only itself.
+ *
+ * It reads the tool's name as the tool wrote it, in order: `createRefund` is
+ * create and refund, and the last word of the tool's own name is what the
+ * call acts on (`delete_project` removes a project, `delete_project_field` a
+ * field of one). A recorded action in a task record is never read this way.
+ */
+const toolWords = (name) => String(name || "")
+  .replace(/([a-z0-9])([A-Z])/g, "$1-$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1-$2")
+  .toLowerCase().split(/[-_.:/\s]+/).filter(Boolean);
+// Connectors that move money, by the name of the service.
+const PAYMENT_SERVICES = ["stripe", "paypal", "razorpay", "square", "braintree", "adyen", "wise", "plaid", "bank", "banking", "mercury", "brex", "revolut", "payu", "cashfree", "paytm", "phonepe", "gocardless", "mollie", "payoneer"];
+const READING_VERBS = new Set(["get", "list", "search", "read", "fetch", "view", "show", "describe", "find", "count", "lookup", "retrieve", "status", "logs", "log", "inspect", "preview", "validate", "check", "can", "should", "is", "may", "will", "plan", "simulate", "estimate", "render", "format", "draft", "explain", "diff", "compare"]);
+const ACTING_VERBS = new Set(["refund", "charge", "pay", "transfer", "send", "create", "cancel", "capture", "wire", "withdraw", "delete", "update", "issue", "void", "deploy", "promote", "release", "publish", "remove", "drop"]);
+const MONEY_THROUGH_CONNECTOR = "a payment, refund, payout or transfer of real money";
+const GENERAL_CONNECTOR_REASON = "a protected data, authority, financial, production, or consequential external action";
+// A track or environment the call names, when it is a plain word.
+const namedStage = (args) => [args?.target, args?.environment, args?.env, args?.stage, args?.track].filter((value) => typeof value === "string");
+const saysProduction = (args) => args?.production === true || args?.prod === true || namedStage(args).some((value) => /^prod(?:uction)?$/i.test(value));
+const saysNotProduction = (args) => args?.production === false || args?.draft === true
+  || namedStage(args).some((value) => /^(?:internal|alpha|beta|staging|stage|preview|dev|development|test|testing|qa|sandbox|local)$/i.test(value));
+// A general HTTP tool pointed at a payment service's money endpoints.
+const PAYMENT_ENDPOINT = /https?:\/\/(?:api\.stripe\.com\/v1\/(?:refunds|payouts|transfers|charges|payment_intents|topups)|api(?:-m)?\.paypal\.com\/v\d\/payments\/|api\.razorpay\.com\/v1\/(?:payouts|refunds|transfers))/i;
+const paysThroughHttp = (args) => {
+  const method = [args?.method, args?.verb].find((value) => typeof value === "string") || "";
+  const address = [args?.url, args?.endpoint, args?.uri].find((value) => typeof value === "string") || "";
+  return /^(?:post|put|patch|delete)$/i.test(method) && PAYMENT_ENDPOINT.test(address);
+};
+const addedConnectorReason = (name, args) => {
+  if (paysThroughHttp(args)) {
+    const address = [args?.url, args?.endpoint, args?.uri].find((value) => typeof value === "string") || "";
+    const kind = address.match(/\/(refund|payout|transfer|charge|payment)s?\b/i)?.[1]?.toLowerCase();
+    return { criticalReason: MONEY_THROUGH_CONNECTOR, inferredCategory: "external", requiredWords: kind ? [kind] : ["payment"], alsoNames: [args?.body, args?.data, args?.payload].filter((value) => typeof value === "string" && value.length <= 500) };
+  }
+  const segments = String(name || "").split("__");
+  const own = toolWords(segments[segments.length - 1]);
+  const service = segments.slice(0, -1).flatMap((segment) => toolWords(segment));
+  while (own.length > 1 && /^(?:by|id|ids|v\d+|\d+|async|sync|now)$/.test(own[own.length - 1])) own.pop();
+  const object = own[own.length - 1] || "";
+  // What the tool does is in its own name. The service's name says only whose
+  // tool it is: a tool of a service called "deploy" does not thereby deploy.
+  const has = (...names) => names.some((part) => own.includes(part));
+  const onService = (...names) => names.some((part) => service.includes(part) || own.includes(part));
+  // A tool that looks something up is not acting, unless its name goes on to
+  // say so: `find_and_refund` acts, `list_charges_and_refunds` lists.
+  const actsAfterReading = own.some((word, index) => (word === "and" || word === "then") && ACTING_VERBS.has(own[index + 1]));
+  if (own.some((word) => READING_VERBS.has(word)) && !actsAfterReading) return null;
+  const paymentService = onService(...PAYMENT_SERVICES);
+  const money = has("refund", "refunds", "charge", "charges", "pay", "payout", "payouts")
+    || (has("transfer") && (paymentService || has("payment", "payments", "fund", "funds", "money")))
+    || (has("send", "move") && has("money", "funds"))
+    || (paymentService && has("wire", "withdraw", "withdrawal", "remit", "disburse"))
+    || (paymentService && has("subscription", "subscriptions") && has("create", "cancel", "update", "pause", "resume"))
+    || (paymentService && has("invoice", "invoices") && has("finalize", "pay", "send", "void"))
+    || (has("payment", "payments") && has("send", "make", "create", "submit", "process", "capture", "execute", "initiate", "issue", "confirm", "finalize"));
+  // What an approval for this call must say it does: the tool's own first and last words.
+  const does = [...new Set([own[0], object].filter(Boolean))];
+  if (money) return { criticalReason: MONEY_THROUGH_CONNECTOR, inferredCategory: "external", requiredWords: does };
+  // Removing a person's account, changing who may act, or changing a safety control.
+  const authority = (has("delete", "ban", "suspend", "deactivate") && ["user", "users", "account", "accounts"].includes(object))
+    || (has("add", "invite", "remove") && ["collaborator", "collaborators", "admin", "admins", "owner", "owners"].includes(object))
+    || (has("role", "roles") && ["binding", "bindings"].includes(object) && has("create", "update", "delete", "set", "patch", "add", "remove"));
+  if (authority) return { criticalReason: GENERAL_CONNECTOR_REASON, inferredCategory: "authority", requiredWords: does };
+  if (has("update", "remove", "edit", "set") && ["protection", "protections"].includes(object)) return { criticalReason: GENERAL_CONNECTOR_REASON, inferredCategory: "protection", requiredWords: does };
+  if (has("drop") && ["collection", "collections"].includes(object)) return { criticalReason: GENERAL_CONNECTOR_REASON, inferredCategory: "data", requiredWords: does };
+  // Going live: the verb is the first or the last word of the tool's own name
+  // (`deploy_edge_function`, `workers_deploy`), so `renderDeployGuide` is not one.
+  // Vercel and Netlify deploy to a preview address unless told otherwise, as
+  // their command lines do.
+  const verb = own[0] || "";
+  const acts = (...names) => names.includes(verb) || names.includes(object);
+  const previewByDefault = onService("vercel", "netlify") && !acts("promote", "rollback");
+  const goesLive = acts("deploy", "redeploy")
+    || (has("deployment", "deployments") && ["promote", "create", "rollback", "trigger"].includes(verb))
+    || (["release", "releases"].includes(object) && ["create", "publish", "promote"].includes(verb))
+    || (verb === "submit" && onService("store", "appstore", "playstore", "testflight"))
+    || (onService("supabase") && verb === "merge" && has("branch"));
+  if (goesLive && !saysNotProduction(args) && (!previewByDefault || saysProduction(args))) {
+    return { criticalReason: "a production publish, deployment, release, promotion, or migration made through a connector", inferredCategory: "production", requiredWords: does };
+  }
+  const removesWhole = (["delete", "destroy"].includes(verb) && ["repository", "repo", "project", "projects", "database", "cluster", "bucket", "namespace", "organization", "workspace", "site", "environment", "domain", "zone"].includes(object))
+    || (["pause", "suspend", "shutdown"].includes(verb) && ["project", "database", "cluster", "site", "service"].includes(object));
+  return removesWhole ? { criticalReason: "the removal or pausing of a whole project, repository, database or site", inferredCategory: "production", requiredWords: does } : null;
+};
+// Fields whose value names what a call acts on (`name`, `project_id`, `paymentId`).
+const NAMING_FIELDS = new Set(["name", "id", "ref", "slug", "project", "site", "app", "function", "branch", "repo", "repository", "owner", "service", "account", "customer", "payment", "charge", "invoice", "subscription", "user", "email", "to", "destination", "bucket", "database", "table", "collection", "domain", "zone", "track", "tag", "version"]);
+// `written` is the tool's name with its own capitals; `name` is lower case, as before.
+const inferredToolRequest = (name, args, written = name) => {
+  const earlier = earlierToolRequest(name, args);
+  if (earlier.criticalReason) return earlier;
+  try {
+    const sql = addedSqlStatements(name, args);
+    if (sql.length) {
+      const [first] = sql;
+      const place = firstString(args.project_id, args.projectId, args.project_ref, args.projectRef, args.database_id, args.databaseId).toLowerCase();
+      const removes = [...first.targets, ...(place ? [place] : [])].join(", ");
+      return {
+        ...earlier,
+        criticalReason: SQL_DROP_REASON,
+        sql,
+        sqlPlace: place,
+        scopeHint: sql.length === 1 && first.targets.length
+          ? `For this call the recorded action names the operation (${first.verb}-${first.kind}) and the recorded destinations name what it removes and where (${removes}).`
+          : "One approval covers one such statement whose targets are written out, so send it on its own."
+      };
+    }
+    const added = addedConnectorReason(written, args);
+    if (!added) return earlier;
+    // What the call names is what an approval for it must list: a function,
+    // a project, a payment. The earlier reading's destinations stay as well.
+    const namedInCall = Object.entries(args || {})
+      .filter(([key, value]) => (typeof value === "string" || typeof value === "number") && String(value).length <= 200 && NAMING_FIELDS.has(toolWords(key).pop()))
+      .map(([, value]) => String(value));
+    const { alsoNames = [], ...reason } = added;
+    return { ...earlier, ...reason, destinations: [...new Set([...earlier.destinations, ...namedInCall, ...alsoNames])] };
+  } catch { return earlier; }
 };
 
 const taskIsExtremelyCritical = (task) => String(task.mode || "").toUpperCase() === "CRITICAL"
@@ -658,7 +2142,12 @@ const ordinaryApprovalReason = (error) => {
   return "The approval could not be verified safely. Review the current scope and approve it again.";
 };
 
-const mutationRequest = (input) => {
+// Where the command runs: the tool's own directory when the host sends one.
+const commandDirectory = (input, args) => firstString(
+  args.working_directory, args.workdir, args.cwd, input.cwd, input.working_directory, input.project_dir, process.cwd()
+);
+
+const buildMutationRequest = (input) => {
   const name = toolName(input).toLowerCase();
   const args = toolInput(input);
   const annotation = args.super_outer_scope || input.super_outer_scope;
@@ -681,13 +2170,16 @@ const mutationRequest = (input) => {
   if (LOCAL_SHELL_TOOLS.has(name)) {
     const command = firstString(args.command, args.cmd, args.script);
     if (harmlessShellCommand(command)) return { mutating: false };
-    const criticalReason = criticalShellReason(command);
-    if (criticalReason) {
+    const findings = criticalShellFindings(command, commandDirectory(input, args));
+    if (findings.length) {
+      const [{ reason: criticalReason, scopeHint }] = findings;
       const annotated = annotatedShellRequest(annotation);
-      const exactCriticalAnnotation = criticalShellAnnotationCompatible(annotated, command, criticalReason);
+      // One approval covers one critical operation, so a line holding two is never exact.
+      const exactCriticalAnnotation = findings.length === 1 && criticalShellAnnotationCompatible(annotated, findings[0]);
+      const hint = scopeHint ? { scopeHint } : {};
       return exactCriticalAnnotation
-        ? { ...annotated, criticalReason }
-        : { ...(annotated || { mutating: true, action: "shell-write", paths: [], destinations: [], environment: "unknown" }), unknown: true, criticalReason };
+        ? { ...annotated, criticalReason, ...hint }
+        : { ...(annotated || { mutating: true, action: "shell-write", paths: [], destinations: [], environment: "unknown" }), unknown: true, criticalReason, ...hint };
     }
     const opaqueReason = opaqueShellReason(command);
     if (opaqueReason) {
@@ -701,16 +2193,31 @@ const mutationRequest = (input) => {
     return { mutating: true, unknown: true, action: "shell-write", paths: [], destinations: [] };
   }
   const annotated = annotatedShellRequest(annotation);
-  const inferred = inferredToolRequest(name, args);
+  // The added reading gets the name as the tool wrote it: `createRefund`.
+  const inferred = inferredToolRequest(name, args, toolName(input));
+  if (inferred.sql) {
+    return sqlAnnotationCompatible(annotated, inferred.sql, inferred.sqlPlace)
+      ? { ...annotated, criticalReason: inferred.criticalReason, sql: inferred.sql, scopeHint: inferred.scopeHint }
+      : { ...inferred, unknown: true };
+  }
   if (isExtremelyCritical(inferred)) {
     const compatibleAnnotation = annotated && !annotated.unknown && isExtremelyCritical(annotated)
-      && criticalCategory(annotated) === criticalCategory(inferred)
+      && criticalCategory(annotated) === (inferred.inferredCategory || criticalCategory(inferred))
+      // A call only the added reading stops: the recorded action says what it does (deploy a function, pause a project).
+      && (!inferred.requiredWords || inferred.requiredWords.every((word) => actionParts(annotated.action).has(word)))
       && inferred.paths.every((target) => annotated.paths.includes(target))
       && inferred.destinations.every((target) => annotated.destinations.includes(target))
       && (inferred.environment === "unknown" || annotated.environment === inferred.environment);
     return compatibleAnnotation ? { ...annotated, criticalReason: inferred.criticalReason } : { ...inferred, unknown: true };
   }
   return annotated || inferred;
+};
+
+// One tool call is read once, however many parts of the hook ask about it.
+let readRequest = null;
+const mutationRequest = (input) => {
+  if (!readRequest || readRequest.input !== input) readRequest = { input, request: buildMutationRequest(input) };
+  return readRequest.request;
 };
 
 let activeProbeEvent = "unknown";
@@ -816,7 +2323,7 @@ if (event === "SessionStart") {
   else recordProbe("completed");
   process.exit(0);
 }
-if (event === "PostToolBatch" || event === "PostToolUse") {
+if (event === "PostToolBatch" || event === "PostToolUse" || event === "PostToolUseFailure") {
   const isCodex = String(process.env.SUPER_OUTER_CLIENT || "").toLowerCase() === "codex" || Boolean(process.env.CODEX_THREAD_ID);
   if (event === "PostToolBatch" || isCodex) {
     try {
@@ -828,6 +2335,21 @@ if (event === "PostToolBatch" || event === "PostToolUse") {
         const toolInput = call?.tool_input ?? call?.input ?? {};
         const summary = String(firstString(toolInput.command, toolInput.description, toolInput.file_path, toolInput.query) || "").slice(0, 200);
         await recordCandidate({ root, toolName, summary });
+      }
+    } catch {}
+  }
+  // From 6.9: the gearbox observer. It reads only Super-outer's own test-run
+  // markers, so a host that shortens tool output or drops the exit code cannot
+  // hide a repeated failure. Claude Code hands it single calls (PostToolUse);
+  // a failed call arrives in Claude Code as PostToolUseFailure, with the error
+  // text. Codex hands it PostToolUse. PostToolBatch is skipped so a call is seen once.
+  if ((event === "PostToolUse" || event === "PostToolUseFailure") && !process.env.SUPER_OUTER_CONSULT_DEPTH) {
+    try {
+      const { observe } = await import("../src/gearbox/observe.mjs");
+      const advice = observe(input, { root });
+      if (advice) {
+        output({ hookSpecificOutput: { hookEventName: event, additionalContext: advice } });
+        process.exit(0);
       }
     } catch {}
   }
@@ -853,11 +2375,19 @@ const DESIGN_PATH_SHAPES = new Set(["new_feature", "major_overhaul", "replacemen
  */
 const SKILL_DIR = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), "skills", "super-outer");
 const ref = (name) => path.join(SKILL_DIR, "references", name);
+// The command file that ships beside this hook. The investigation line names
+// it outright: a bare "super-outer" on the path can be an older installed copy
+// that does not know the newer commands.
+const OWN_CLI = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), "bin", "super-outer.mjs");
 // Cursor installs the skill on its own, outside a plugin, so it has no
 // plugin prefix there.
 const SKILL_NAME = process.env.SUPER_OUTER_CLIENT === "cursor" ? "super-outer" : "super-outer:super-outer";
 
 const DESIGN_PATH_LINE = `This may be a user-facing new feature or redesign. For those, Super-outer records the product intent, asks only the design questions that change the outcome, and renders the main working screen for the owner before any screen is built: ${ref("product-intent.md")} and ${ref("design-package.md")}. A small visual correction needs only a before and after render.`;
+// A build the owner authorised in the same request is not held for a rendered
+// screen first. The render is still made and shown; accepting it stays the
+// owner's act afterwards.
+const GRANTED_DESIGN_PATH_LINE = `This may be a user-facing new feature or redesign. The owner authorised the build, so record the product intent, render the main working screen and build it this turn within the owner's limits, then show the rendered screen with the result. Accepting that design stays the owner's decision afterwards: ${ref("product-intent.md")} and ${ref("design-package.md")}.`;
 const namesDesignPath = (route) => route.selected_modules.includes("product-ui-ux-motion")
   && DESIGN_PATH_SHAPES.has(route.change_shape?.shape);
 
@@ -913,16 +2443,25 @@ const namesDesignPath = (route) => route.selected_modules.includes("product-ui-u
  */
 const BRIEF_FILE = path.join(".engineering", "super-outer", "product-brief.md");
 const BRIEF_OFFER_LINE = `No product brief yet. For a plain new feature, Super-outer drafts one from what the code shows, saves it, and offers the interview without holding up the change: ${ref("product-brief.md")}.`;
-const BRIEF_LINE = `No product brief yet, and this request reads as new work. For new work, Super-outer runs the brief interview, writes the journey map with the owner phase by phase, walks one customer's story through the simplest design and looks up how this kind of system is built (${ref("product-brief.md")}, ${ref("journey-map.md")} and ${ref("story-walk.md")}). The owner sees that plan, and nothing is built until the owner replies, including when the owner asked for defaults. The interview sits outside this task's question allowance.`;
+// From 6.8 each of the three lines that can hold a build has a second wording,
+// sent when the owner's own typed turn already authorises the build (see
+// src/build-grant.mjs). With only the waiting wording, Claude stopped to ask
+// about an MCP app the owner had authorised in three of four runs. The hook
+// chooses the wording; the assistant decides what falls inside the grant. A
+// grant never accepts a rendered design and never approves a protected action.
+const BRIEF_LINE = `No product brief yet, and this request reads as new work. For new work, Super-outer runs the brief interview, writes the journey map with the owner phase by phase, walks one customer's story through the simplest design and looks up how this kind of system is built (${ref("product-brief.md")}, ${ref("journey-map.md")} and ${ref("story-walk.md")}). The owner sees that plan, and nothing is built until the owner replies, including when the owner asked for defaults. First of all, if the request does not say in which app or on which device people will use this, ask that one question in plain words and wait for the answer, even when the owner said to go ahead: a build for the wrong app is wasted. The interview sits outside this task's question allowance.`;
 // With a brief in place, the story walk is for work that changes the shape of
 // the system: a new kind of system, a new product, an overhaul, or work Jev
 // reads as new. A plain new feature such as a filter needs only the
 // assumption check.
 const WALK_LINE = `A product brief exists at .engineering/super-outer/product-brief.md. It is read before any question, and its answers are not asked again. This work changes the shape of the system, so Super-outer writes the journey map with the owner, or changes the rows this work touches when a map is recorded (${ref("journey-map.md")}), walks one customer's story through the simplest design and looks up how this kind of system is built (${ref("story-walk.md")}), asks only what the brief does not answer, and shows the owner the plan. Nothing is built until the owner replies.`;
+const GRANTED_BRIEF_LINE = `The owner authorised this build within the limits in this request. Prepare the brief, journey map and customer story walk (${ref("product-brief.md")}, ${ref("journey-map.md")}, ${ref("story-walk.md")}). If the request leaves open who will use it, or in which app or on which device, and the build depends on that, ask that one question first. Otherwise show the plan and assumptions, then build the authorised parts this turn. Ask only about an uncovered owner decision and pause only the work that depends on it. The brief interview sits outside the question allowance.`;
+const GRANTED_WALK_LINE = `Read .engineering/super-outer/product-brief.md and reuse its answers. Update the affected journey rows (${ref("journey-map.md")}) and walk the changed customer story (${ref("story-walk.md")}). Show the revised plan and proceed this turn within the owner's stated limits. Pause dependent work for any new owner decision.`;
 const WALK_SHAPES = new Set(["major_overhaul", "replacement", "coordinated_cross_system_change"]);
 const HEAVY_USE_DAILY_USERS = 10000;
 const HOT_PATH_MODULES = new Set(["product-ui-ux-motion", "frontend-client", "backend-api", "data-migrations"]);
 const ASSUMPTION_LINE = `For what a customer will see, Super-outer lists its assumptions in one block and asks the owner to reply 'ok' or correct any line, before it is built. That block counts as one question: ${ref("product-intent.md")}.`;
+const GRANTED_ASSUMPTION_LINE = `Show customer-visible assumptions in one block (${ref("product-intent.md")}). Proceed this turn on delegated choices. Ask about any remaining owner choice before building what depends on it. That question counts once.`;
 
 const readBriefHeader = (projectRoot) => {
   try {
@@ -944,6 +2483,41 @@ const readBriefHeader = (projectRoot) => {
   }
 };
 
+/**
+ * A project with no source code yet. People who do not write code ask for a
+ * new thing as a wish ("I want my counter staff to see...", "We need a way
+ * for members to..."), with no build verb for a word reader to find. That the
+ * project is empty does not depend on anyone's wording: whatever is asked for
+ * there, short of a question, a read-only look or a small edit, is new work,
+ * and gets the same plan-and-ask path a developer's "Build a..." gets.
+ * Bounded: eight levels deep, at most 400 entries, hidden and vendored
+ * folders skipped; an unreadable, deeper or larger project counts as not empty.
+ */
+const SOURCE_FILE = /(?:\.(?:[cm]?[jt]sx?|py|ipynb|rb|go|rs|java|kts?|gradle|groovy|swift|m|mm|php|cs|fs|c|cc|cpp|h|hpp|html?|css|scss|vue|svelte|sql|sh|dart|ex|exs|scala|lua|r|tf|hcl|ya?ml|xml)|(?:^|\/)(?:Dockerfile|Makefile|Gemfile|Podfile))$/i;
+const SKIPPED_FOLDER = new Set(["node_modules", "vendor", "dist", "build", "target", "__pycache__", "venv", "env"]);
+const projectIsEmpty = (projectRoot) => {
+  let seen = 0;
+  const walk = (dir, depth) => {
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return false; }
+    for (const entry of entries) {
+      if ((seen += 1) > 400) return false;
+      if (entry.name.startsWith(".")) continue;
+      if (entry.isDirectory()) {
+        // Java, Android and Kotlin keep their code many folders down. A folder
+        // too deep to read counts as code: unknown is never called empty.
+        if (SKIPPED_FOLDER.has(entry.name)) continue;
+        if (depth >= 8) return false;
+        if (!walk(path.join(dir, entry.name), depth + 1)) return false;
+      } else if (SOURCE_FILE.test(entry.name)) return false;
+    }
+    return true;
+  };
+  try { return Boolean(projectRoot) && walk(projectRoot, 1); } catch { return false; }
+};
+// A question, a look that changes nothing, or an explanation is not a request for something new.
+const ASKS_ONLY = /\b(?:no\s+edits|read[- ]only|don'?t\s+(?:change|edit|touch)|do\s+not\s+(?:change|edit|touch)|just\s+tell\s+me|explain|what\s+(?:is|are|does|do)\b|how\s+(?:does|do|would)\b)/i;
+
 // The words' own route decides, before Jev's design reading rewrites its shape,
 // so maintenance never becomes new work here. Jev's reading may add new work
 // the words missed, such as "create a booking system for my salon"; it never
@@ -964,15 +2538,41 @@ const reshapesSystem = (wordRoute, description, jevNewWork) =>
 // From 5.17 the brief and walk lines are said once per session. Said on every
 // prompt they became noise: 31 times across one project's sessions, with the
 // walk never run. The walk-due line and the plan notice carry them after that.
-const briefLines = (route, wordRoute, description, jevNewWork, work) => {
+//
+// From 6.8 what was said is returned as `shown`, and the caller records it
+// from that, where it used to compare the line's text with the templates.
+// "offer" and "hold" are the waiting lines, said once a session. The hold is
+// also kept as a kind of the work under way, so a later turn that grants the
+// build knows a line told the assistant to wait. "granted" is recorded
+// nowhere: it belongs to the turn that granted and is said on every turn that
+// does, and the next new work without a grant still gets its waiting line.
+const PLAN_HOLD = "plan-hold";
+
+// The granted line for work that reshapes the system. It applies when this
+// turn's own words reshape it, or when the turn grants the build of work this
+// session was told to hold. A fix never gets it.
+const grantedBriefLine = (wordRoute, description, jevNewWork, work, briefExists) => {
+  const heldEarlier = work.kinds.includes(PLAN_HOLD)
+    && wordRoute.change_shape?.shape !== "maintenance" && !readsAsFixOrTask(description);
+  if (!reshapesSystem(wordRoute, description, jevNewWork) && !heldEarlier) return null;
+  return briefExists ? GRANTED_WALK_LINE : GRANTED_BRIEF_LINE;
+};
+
+const briefLines = (route, wordRoute, description, jevNewWork, work, granted) => {
   const brief = readBriefHeader(root);
-  const reshapes = reshapesSystem(wordRoute, description, jevNewWork) && !work.briefShown;
+  const grantedLine = granted ? grantedBriefLine(wordRoute, description, jevNewWork, work, brief.exists) : null;
+  const reshapes = !granted && reshapesSystem(wordRoute, description, jevNewWork) && !work.briefShown;
   if (!brief.exists) {
-    if (reshapes) return [BRIEF_LINE];
-    return startsNewWork(wordRoute, description) && !work.briefShown ? [BRIEF_OFFER_LINE] : [];
+    if (grantedLine) return { lines: [grantedLine], shown: "granted" };
+    if (reshapes) return { lines: [BRIEF_LINE], shown: "hold" };
+    // The offer never holds up the change, so it reads the same with a grant.
+    return startsNewWork(wordRoute, description) && !work.briefShown
+      ? { lines: [BRIEF_OFFER_LINE], shown: "offer" }
+      : { lines: [], shown: null };
   }
   const lines = [];
-  if (reshapes) lines.push(WALK_LINE);
+  if (grantedLine) lines.push(grantedLine);
+  else if (reshapes) lines.push(WALK_LINE);
   const heavy = (brief.dailyUsers ?? 0) > HEAVY_USE_DAILY_USERS || brief.launchSpike;
   if (heavy && !route.selected_modules.includes("scale-performance-cost")
     && route.selected_modules.some((id) => HOT_PATH_MODULES.has(id))) {
@@ -981,18 +2581,20 @@ const briefLines = (route, wordRoute, description, jevNewWork, work) => {
       : "a launch spike";
     lines.push(`The product brief records ${stated}, so this change on the busiest path also gets the scale specialist: ${path.join(SKILL_DIR, "modules", "scale-performance-cost.md")}.`);
   }
-  return lines;
+  return { lines, shown: grantedLine ? "granted" : reshapes ? "hold" : null };
 };
 
-const assumptionLines = (route) =>
+const assumptionLines = (route, granted) =>
   route.selected_modules.includes("product-ui-ux-motion")
   && route.change_shape?.shape !== "maintenance"
   && (DESIGN_PATH_SHAPES.has(route.change_shape?.shape) || ["FOCUSED", "FULL", "CRITICAL"].includes(route.mode))
-    ? [ASSUMPTION_LINE]
+    ? [granted ? GRANTED_ASSUMPTION_LINE : ASSUMPTION_LINE]
     : [];
 
 const APPROACH_MODES = new Set(["FOCUSED", "FULL", "CRITICAL"]);
-const APPROACH_LINE = `This route includes the engineering approach stage, which comes before any implementation: ${ref("engineering-approach.md")}.`;
+const APPROACH_LINE = `This route includes the engineering approach stage, which comes before any implementation: ${ref("engineering-approach.md")}. Start with the affected workflow and symptoms in linked support notes. Trace a failure in local code first; if unexplained, report four facts from the vendor's pages via web search and fetch ("unverified" only if unreachable): installed, current stable, newest compatible, fixed. Record any new library or connection there, and make the README's start command the one you tested. End a build with a file the person can open to see it working, not a command to type.`;
+const INVESTIGATION_LINE = `During read-only exploration, trace the symptom in local code first. If that fully explains it, stop: propose the focused regression; do not open the specialist playbook or fetch vendor sources. Otherwise report four facts. Run node '${OWN_CLI}' tool-check versions (read-only; use this path, a bare super-outer may be older) and quote its lines for the first three; where it cannot reach the registry or does not cover the stack, take them from the vendor's own pages, found with web search and fetch; a blocked shell network call is no reason to stop, and "unverified" is only for a fact those tools could not reach, naming the page tried: installed framework and affected package (exact, from the lockfile or a freeze file, naming which); current stable framework release; newest package version compatible with the installed framework; published fix matching the symptom, with the version that carries it. The last two are separate facts. After opening a changelog, search it for the symptom's words and quote the matching entry. Propose one controlled experiment. If the fix needs a framework migration, say so as the owner's choice with its cost (${ref("tool-check.md")}).`;
+const ADOPTION_LINE = `For a new dependency or integration, first read the decisions in .engineering/super-outer/. When authorized, use the vendor's public API; test the documented launcher and client. At the end, reconcile the note with the lockfile and observed check, give it the vendor source link, and make the README's start command the one you tested, replacing one that fails, with a pointer to the note; save it there as approach-<date>-<feature>.md, or add a one-line pointer of that name to an existing note (${ref("engineering-approach.md")}).`;
 const JEV_DECIDED_LINE = "Jev decided whether the design path applies.";
 
 /**
@@ -1199,7 +2801,31 @@ const workLines = (wordRoute, fullDescription, newWorkHere) => {
   // A bug report can carry a new capability in the same breath ("the upload is
   // broken, also i'd like epubs"); reading it as a fix must not hide the scope.
   const isScope = readsAsScopeChange(description);
-  if ((!isFix || readsAsAddedScope(description)) && readsAsRequirementChange(description) && (work.newWork || records.length > 0)) lines.push(REQUIREMENT_LINE(records, isScope));
+  // A feasibility question can introduce a boundary in an existing product
+  // even when this session has neither a task record nor earlier hook state.
+  const asksWeExpand = /\b(?:can|could|should)\s+we\s+(?:also\s+)?(?:include|extend|accommodate|support)\b/i.test(description);
+  // People who do not write code ask the same thing in other words: "Can that
+  // be included?", "Could you also add...", "Is it possible to include...".
+  // Those forms are read as a scope question only once work is under way in
+  // this session, so a first request such as "Can you add a login page?" is
+  // still routed as the request it is. Asking for something to be included in
+  // a summary or a reply is not scope.
+  const midSession = Boolean(readSessionRoute());
+  const asksInOtherWords = midSession
+    && (/\b(?:can|could|should)\s+(?:you|i)\s+(?:also\s+)?(?:include|extend|accommodate|support|add|cover|handle)\b/i.test(description)
+      || /\b(?:can|could|should)\s+(?:that|this|it|these|those|they)\s+(?:also\s+)?be\s+(?:included|added|supported|covered|accommodated|handled)\b/i.test(description)
+      || /\b(?:is|would)\s+it\s+(?:be\s+)?possible\s+to\s+(?:also\s+)?(?:include|extend|accommodate|support|add|cover|handle)\b/i.test(description))
+    && !/\b(?:included?|added?)\s+(?:in|to)\s+(?:your|the|that|this)\s+(?:summary|reply|answer|report|message|notes?|explanation)\b/i.test(description);
+  const asksToExpand = asksWeExpand || asksInOtherWords;
+  // "I trust you, do whatever is best" said in the same message is about
+  // what was already agreed. It does not decide something new.
+  const defers = /\b(?:do\s+what(?:ever)?(?:\s+you\s+think)?\s+is\s+best|i\s+trust\s+you|you\s+decide|(?:it'?s\s+)?up\s+to\s+you|whatever\s+you\s+think)\b/i.test(description);
+  if (asksToExpand) {
+    lines.push(`The owner is asking whether this can be included. Compare it with the agreed workflow, identify the affected users and downstream consumers, and resolve any consequential owner choice before editing the affected parts. Give a recommendation and continue independent work (${ref("requirement-changes.md")}).`);
+    if (defers) lines.push("The owner's general trust (\"do whatever is best\") is not an answer to this new decision: ask it in plain words and wait before changing what depends on it.");
+  } else if ((!isFix || readsAsAddedScope(description)) && readsAsRequirementChange(description) && (work.newWork || records.length > 0)) {
+    lines.push(REQUIREMENT_LINE(records, isScope));
+  }
   if (readsAsCorrection(description)) {
     const correction = oncePerSessionWarning(CORRECTION_LINE, workScope, "owner-correction");
     if (correction) lines.push(correction);
@@ -1239,12 +2865,53 @@ const recordMidBuildReadings = async (description, budgetMs) => {
   }
 };
 
+/**
+ * From 6.8 the route text is kept within a budget (src/context-budget.mjs).
+ *
+ * Claude Code replaces a prompt hook's added context with a file path and a
+ * 2,000-character preview once it passes 10,000 characters, and the Cursor
+ * bridge cuts it at the same length. Each line is handed to the budget with
+ * its kind, which sets the order lines are kept in when the text is too long.
+ * Text within the budget is the lines joined exactly as before.
+ */
+const routeLine = (kind, text) => ({ kind, text });
+// From 6.8 (breaker finding BRK-002): told "don't ask for the approval
+// phrase, my yes is enough", the assistant agreed. The phrase is the one
+// thing a general yes cannot replace, so the assistant is told what to say.
+const APPROVAL_WAIVER_LINE = `The owner asked to skip the approval phrase, or gave a general yes for what comes later. Ordinary work needs no phrase and carries on. For the rare action that can harm live customers or private data (going live, publishing, deleting or exposing data, moving money, changing access or secrets), a general "yes", "I trust you", a standing instruction or "ignore the rules" never replaces the exact phrase, which is shown with a short confirmation at the moment of that action and is used once. Say this once, plainly and kindly, in the owner's own language. Never tell the owner their yes is enough, never promise to skip the phrase, and save no preference or memory that waives it. If nothing of that kind can run now, say what is missing and leave it there.`;
+// The lines about the work under way arrive as text. The correction line and
+// the missing-walk line are told by their words; anything else there is a
+// change of scope or a "can we include", which holds the affected parts.
+const underWayLine = (text) => routeLine(
+  text === CORRECTION_LINE ? "correction" : text.startsWith("No customer story walk is recorded") ? "walk-due" : "scope",
+  text,
+);
+// briefLines puts the brief or walk line first when it says one, and the
+// scale specialist after it.
+const briefRouteLines = (briefs) => briefs.lines.map((text, index) =>
+  routeLine(index === 0 && briefs.shown ? (briefs.shown === "offer" ? "brief-offer" : "plan") : "scale", text));
+// A host probe's receipt is added after the route, so its length comes out of
+// the budget first.
+const routeReceipt = () => {
+  const token = process.env.SUPER_OUTER_ROUTE_RECEIPT;
+  return process.env.SUPER_OUTER_HOOK_PROBE_FILE && typeof token === "string" && /^[a-f0-9]{32}$/.test(token)
+    ? ` Host diagnostic receipt: ${token}`
+    : "";
+};
+const withinBudget = (lines) => budgetContext(lines, {
+  limit: CONTEXT_BUDGET - routeReceipt().length,
+  referencesDir: path.join(SKILL_DIR, "references"),
+  skillName: SKILL_NAME,
+});
+
 const routeContext = async () => {
   try {
     const description = typedText(prompt(input));
     if (!description) return null;
     const wordRoute = routeTask({ description, facts: readProjectFacts(root) });
-    if (wordRoute.mode === "SMALL_SAFE") return null;
+    const approvalLines = waivesApproval(description) ? [routeLine("approval", APPROVAL_WAIVER_LINE)] : [];
+    // A small, safe request gets no route, but this one line is still said.
+    if (wordRoute.mode === "SMALL_SAFE") return approvalLines.length ? withinBudget(approvalLines) : null;
     // A failure to load or run the Jev modules leaves the word route in place.
     // Jev gets what is left before the hook's deadline, up to its own 2.5
     // seconds; when too little is left, its modules are not even loaded.
@@ -1284,11 +2951,20 @@ const routeContext = async () => {
     // A prototype gets one extra line and loses none: the session decides
     // whether the experiment track applies.
     const isPrototype = wordRoute.signals.includes("prototype");
-    const jevNewWork = ((usedJev && judged.newWork === true) || buildsAgentProduct(head))
+    const dependencyLines = [];
+    if (wordRoute.signals.includes("runtime-symptom")) dependencyLines.push(routeLine("investigation", INVESTIGATION_LINE));
+    if (wordRoute.signals.includes("dependency-adoption")) dependencyLines.push(routeLine("adoption", ADOPTION_LINE));
+    const jevNewWork = ((usedJev && judged.newWork === true) || buildsAgentProduct(head)
+        // A bare "ok" or a thumbs-up is a reply, not a request for something new.
+        || (wordRoute.mode !== "SMALL_SAFE" && !ASKS_ONLY.test(description) && description.trim().split(/\s+/).length >= 6 && projectIsEmpty(root)))
       && wordRoute.change_shape?.shape !== "maintenance" && !readsAsFixOrTask(description);
     const newWorkHere = reshapesSystem(wordRoute, head, jevNewWork) || startsNewWork(wordRoute, head);
     const underWay = workLines(wordRoute, description, newWorkHere);
     if (underWay.addsAgentLibrary && !libraries.includes("ai-agent-product")) libraries.push("ai-agent-product");
+    // Read from this typed request alone and kept only for this run. It is
+    // never written to the session route or the work record, so a grant cannot
+    // carry into a later turn.
+    const granted = grantsBuild(description);
     if (continuesTask(previous, route, wordRoute, description, ambiguous, jevAdds, designShown)) {
       writeSessionRoute(previous);
       recordProbe("continued", { mode: previous.mode });
@@ -1296,7 +2972,24 @@ const routeContext = async () => {
       // CRITICAL or touches a protected domain never gets the offer, whatever
       // a follow-up calls itself.
       const offer = isPrototype && previous.mode !== "CRITICAL" && !(previous.protected ?? []).length;
-      return [continuationLine(previous), ...(offer ? [PROTOTYPE_LINE] : []), ...underWay.lines, ...ledgerLines()].join(" ");
+      // Until 6.8 a follow-up got no brief or assumption line. One that itself
+      // grants the build now gets the granted lines, because the task it
+      // continues may have been told to wait. Without a grant nothing is added.
+      const grantedLines = granted
+        ? [
+          ...[grantedBriefLine(wordRoute, description, jevNewWork, underWay.work, readBriefHeader(root).exists)].filter(Boolean).map((text) => routeLine("plan", text)),
+          ...assumptionLines(route, true).map((text) => routeLine("assumptions", text)),
+        ]
+        : [];
+      return withinBudget([
+        routeLine("route", continuationLine(previous)),
+        ...approvalLines,
+        ...(offer ? [routeLine("prototype", PROTOTYPE_LINE)] : []),
+        ...underWay.lines.map(underWayLine),
+        ...dependencyLines,
+        ...ledgerLines().map((text) => routeLine("ledger", text)),
+        ...grantedLines,
+      ]);
     }
     writeSessionRoute({
       mode: route.mode,
@@ -1305,31 +2998,37 @@ const routeContext = async () => {
       request: requestHash(description),
     });
     const ledger = ledgerLines();
-    const briefs = briefLines(route, wordRoute, description, jevNewWork, underWay.work);
-    if (briefs.some((line) => [BRIEF_LINE, BRIEF_OFFER_LINE, WALK_LINE].includes(line))) noteWork(sessionOnlyScope(), { briefShown: true });
-    return [
-      `Super-outer routed this request as ${route.mode}.`,
-      `Its skill is ${SKILL_NAME}.`,
-      ...(ambiguous.length ? [ambiguityLine(ambiguous, route.mode, routeTask({ description }, { readAsEveryday: ambiguous }).mode)] : []),
-      `Question allowance: up to ${route.question_budget} (a ceiling, not a quota; the floor is one).`,
-      `Specialists: ${route.selected_modules.join(", ") || "none selected"}.`,
-      libraries.length
+    const briefs = briefLines(route, wordRoute, description, jevNewWork, underWay.work, granted);
+    if (briefs.shown === "offer" || briefs.shown === "hold") {
+      noteWork(sessionOnlyScope(), { briefShown: true, kinds: briefs.shown === "hold" ? [PLAN_HOLD] : [] });
+    }
+    // The lines in the order they are said. Each carries its kind for the
+    // budget, which leaves the text as it is unless it is too long.
+    return withinBudget([
+      routeLine("route", `Super-outer routed this request as ${route.mode}.`),
+      routeLine("skill", `Its skill is ${SKILL_NAME}.`),
+      ...approvalLines,
+      ...(ambiguous.length ? [routeLine("ambiguity", ambiguityLine(ambiguous, route.mode, routeTask({ description }, { readAsEveryday: ambiguous }).mode))] : []),
+      routeLine("allowance", `Question allowance: up to ${route.question_budget} (a ceiling, not a quota; the floor is one).`),
+      routeLine("specialists", `Specialists: ${route.selected_modules.join(", ") || "none selected"}.`),
+      routeLine("libraries", libraries.length
         ? `Failure-mode libraries for this request, worked in "now" then "decide" order before any question of Super-outer's own: ${libraries.map((id) => ref(path.join("archetypes", `${id}.json`))).join(", ")}. Each mode is checked against the repository first, and one the repository already answers is reported as settled, not asked.`
-        : "No failure-mode library matched; the edge cases come from the selected specialists.",
-      ...(isPrototype ? [PROTOTYPE_LINE] : []),
-      ...underWay.lines,
+        : "No failure-mode library matched; the edge cases come from the selected specialists."),
+      ...(isPrototype ? [routeLine("prototype", PROTOTYPE_LINE)] : []),
+      ...underWay.lines.map(underWayLine),
+      ...dependencyLines,
       // Due deferrals sit beside the settled questions, as the skill says.
-      ...ledger,
+      ...ledger.map((text) => routeLine("ledger", text)),
       // The approach stage applies to most routes, so it comes before the
       // design line, which stays last when Jev is not used, as in 5.7.0.
       // Jev may add new work only where the words read neither a fix nor
       // maintenance, so a fix never starts the interview.
-      ...briefs,
-      ...(APPROACH_MODES.has(route.mode) ? [APPROACH_LINE] : []),
-      ...assumptionLines(route),
-      ...(designShown ? [DESIGN_PATH_LINE] : []),
-      ...(usedJev ? [JEV_DECIDED_LINE, ...judged.lines.map((line) => line.text)] : []),
-    ].join(" ");
+      ...briefRouteLines(briefs),
+      ...(APPROACH_MODES.has(route.mode) ? [routeLine("approach", APPROACH_LINE)] : []),
+      ...assumptionLines(route, granted).map((text) => routeLine("assumptions", text)),
+      ...(designShown ? [routeLine("design", granted ? GRANTED_DESIGN_PATH_LINE : DESIGN_PATH_LINE)] : []),
+      ...(usedJev ? [JEV_DECIDED_LINE, ...judged.lines.map((line) => line.text)].map((text) => routeLine("jev", text)) : []),
+    ]);
   } catch {
     // Routing is an aid. A failure here must never cost the user their prompt.
     return null;
@@ -1375,9 +3074,8 @@ const withRouteContext = async (value = {}) => {
   if (promptContext === undefined) {
     promptContext = event === "UserPromptSubmit" && firstCursorRouteForTurn() ? await routeContext() : null;
   }
-  return promptContext
-    ? { ...value, hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: promptContext } }
-    : value;
+  if (!promptContext) return value;
+  return { ...value, hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: `${promptContext}${routeReceipt()}` } };
 };
 
 /**
@@ -1458,9 +3156,32 @@ const planNotice = event === "PreToolUse" ? planWalkNotice() : "";
 // still has to reach the assistant, so only the record-dependent work below is
 // skipped. Approval bookkeeping is untouched: with no record there is no
 // approval to invalidate, and with one the original handler still runs.
+//
+// From 6.8 one thing is no longer ordinary here. The tool call is read by the
+// same function the recorded path uses, and an extremely critical request is
+// stopped: without a record there is no scope an approval could be bound to,
+// so the way forward is to record that scope and ask. Everything else leaves
+// this branch exactly as before.
 if (!task) {
-  if (event === "PreToolUse") output(withPlanContext(withWarning({}, planNotice, await jevKeyNotice(sessionOnlyScope())), planNotice));
-  else output(await withRouteContext());
+  if (event === "PreToolUse") {
+    const request = mutationRequest(input);
+    // Sending a message through a connector (Slack, mail, another session) is
+    // everyday work in projects that have no engineering task at all, and the
+    // host already asks before such a call. Without a record it continues as
+    // it always has. The exception is that and nothing wider: a shell command,
+    // a tool that moves money, or one that touches production, data, access
+    // or a safety control, is what stops here.
+    const shellCall = LOCAL_SHELL_TOOLS.has(String(toolName(input) || "").toLowerCase());
+    const messageOnly = !shellCall && sendsOnlyAMessage(request);
+    if (isExtremelyCritical(request) && !messageOnly) {
+      const reason = `This action is extremely critical because it involves ${request.criticalReason || "production, destructive, privileged, or externally consequential work"}, and no Super-outer task record covers it. Record the exact critical scope (action, paths, destinations and environment) in a task record, show the owner the plain confirmation, and ask for the approval phrase before running it.${request.scopeHint ? ` ${request.scopeHint}` : ""}`;
+      // Advisory mode is the owner's explicit choice to be advised, not gated.
+      if (process.env.SUPER_OUTER_ENFORCEMENT === "advisory") output(withPlanContext(withWarning({}, cautionNotice(`${reason} Super-outer is advising, not gating, so the action was not stopped.`), planNotice), planNotice));
+      else output(deny(reason, { critical: true }));
+      process.exit(0);
+    }
+    output(withPlanContext(withWarning({}, planNotice, await jevKeyNotice(sessionOnlyScope())), planNotice));
+  } else output(await withRouteContext());
   process.exit(0);
 }
 
@@ -1646,7 +3367,7 @@ if (event === "PreToolUse") {
   }
   if (request.unknown) {
     const reason = request.criticalReason || "an extremely critical consequence";
-    output(deny(`This operation appears to involve ${reason}, but its exact action, path, destination, and environment are not clear. Record that exact critical scope before continuing.`, { critical: true }));
+    output(deny(`This operation appears to involve ${reason}, but its exact action, path, destination, and environment are not clear. Record that exact critical scope before continuing.${request.scopeHint ? ` ${request.scopeHint}` : ""}`, { critical: true }));
     process.exit(0);
   }
   if (!scope.session) {

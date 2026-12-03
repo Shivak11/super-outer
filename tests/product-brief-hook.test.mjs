@@ -17,6 +17,8 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" 
 const repo = ({ brief = null } = {}) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-brief-repo-"));
   git(root, "init", "-b", "main");
+  // The product already has code: these tests are about work on an existing product, not a first build in an empty project.
+  fs.writeFileSync(path.join(root, "app.js"), "// existing product code\n");
   fs.writeFileSync(path.join(root, "README.md"), "fixture\n");
   if (brief !== null) {
     fs.mkdirSync(path.join(root, ".engineering/super-outer"), { recursive: true });
@@ -41,6 +43,14 @@ const contextFor = (root, prompt) => {
   return JSON.parse(result.stdout || "{}").hookSpecificOutput?.additionalContext ?? "";
 };
 
+// 6.8: each line that can hold a build has two wordings. A request that only
+// asks for the build gets the waiting one. A request that also delegates the
+// means or the go-ahead gets the granted one (tests/v68-build-grant-hook.test.mjs
+// compares whole outputs). The tests below that pinned the waiting wording
+// now pin both.
+const DELEGATES = " You may choose and install the libraries you need.";
+const WAITS = /nothing is built until the owner replies/i;
+
 const header = (fields) => `---\nschema: super-outer-product-brief/1\n${fields}\nupdated: 2026-10-12\n---\n\n# Product brief\n`;
 
 test("new work without a brief is pointed at the story walk and the brief interview", () => {
@@ -56,6 +66,25 @@ test("new work without a brief is pointed at the story walk and the brief interv
     assert.match(context, /outside this task's question allowance/, prompt);
     // 6.6: the journey map sits between the brief interview and the story walk.
     assert.match(context, /Super-outer runs the brief interview, writes the journey map with the owner phase by phase, walks one customer's story through the simplest design and looks up how this kind of system is built \([^)]+product-brief\.md, [^)]+journey-map\.md and [^)]+story-walk\.md\)\./, prompt);
+    // Waiting branch: the owner sees the plan first, defaults or not.
+    assert.match(context, /The owner sees that plan, and nothing is built until the owner replies, including when the owner asked for defaults\./, prompt);
+    assert.doesNotMatch(context, /The owner authorised this build/, prompt);
+  }
+});
+
+test("new work without a brief that the owner authorised is told to prepare the same three records and build", () => {
+  for (const prompt of [
+    "Build a chat app with realtime messaging for 50k users",
+    "Add memory to my existing agent so it remembers each user",
+    "Build me an app that lets students record mock interviews",
+    "Build me a simple to-do list app just for myself",
+  ]) {
+    const context = contextFor(repo(), `${prompt}.${DELEGATES}`);
+    // Granted branch: the same brief, journey map and walk, then the build.
+    assert.match(context, /The owner authorised this build within the limits in this request\. Prepare the brief, journey map and customer story walk \([^)]+product-brief\.md, [^)]+journey-map\.md, [^)]+story-walk\.md\)\. If the request leaves open who will use it, or in which app or on which device, and the build depends on that, ask that one question first\. Otherwise show the plan and assumptions, then build the authorised parts this turn\./, prompt);
+    assert.match(context, /The brief interview sits outside the question allowance\./, prompt);
+    assert.doesNotMatch(context, /No product brief/, prompt);
+    assert.doesNotMatch(context, WAITS, prompt);
   }
 });
 
@@ -67,15 +96,26 @@ test("the three files the no-brief line names exist, in the order brief, journey
   for (const file of named) assert.ok(fs.existsSync(file), `the line names a missing file: ${file}`);
 });
 
+test("the granted line names the same three files, in the same order", () => {
+  const context = contextFor(repo(), `Build me an app that lets students record mock interviews.${DELEGATES}`);
+  const line = /The owner authorised this build within the limits in this request\..*?The brief interview sits outside the question allowance\./.exec(context)?.[0] ?? "";
+  const named = line.match(/[^\s(,)]+\.md/g) ?? [];
+  assert.deepEqual(named.map((file) => path.basename(file)), ["product-brief.md", "journey-map.md", "story-walk.md"], line);
+  for (const file of named) assert.ok(fs.existsSync(file), `the line names a missing file: ${file}`);
+});
+
 test("a fix never starts the brief interview", () => {
   for (const prompt of [
     "Fix the crash when the upload fails on a slow network",
     "The chat bubble colour is wrong",
     "Rename the helper in the upload module",
+    // A go-ahead on a fix is still a fix: neither wording of the brief line is sent.
+    "Fix the crash when the upload fails on a slow network. Go ahead and implement the fix, don't wait for me.",
   ]) {
     const context = contextFor(repo(), prompt);
     assert.doesNotMatch(context, /No product brief/, prompt);
     assert.doesNotMatch(context, /journey map|journey-map\.md/, prompt);
+    assert.doesNotMatch(context, /The owner authorised this build/, prompt);
   }
 });
 
@@ -96,6 +136,16 @@ test("a brief that records heavy use brings in the scale specialist", () => {
 test("a change a customer will see asks for the assumption check", () => {
   assert.match(contextFor(repo(), "Add a filter to the orders page"), /reply 'ok' or correct any line/);
   assert.doesNotMatch(contextFor(repo(), "Fix the button on the pricing page."), /reply 'ok' or correct any line/);
+  // Waiting branch: the block is confirmed before the build.
+  assert.match(contextFor(repo(), "Add a filter to the orders page"), /asks the owner to reply 'ok' or correct any line, before it is built\. That block counts as one question: [^ ]+product-intent\.md\./);
+});
+
+test("a change a customer will see, authorised by the owner, shows the assumptions and proceeds", () => {
+  const context = contextFor(repo(), `Add a filter to the orders page.${DELEGATES}`);
+  assert.match(context, /Show customer-visible assumptions in one block \([^)]+product-intent\.md\)\. Proceed this turn on delegated choices\. Ask about any remaining owner choice before building what depends on it\. That question counts once\./);
+  assert.doesNotMatch(context, /reply 'ok' or correct any line|before it is built/);
+  // A fix gets neither wording.
+  assert.doesNotMatch(contextFor(repo(), "Fix the button on the pricing page. Go ahead and make it work."), /assumptions/);
 });
 
 test("with a brief, a new kind of system is pointed at the story walk without re-asking the brief", () => {
@@ -108,6 +158,8 @@ test("with a brief, a new kind of system is pointed at the story walk without re
   // 6.6: the same line names the journey map for work that reshapes the system.
   assert.match(context, /journey-map\.md/);
   assert.match(context, /writes the journey map with the owner, or changes the rows this work touches when a map is recorded/);
+  // Waiting branch: the plan is shown and the build waits.
+  assert.match(context, /shows the owner the plan\. Nothing is built until the owner replies\./);
   assert.doesNotMatch(contextFor(root, "Add a filter to the orders page"), /journey-map\.md/);
   assert.doesNotMatch(contextFor(root, "Add a filter to the orders page"), /story-walk\.md/);
   // A fix never gets the walk.
@@ -118,4 +170,14 @@ test("a plain new feature without a brief is offered a drafted brief, never held
   const context = contextFor(repo(), "Add a filter to the orders page");
   assert.match(context, /offers the interview/);
   assert.doesNotMatch(context, /before anything is built/);
+});
+
+test("with a brief, a new kind of system the owner authorised reuses the brief and proceeds", () => {
+  const root = repo({ brief: header("kind: tutoring web app\ndaily_users: 3000") });
+  const context = contextFor(root, `Add memory to the tutor bot so it remembers what each student struggled with last week.${DELEGATES}`);
+  assert.match(context, /Read \.engineering\/super-outer\/product-brief\.md and reuse its answers\. Update the affected journey rows \([^)]+journey-map\.md\) and walk the changed customer story \([^)]+story-walk\.md\)\. Show the revised plan and proceed this turn within the owner's stated limits\. Pause dependent work for any new owner decision\./);
+  assert.doesNotMatch(context, /A product brief exists|No product brief/);
+  assert.doesNotMatch(context, WAITS);
+  // A small feature in a product that has a brief still gets no walk line.
+  assert.doesNotMatch(contextFor(root, `Add a filter to the orders page.${DELEGATES}`), /journey-map\.md|story-walk\.md/);
 });

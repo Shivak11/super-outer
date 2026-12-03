@@ -38,3 +38,34 @@ the brief's scale and at ten times that scale, and how hard it would be to move
 away later. The owner accepts the recommendation or picks the runner-up. Never
 offer an open choice among tools. Record the answer, with its reason, in the
 product brief's Stack section.
+
+## Owner choices with a stated cost
+
+"Upgrade now or later" and "pin now or migrate now" are the owner's choices.
+Each side has a cost the owner pays: an upgrade takes work and can break
+things now; waiting or pinning keeps today's version working and makes later
+fixes harder. State the cost of each side, recommend one, and ask. Never
+assume the answer, and never read a general go-ahead as an answer to a
+question the owner was not shown.
+
+Show the row before recording it. The [tool check](tool-check.md) keeps what
+the owner saw and said, and both reach it on stdin:
+
+```bash
+super-outer tool-check shown <<'JSON'
+{"rows": [
+  {"label": "Expo: pin now or migrate now",
+   "ids": ["upgrade:expo:54-to-55"],
+   "fingerprints": {"upgrade:expo:54-to-55": "3f9a1c0e5b7d2a46"},
+   "kind": "choice", "options": ["migrate now", "pin now"],
+   "recommended": "pin now"}
+]}
+JSON
+super-outer tool-check answer --row "Expo: pin now or migrate now" <<'REPLY'
+pin for now
+REPLY
+```
+
+The command reads the answer from the owner's words. A bare "yes" to a
+choice records nothing; ask which option the owner means. What is stored is
+caller-supplied, since the command cannot see the conversation.

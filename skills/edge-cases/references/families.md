@@ -196,9 +196,14 @@ data on the phone, links.
 - A link to something since deleted or moved, or a record deleted while
   others still point to it.
 - Saved data written by an older app version.
+- Something the person deleted that comes back, rebuilt from a copy the app
+  kept: its in-memory store, a cache, saved storage, a draft, or a write queued
+  while offline.
+- One account's saved data still on the device when the next person signs in.
 
 Handled looks like: refresh or a clear sign-in prompt, a not-found page,
-migration of saved data.
+migration of saved data, a delete that clears every saved copy, saved data
+cleared or scoped by account at sign-out.
 
 ## 9 The wrong person (authorisation, privacy, security settings)
 

@@ -7,13 +7,20 @@ upgrades, supported-version policy, or external contract drift.
 
 ## Review
 
+- Failure: local code first; if unexplained, four sourced facts, changelog
+  search, one experiment ([tool check](../../../references/tool-check.md)).
 - Record producer, consumer, exact current/target versions, normative or
-  official contract, installed/runtime source, and repository assumptions.
-- Test load-bearing behavior rather than relying on release-note summaries.
+  official contract, installed/runtime source, repository assumptions.
+- Test load-bearing behavior, not release-note summaries.
 - Validate parsing, authentication/signature, errors, limits, and unknown fields;
   fail safely without silently dropping meaning.
-- Read errors as the host wraps them before writing retry rules, and check both
-  the fresh client version and any cached version the host restores.
+- Read errors as the host wraps them before writing retry rules; check the
+  fresh client version and any cached one the host restores.
+
+- Exercise the advertised launcher, including wrapper stdout. For MCP, verify
+  protocol-only stdio, public SDK exports, the interactive view and text
+  fallback. Follow the version's documented bundler. [Transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
+  · [Apps guide](https://apps.extensions.modelcontextprotocol.io/api/documents/quickstart.html)
 
 ## Failure probes and proof
 

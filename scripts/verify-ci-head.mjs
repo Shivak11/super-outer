@@ -3,6 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { isMainModule } from "../src/is-main.mjs";
 
 export const verifyCiHead = ({ cwd = process.cwd(), expected = process.env.SUPER_OUTER_CI_HEAD } = {}) => {
   const candidate = String(expected || "").trim();
@@ -23,7 +24,7 @@ export const verifyCiHead = ({ cwd = process.cwd(), expected = process.env.SUPER
   };
 };
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   try {
     const result = verifyCiHead();
     process.stdout.write(`Remote checks are running against the exact candidate ${result.head}.\n`);

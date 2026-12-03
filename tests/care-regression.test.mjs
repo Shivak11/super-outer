@@ -64,6 +64,17 @@ const REVIEWED_CHANGES = {
   "log the openai latency for every transcript call": { mode: "FOCUSED", archetypes: [] },
   "Investigate why the new editor is slow on long documents": { mode: "FOCUSED", archetypes: [] },
   "add a tab where users can browse past interview questions": { mode: "QUICK", archetypes: [] },
+  // On 2026-11-29 (6.8, C3) a request that adds or changes a dependency or a
+  // connection began to bring in the integrations specialist for what it
+  // does. Each sentence below gains that one specialist and no library; the
+  // two that already had a specialist rise from QUICK to FOCUSED. The four
+  // rows were frozen, with their reasons, before the router changed, in
+  // docs/plans/super-outer-v6.8-route-diff-expected.json, and
+  // tests/v68-routing-replay.test.mjs holds the router to that file.
+  "add the package to the pnpm shared workspace": { mode: "FOCUSED", archetypes: [] },
+  "build the docs panel plugin": { mode: "QUICK", archetypes: [] },
+  "make a ghostwriter plugin for chatgpt": { mode: "QUICK", archetypes: [] },
+  "hook up an mcp server so claude code can query our supabase while i debug, read only": { mode: "FOCUSED", archetypes: [] },
 };
 
 const labelMisses = (item, archetypeIds) =>

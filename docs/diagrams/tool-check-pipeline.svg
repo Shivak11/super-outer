@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1540" width="1440" height="1540" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc" data-diagram="pipeline">
 <title id="title">How the tool check finds tools for a project</title>
-<desc id="desc">The tool check reads the project's package lists on the computer and sends out public package names and versions, vendor names and generic need words, never code. It looks them up on npm or PyPI and Expo's version table on unpkg, searches skills.sh by the project's vendors and needs, confirms each skill on GitHub, reads its safety scans and scans its text, and finds the vendors' MCP servers in the MCP Registry. The agent judges fit and writes at most four rows for the owner, and the owner's answer is recorded.</desc>
+<desc id="desc">The tool check reads the project's package lists on the computer and sends out public package names and versions, vendor names and generic need words, never code. It looks them up on npm or PyPI and Expo's version table on unpkg, searches skills.sh by the project's vendors and needs, confirms each skill on GitHub, reads its safety scans and scans its text, and finds the vendors' MCP servers in the MCP Registry. The agent checks relevant upstream fixes during exploration. Saving a scan is optional. When a vendor dependency is adopted, the project engineering approach records its supported API and a working check for the next session.</desc>
 <metadata id="diagram-facts">{"registries":["npm","PyPI","skills.sh","the MCP Registry","GitHub","unpkg"],"lookups":{"package.json":"npm","requirements.txt":"PyPI","pyproject.toml":"PyPI"},"privateKinds":["private","local","workspace","git"],"versionTableHost":"unpkg.com","limits":{"maxRequests":500,"deadlineSeconds":90,"timeoutSeconds":10,"maxQueries":10,"keepPerQuery":3,"mcpPerPublisher":3},"maxNeeds":4,"failedScan":"hold","warnedScan":"shown with a note","textFlags":["hidden or direction-changing characters","downloads and runs a script"],"maxRows":4,"answers":["accepted","declined","later"],"laterDays":14,"recordPath":".engineering/super-outer/tool-check.json"}</metadata>
 <defs>
 <marker id="a-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1971C2"/></marker>
@@ -87,7 +87,7 @@
 <text x="1024" y="1014" font-size="16" fill="#344054">command keep it out.</text>
 <rect x="50" y="1086" width="1340" height="100" rx="10" fill="#FFFFFF" stroke="#E8590C" stroke-width="2"/>
 <text x="64" y="1116" font-size="21" font-weight="700" fill="#D9480F">Print the summary</text>
-<text x="64" y="1142" font-size="16" fill="#E8590C">Script, saved to tool-check.json with --write</text>
+<text x="64" y="1142" font-size="16" fill="#E8590C">Read-only by default. Use --write to save the scan.</text>
 <text x="64" y="1170" font-size="16" fill="#344054">Version findings, then at most 3 skills per search and 3 MCP servers per vendor.</text>
 <rect x="30" y="1266" width="1380" height="236" rx="16" fill="#EDF2FF" stroke="#4263EB" stroke-width="2.5"/>
 <text x="50" y="1300" font-size="25" font-weight="800" fill="#364FC7">Done by the agent, then waits for the owner</text>

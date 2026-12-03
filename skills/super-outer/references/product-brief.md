@@ -140,6 +140,14 @@ updated: <YYYY-MM-DD>
   the story walk, show each person's journey table, the launch list, the
   dependencies, the walk table, the now-and-later parts and the stack with its
   runner-up, and build nothing until the owner replies.
+- A request that authorises the build is different. When the owner asks for
+  the build, delegates the means or the go-ahead in the same message and holds
+  nothing back, write the brief, draw the journey map and run the story walk
+  from the request and the code, taking each recommended answer as `assumed`.
+  Show the plan and the assumptions, then build the authorised parts in the
+  same turn. Ask only about an owner decision the request does not cover, and
+  pause only the work that depends on it. The test for an authorised build is
+  in [story walk](story-walk.md#show-the-plan-then-wait-or-proceed).
 - Apply the relevance test to every question before asking it. Ask only when
   the answer changes the design, the stack, or whether a fix is built now or
   later. Otherwise take the recommended answer, mark it `assumed`, and do not

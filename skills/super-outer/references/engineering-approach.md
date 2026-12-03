@@ -56,6 +56,15 @@ this stage is smaller than the work it describes.
    `runnable: false`. Read its output. Do not guess what the repository can
    check. On a host without the command, judge the same facts by reading the
    repository, and say that you did.
+   For work on an existing integration, open its earlier decision in
+   `.engineering/super-outer/`: an `approach-*.md` record, a pointer of that
+   name, or an older note under another name that gives the package and its
+   version. The inventory lists only the `approach-*.md` records, so list the
+   folder as well. Read the decision and compare the recorded version,
+   operation and client with the current checkout. If the records predate
+   this practice, inspect the lock, code and tests for the existing contract.
+   Reuse what works. Look up the official update when the version, operation,
+   client or reported symptom changes.
 3. **Apply the gate** from the table below. When the stage is skipped, say so in
    one line and continue with the task.
 
@@ -198,6 +207,33 @@ servers, command-line tools or services would help this build?
   the upgrade comes first in the same row.
 - Keep building while the user decides. Nothing here installs anything.
 
+During implementation, when the task authorizes project-local dependencies,
+install the chosen library with the project's package manager and keep its
+lockfile. Use the vendor's documented public import, build method and client
+contract for the resolved version. A change to private paths, minified names
+or bundle formatting should leave the integration working. If the documented
+method is unavailable, explain the concrete gap and try a supported fallback.
+Use the project's permitted setup for skills and servers. A registered or
+accepted connection still needs a successful operation in its intended client.
+
+Record a material adoption under **Decisions taken** in this project's
+approach as part of the same change. Include the purpose and reason for the
+choice, resolved version and lock path, official guide and public entry point,
+installation scope, reproducible startup or build command, and the test with
+its observed result. State which change should reopen this decision. A failed
+connection stays marked unverified with the remaining check. Link the earlier
+decision when a later feature reuses it. Keep credentials and private
+connection values out of the record.
+
+At the end of a material dependency change, reconcile the note with the actual
+lockfile and the observed check. The versions in the note are the ones the
+lockfile resolves now, and the check in the note is the command that ran, with
+the result it gave. Save the note as `approach-<date>-<feature>.md`, the record
+path given below. When the decision is already written in a note under another
+name, add an `approach-<date>-<feature>.md` holding one line that points to it,
+such as `Decision note: print-desk.md`, so the next session
+finds it under the canonical name.
+
 ## Gate and size
 
 | Depth or deliverable | What the stage writes |
@@ -243,6 +279,7 @@ Boundary tests: <the tests a rewrite must still pass, or "none yet">
 
 ## Decisions taken
 <added during the run: each reversible choice made for the owner, and how to reverse it>
+<for a dependency adopted during the build: reason, resolved version, public guide and API, install scope, working command and evidence, and when to revisit>
 
 ## Shape
 <the line>

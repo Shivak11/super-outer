@@ -57,7 +57,7 @@ function tomlSections(text) {
   let current = "";
   sections.set(current, []);
   for (const line of text.split(/\r?\n/)) {
-    const header = line.match(/^\s*\[\s*([^\]]+?)\s*\]\s*$/);
+    const header = line.match(/^\s*\[\s*([^\]]+?)\s*\]\s*(?:#.*)?$/);
     if (header) {
       current = header[1];
       if (!sections.has(current)) sections.set(current, []);
@@ -360,9 +360,11 @@ export function readToolCheck(root) {
  * The map's `bySpec` gives a yarn version by "name@range", and `all` lists
  * every version a lock holds for a name, so a lock with two copies of one
  * package is read by the range the manifest asks for. Unreadable or missing
- * locks give an empty map.
+ * locks give an empty map. With `within`, a lock file that resolves outside
+ * that folder once links are followed counts as missing: session start passes
+ * the project, so a linked lock never makes it read a file elsewhere.
  */
-export function readLock(dir, top = dir) {
+export function readLock(dir, top = dir, { within = null } = {}) {
   const locked = new Map();
   locked.bySpec = new Map();
   locked.all = new Map();
@@ -372,7 +374,7 @@ export function readLock(dir, top = dir) {
   };
   let lockDir = path.resolve(dir);
   const stop = path.resolve(top);
-  const has = (folder) => ["package-lock.json", "yarn.lock", "pnpm-lock.yaml"].some((name) => fs.existsSync(path.join(folder, name)));
+  const has = (folder) => ["package-lock.json", "yarn.lock", "pnpm-lock.yaml"].some((name) => fs.existsSync(path.join(folder, name)) && staysWithin(within, path.join(folder, name)));
   while (!has(lockDir) && lockDir !== stop && lockDir.startsWith(`${stop}${path.sep}`)) lockDir = path.dirname(lockDir);
   const relative = path.relative(lockDir, path.resolve(dir)).split(path.sep).join("/");
   locked.from = relative && has(lockDir) ? path.relative(stop, lockDir) || "." : null;
@@ -380,7 +382,7 @@ export function readLock(dir, top = dir) {
   locked.privateNames = new Set();
   const fromPrivateHost = (url) => typeof url === "string" && /^https?:\/\//i.test(url) && !/^https?:\/\/(registry\.npmjs\.org|registry\.yarnpkg\.com)(\/|$)/i.test(url);
 
-  const pkgLock = readSmallLock(path.join(lockDir, "package-lock.json"));
+  const pkgLock = readSmallLock(path.join(lockDir, "package-lock.json"), within);
   if (pkgLock) {
     try {
       const parsed = JSON.parse(pkgLock);
@@ -405,7 +407,7 @@ export function readLock(dir, top = dir) {
     } catch {}
     return locked;
   }
-  const yarn = readSmallLock(path.join(lockDir, "yarn.lock"));
+  const yarn = readSmallLock(path.join(lockDir, "yarn.lock"), within);
   if (yarn) {
     for (const block of yarn.replace(/\r\n?/g, "\n").split(/\n(?=\S)/)) {
       const headerLine = block.split("\n")[0];
@@ -427,7 +429,7 @@ export function readLock(dir, top = dir) {
     for (const [name, list] of locked.all) if (list.size === 1) locked.set(name, [...list][0]);
     return locked;
   }
-  const pnpm = readSmallLock(path.join(lockDir, "pnpm-lock.yaml"));
+  const pnpm = readSmallLock(path.join(lockDir, "pnpm-lock.yaml"), within);
   if (pnpm) {
     const text = pnpm.replace(/\r\n?/g, "\n");
     const importer = relative || ".";
@@ -448,11 +450,11 @@ export function readLock(dir, top = dir) {
   return locked;
 }
 
-/** Versions in poetry.lock or uv.lock next to a pyproject.toml, by lower-case package name. */
-export function readPythonLock(dir) {
+/** Versions in poetry.lock or uv.lock next to a pyproject.toml, by lower-case package name. `within` as for `readLock`. */
+export function readPythonLock(dir, { within = null } = {}) {
   const locked = new Map();
   for (const name of ["uv.lock", "poetry.lock"]) {
-    const text = readSmallLock(path.join(dir, name));
+    const text = readSmallLock(path.join(dir, name), within);
     if (!text) continue;
     for (const match of text.replace(/\r\n?/g, "\n").matchAll(/^\[\[package\]\]\nname = "([^"]+)"\nversion = "([^"]+)"/gm)) locked.set(match[1].toLowerCase().replace(/[-_.]+/g, "-"), match[2]);
     if (locked.size) locked.from = name;
@@ -462,8 +464,11 @@ export function readPythonLock(dir) {
 }
 
 const LOCK_BYTES = 8 * 1024 * 1024;
-function readSmallLock(file) {
+// The same check the decision notes get: with no folder named, every file passes.
+const staysWithin = (within, file) => within === null || insideProject(within, file);
+function readSmallLock(file, within = null) {
   try {
+    if (!staysWithin(within, file)) return null;
     const stat = fs.statSync(file);
     if (!stat.isFile() || stat.size > LOCK_BYTES) return null;
     return fs.readFileSync(file, "utf8");
@@ -472,14 +477,45 @@ function readSmallLock(file) {
   }
 }
 
-/** A short hash of every manifest's path and bytes, so a later session can tell the dependencies changed. */
+// A lock can change the running version without changing a manifest. A
+// project-scoped integration can also change transport, command or version.
+const DEPENDENCY_INPUTS = [
+  ...MANIFESTS, "package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock",
+  "bun.lock", "bun.lockb", "uv.lock", "poetry.lock", "Cargo.lock", "go.sum", "Gemfile.lock",
+  "Podfile.lock", "skills-lock.json", ".mcp.json",
+];
+
+// Only the project's MCP tables belong to the dependency fingerprint. Do
+// not load user-level config or persist connection URLs or environment data.
+function hashCodexConnections(root, hash) {
+  const dir = path.join(root, ".codex");
+  const file = path.join(dir, "config.toml");
+  if (!insideProject(root, dir) || !fs.existsSync(file) || !fs.lstatSync(file).isFile()) return;
+  const text = readSmall(file);
+  if (!text) return;
+  const mcpKey = /^(?:mcp_servers|"mcp_servers"|'mcp_servers')\s*(?:\.|$)/;
+  for (const [table, lines] of tomlSections(text)) {
+    const mcpLines = table ? lines : lines.filter((line) => mcpKey.test(line.split("=")[0].trim()));
+    if (table && !mcpKey.test(table)) continue;
+    const body = mcpLines.filter((line) => line.trim() && !line.trim().startsWith("#")).join("\n");
+    if (table || body) hash.update("\0.codex/config.toml\0").update(table).update("\0").update(body);
+  }
+}
+
+/** A short local fingerprint. No lock or connection settings leave the project. */
 export function manifestHash(root) {
   try {
     const hash = createHash("sha256");
-    for (const relative of findFiles(root, MANIFESTS)) {
-      hash.update(relative);
-      hash.update(readSmall(path.join(root, relative)) ?? "");
+    for (const relative of findFiles(root, DEPENDENCY_INPUTS)) {
+      const file = path.join(root, relative);
+      const stat = fs.lstatSync(file);
+      if (!stat.isFile()) continue;
+      hash.update(relative).update("\0").update(String(stat.size)).update("\0");
+      // Bound startup I/O on unusually large locks. A touched large file can
+      // prompt one extra check, without reading its entire contents at startup.
+      hash.update(stat.size <= LOCK_BYTES ? fs.readFileSync(file) : String(stat.mtimeMs));
     }
+    hashCodexConnections(root, hash);
     return hash.digest("hex").slice(0, 16);
   } catch {
     return null;

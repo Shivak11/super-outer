@@ -11,11 +11,17 @@ import { installSuperOuter, verifyInstallation } from "./install.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
+// A child's report is held in memory until it ends. Node stops a child whose
+// output passes its default of 1 MB, which a suite of this size does when the
+// reporter prints every test, as it does on GitHub.
+const OUTPUT_LIMIT = 256 * 1024 * 1024;
+
 const runNode = (relative, args = []) => {
   const result = spawnSync(process.execPath, [path.join(root, relative), ...args], {
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, LC_ALL: "C" },
+    maxBuffer: OUTPUT_LIMIT,
   });
   if (result.status !== 0) {
     throw new Error(`${relative} failed:\n${result.stderr || result.stdout}`);
@@ -41,8 +47,15 @@ try {
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, LC_ALL: "C" },
+    maxBuffer: OUTPUT_LIMIT,
   });
-  if (tests.status !== 0) throw new Error(`Tests failed:\n${tests.stderr || tests.stdout}`);
+  if (tests.error) throw new Error(`The test run could not finish: ${tests.error.message}`);
+  if (tests.status !== 0) {
+    // Show the failures, not megabytes of passing lines.
+    const report = tests.stderr || tests.stdout;
+    const failures = report.split("\n").filter((line) => /^(?:not ok|\u2716|# (?:tests|pass|fail|cancelled))/.test(line.trim()));
+    throw new Error(`Tests failed:\n${failures.join("\n") || report.slice(-20000)}\n\nLast lines:\n${report.slice(-4000)}`);
+  }
 
   const first = buildPackage({ root, outputFile: path.join(temporaryRoot, "first.zip") });
   const second = buildPackage({ root, outputFile: path.join(temporaryRoot, "second.zip") });

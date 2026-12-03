@@ -3,6 +3,10 @@ name: CI
 on:
   push:
   pull_request:
+  # Weekly: prove the latest host releases, so a host change is seen before it bites.
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -63,3 +67,241 @@ jobs:
 
       - name: Verify the supported runtime
         run: npm run verify
+
+  # The developer-update bundle is built once, at the exact commit, and uploaded
+  # with its manifest: commit, payload digest and sha256. The host jobs and the
+  # GitHub installer all use this one artifact. Nothing installs from a rebuild.
+  bundle:
+    name: Bundle
+    runs-on: ubuntu-latest
+    # The id and sha256 GitHub gave the uploaded artifact. Several artifacts can
+    # share a name after a re-run, so everything downstream names this one by id.
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      artifact-digest: ${{ steps.upload.outputs.artifact-digest }}
+    steps:
+      - name: Check out the exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Confirm the exact candidate
+        run: node scripts/verify-ci-head.mjs
+
+      - name: Build the one bundle and record its sha256
+        run: |
+          node developer-update/build.mjs --artifact dist/bundle
+          {
+            echo "### Super-outer bundle"
+            echo '```json'
+            cat dist/bundle/bundle-manifest.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the bundle with its manifest
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: super-outer-bundle
+          path: dist/bundle
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Record the uploaded artifact's id and sha256
+        env:
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.upload.outputs.artifact-digest }}
+        run: |
+          if [ -z "$ARTIFACT_ID" ] || [ -z "$ARTIFACT_DIGEST" ]; then
+            echo "The upload reported no artifact id or sha256, so later jobs could not name the bundle they test." >&2
+            exit 1
+          fi
+          {
+            echo "### Uploaded bundle artifact"
+            echo "Artifact id: $ARTIFACT_ID"
+            echo "Artifact sha256: $ARTIFACT_DIGEST"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Installs the bundle into real Claude Code and Codex in throwaway homes and
+  # proves the hooks run. No secrets, no model spend. Required, on both systems.
+  hosts:
+    name: Hosts (${{ matrix.os }})
+    needs: bundle
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    steps:
+      - name: Check out the exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Confirm the exact candidate
+        run: node scripts/verify-ci-head.mjs
+
+      - name: Download the one bundle, by the id the Bundle job uploaded
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.bundle.outputs.artifact-id }}
+          path: dist/bundle
+
+      - name: Install the pinned host CLIs
+        run: |
+          claude_package="$(node -p "require('./ci/host-versions.json').hosts.claude.package")"
+          claude_version="$(node -p "require('./ci/host-versions.json').hosts.claude.version")"
+          codex_package="$(node -p "require('./ci/host-versions.json').hosts.codex.package")"
+          codex_version="$(node -p "require('./ci/host-versions.json').hosts.codex.version")"
+          npm install --global "${claude_package}@${claude_version}" "${codex_package}@${codex_version}"
+
+      - name: Prove the hooks run in real hosts
+        env:
+          SUPER_OUTER_BUNDLE_ARTIFACT_ID: ${{ needs.bundle.outputs.artifact-id }}
+          SUPER_OUTER_BUNDLE_ARTIFACT_DIGEST: ${{ needs.bundle.outputs.artifact-digest }}
+          SUPER_OUTER_CI_JOB: Hosts (${{ matrix.os }})
+        run: node scripts/ci-hosts.mjs --bundle dist/bundle --pinned --json host-proof.json --bundle-proof host-bundle-proof.json
+
+      - name: Keep the host proof report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: host-proof-${{ matrix.os }}
+          path: host-proof.json
+          if-no-files-found: ignore
+
+      # Which bundle artifact this job tested, by id and sha256. The installer
+      # reads this and installs only the artifact both Hosts jobs name.
+      - name: Keep the proof of which bundle this job tested
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: host-bundle-proof-${{ matrix.os }}
+          path: host-bundle-proof.json
+          if-no-files-found: warn
+
+  # Whether host keys exist, decided without running any repository code and
+  # only in a trusted context: a push or a manual run in this repository, on
+  # the default branch or a tag. A branch under work never opens this gate, so
+  # its code is never handed model credentials; its checks stay keyless.
+  # Never a request from a fork. Without keys the keyed job is skipped.
+  keyed-gate:
+    name: Keyed lane gate
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.repository == 'Shivak11/super-outer' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/'))
+    runs-on: ubuntu-latest
+    outputs:
+      present: ${{ steps.keys.outputs.present }}
+    steps:
+      - name: Report whether host keys are set
+        id: keys
+        env:
+          HAS_ANTHROPIC_KEY: ${{ secrets.SUPER_OUTER_CI_ANTHROPIC_API_KEY != '' }}
+          HAS_OPENAI_KEY: ${{ secrets.SUPER_OUTER_CI_OPENAI_API_KEY != '' }}
+        run: |
+          if [ "$HAS_ANTHROPIC_KEY" = "true" ] || [ "$HAS_OPENAI_KEY" = "true" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "Model receipt: SKIPPED. No host keys are set for this repository. This is not a pass." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # Optional and not required: two independent real prompts per host, each
+  # checked for the route receipt, with a typo control. A few cents per run.
+  # Runs only behind the gate above: the default branch and tags.
+  hosts-keyed:
+    name: Hosts with keys (optional)
+    needs: [bundle, keyed-gate]
+    if: needs.keyed-gate.outputs.present == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Confirm the exact candidate
+        run: node scripts/verify-ci-head.mjs
+
+      - name: Download the one bundle, by the id the Bundle job uploaded
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.bundle.outputs.artifact-id }}
+          path: dist/bundle
+
+      - name: Install the pinned host CLIs
+        run: |
+          claude_package="$(node -p "require('./ci/host-versions.json').hosts.claude.package")"
+          claude_version="$(node -p "require('./ci/host-versions.json').hosts.claude.version")"
+          codex_package="$(node -p "require('./ci/host-versions.json').hosts.codex.package")"
+          codex_version="$(node -p "require('./ci/host-versions.json').hosts.codex.version")"
+          npm install --global "${claude_package}@${claude_version}" "${codex_package}@${codex_version}"
+
+      - name: Prove a real model sees the route
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.SUPER_OUTER_CI_ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.SUPER_OUTER_CI_OPENAI_API_KEY }}
+        run: node scripts/ci-hosts.mjs --bundle dist/bundle --pinned --keyed --json host-proof-keyed.json
+
+  # Weekly and not required: the same proof against the latest host releases.
+  # A failure here means a host changed; it never blocks a branch.
+  hosts-drift:
+    name: Host drift (latest releases, not required)
+    needs: bundle
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Check out the exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Confirm the exact candidate
+        run: node scripts/verify-ci-head.mjs
+
+      - name: Download the one bundle, by the id the Bundle job uploaded
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.bundle.outputs.artifact-id }}
+          path: dist/bundle
+
+      - name: Install the latest host CLIs
+        run: |
+          claude_package="$(node -p "require('./ci/host-versions.json').hosts.claude.package")"
+          codex_package="$(node -p "require('./ci/host-versions.json').hosts.codex.package")"
+          npm install --global "${claude_package}@latest" "${codex_package}@latest"
+
+      - name: Prove the hooks run in the latest hosts and report drift
+        run: node scripts/ci-hosts.mjs --bundle dist/bundle --json host-drift.json

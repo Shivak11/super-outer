@@ -5,6 +5,7 @@ The explanation behind the short rules in [SKILL.md](../SKILL.md#the-working-met
 Contents:
 
 - [Anticipate what the work implies](#anticipate-what-the-work-implies)
+- [Settle the life of what a change creates](#settle-the-life-of-what-a-change-creates)
 - [Sequence by the cost of changing your mind](#sequence-by-the-cost-of-changing-your-mind)
 - [Keep a ledger of deferrals, with triggers](#keep-a-ledger-of-deferrals-with-triggers)
 - [Considered is not proven](#considered-is-not-proven)
@@ -49,6 +50,36 @@ Before the thing exists is the one moment when asking is cheapest and a wrong
 assumption is most expensive. The raise is a ceiling, never a quota: the floor
 stays at one, and a question invented to reach twelve is the ceremony this tool
 removed. For `FOCUSED` work and above, run the [engineering approach](engineering-approach.md) stage next.
+
+## Settle the life of what a change creates
+
+When a change creates or saves something a person can see or own, settle what
+happens to it at five moments before building, whether or not the request
+mentioned them. A change that only reads or restyles creates nothing and skips
+this section.
+
+- The person deletes it. A delete undoes the write, and going back a screen is
+  not a delete. It reaches everything the write touched: the server, and every
+  copy the app keeps (its in-memory store, caches, saved storage, drafts, and
+  writes queued while offline).
+- They cancel halfway through creating it.
+- They sign out.
+- They switch accounts. Name which account owns the data and who may see it
+  afterwards.
+- They are offline when they create it or undo it.
+
+Two rules follow. Ship the delete path with the write path. Every saved store
+names the account it belongs to.
+
+These failures appear on no screen until they happen, so never build the list
+of what could go wrong from visible states alone. Prove each moment with a test
+that performs it and then looks again: delete, refresh, and the item is still
+gone; sign in as someone else, and nothing from the first account shows.
+
+Apply the two rules without asking. Whether a deleted item can be restored for
+a time, and what the product does while offline, are the owner's choices when
+the repository does not already settle them. This section restores a block
+from OUTER 2.1 (2 August 2026).
 
 ## Sequence by the cost of changing your mind
 

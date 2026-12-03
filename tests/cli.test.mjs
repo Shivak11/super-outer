@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { runCli, validateTaskRecord } from "../src/cli.mjs";
 
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -426,6 +427,57 @@ test("route accepts file or explicit stdin input and emits the versioned decisio
   assert.match(unsafeArgv.err, /requires --input/);
 });
 
+const executable = fileURLToPath(new URL("../bin/super-outer.mjs", import.meta.url));
+const runRoute = (input, args = ["--stdin"]) => spawnSync(process.execPath, [executable, "route", ...args], {
+  input: JSON.stringify(input), encoding: "utf8",
+});
+
+test("route CLI maps natural request fields to the documented description", (t) => {
+  const description = "Investigate why our Android gallery thumbnails go blank after fast scrolling.";
+  const canonical = runRoute({ description });
+  assert.equal(canonical.status, 0, canonical.stderr);
+  assert.ok(JSON.parse(canonical.stdout).selected_modules.includes("compatibility-integrations"));
+  for (const key of ["prompt", "text", "request"]) {
+    const result = runRoute({ [key]: description });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), JSON.parse(canonical.stdout), key);
+  }
+  const precise = runRoute({ description, prompt: "Fix a typo" });
+  assert.deepEqual(JSON.parse(precise.stdout), JSON.parse(canonical.stdout));
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-route-input-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const filename = path.join(dir, "request.json");
+  fs.writeFileSync(filename, JSON.stringify({ prompt: description, privileged: true }));
+  const fromFile = runRoute(null, ["--input", filename]);
+  assert.equal(fromFile.status, 0, fromFile.stderr);
+  const protectedRoute = JSON.parse(fromFile.stdout);
+  assert.equal(protectedRoute.mode, "CRITICAL");
+  assert.ok(protectedRoute.selected_modules.includes("compatibility-integrations"));
+});
+
+test("route CLI rejects unrecognised input with a usable example and preserves structured tasks", () => {
+  for (const input of [{ misspelt: "private input" }, { prompt: 42 }, "private input", [], null]) {
+    const result = runRoute(input);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /description/);
+    assert.doesNotMatch(result.stderr, /private input/);
+    assert.equal(result.stdout, "");
+  }
+  const help = runRoute(null, ["--help"]);
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /description/);
+  for (const [input, expectedMode] of [
+    [{}, "QUICK"],
+    [{ changedFiles: ["README.md"], extra: "extension" }, "SMALL_SAFE"],
+    [{ privileged: true }, "CRITICAL"],
+  ]) {
+    const result = runRoute(input);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(result.stdout).mode, expectedMode);
+  }
+});
+
 test("profile create consumes source-linked input and refresh stays stale until explicit reread", async () => {
   const root = repository();
   fs.mkdirSync(path.join(root, "docs"));
@@ -458,7 +510,7 @@ test("package and isolated install commands expose staged proof without claiming
   const root = repository();
   for (const relative of [".codex-plugin/plugin.json", ".claude-plugin/plugin.json"]) {
     fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
-    fs.writeFileSync(path.join(root, relative), `${JSON.stringify({ name: "super-outer", version: "6.6.0" })}\n`);
+    fs.writeFileSync(path.join(root, relative), `${JSON.stringify({ name: "super-outer", version: "6.9.0" })}\n`);
   }
   fs.mkdirSync(path.join(root, "hooks")); fs.writeFileSync(path.join(root, "hooks/hooks.json"), "{}\n");
   fs.mkdirSync(path.join(root, "skills/super-outer"), { recursive: true });
@@ -466,7 +518,7 @@ test("package and isolated install commands expose staged proof without claiming
   fs.mkdirSync(path.join(root, "commands"), { recursive: true });
   fs.writeFileSync(path.join(root, "commands/outer.md"), "Use Super-outer.\n");
   fs.mkdirSync(path.join(root, ".codex/agents"), { recursive: true });
-  for (const role of ["benchmark-researcher", "design-prototyper", "experience-reviewer", "failure-scout", "independent-verifier"]) {
+  for (const role of ["benchmark-researcher", "design-prototyper", "dimension-reviewer", "experience-reviewer", "failure-scout", "independent-verifier"]) {
     fs.writeFileSync(path.join(root, `.codex/agents/${role}.toml`), `name = "${role.replaceAll("-", "_")}"\ndescription = "Fixture reviewer."\ndeveloper_instructions = "Review read-only evidence."\n`);
   }
   git(root, "add", ".");

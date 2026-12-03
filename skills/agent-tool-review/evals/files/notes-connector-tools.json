@@ -1,0 +1,470 @@
+{
+  "fixture": "The server's raw tools/list reply and instructions for a journal connector, with the replies four deliberately bad calls returned. No tool sets a title or annotations. The shape follows a real connector; every name, id, number and wording detail is invented.",
+  "server": {
+    "name": "notebook-connector",
+    "instructions": "Reads and adds to one learner's journal. Memos, journal entries, audio memos and written entries are the same thing, read with find_my_memos and read_memo. Videos, links, articles and PDFs are saves, read with find_saves and read_save. Anything saved this week, or ever, takes find_my_memos and find_saves together. A teacher also reads learners' entries with read_learner_entries and list_learners_sharing_with_me."
+  },
+  "roles": {
+    "learner": [
+      "find_my_memos",
+      "find_saves",
+      "read_memo",
+      "read_save",
+      "list_shelves",
+      "open_shelf",
+      "add_to_shelf",
+      "share_shelf",
+      "browse_shared",
+      "list_practice",
+      "read_practice",
+      "save_entry",
+      "get_digest",
+      "recent_digests"
+    ],
+    "teacher": [
+      "find_my_memos",
+      "find_saves",
+      "read_memo",
+      "read_save",
+      "list_shelves",
+      "open_shelf",
+      "browse_shared",
+      "read_learner_entries",
+      "list_learners_sharing_with_me",
+      "get_digest",
+      "recent_digests"
+    ]
+  },
+  "tools": [
+    {
+      "name": "find_my_memos",
+      "description": "Returns the learner's memos (audio and written), newest first, with each entry's id, title, date, summary, key points and full text. Text is included up to about 40,000 characters in total; later entries are listed by id, title and date, and read_memo returns any one in full. search matches words in titles, summaries and key points; when it matches nothing, every entry is returned with matched set to false. tag works the same way. Everything the learner saved takes both find_my_memos and find_saves.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Number of newest notes to skip, from next_offset in the previous result."
+          },
+          "search": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Words to look for in note titles, summaries and takeaways."
+          },
+          "tag": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "A tag the learner gave their notes."
+          }
+        }
+      }
+    },
+    {
+      "name": "find_saves",
+      "description": "Lists what the learner saved (videos, links, articles, PDFs and images), newest first, with a short digest of each and its save_id. search returns the passages that best match the words instead. A request for everything the learner saved needs both find_my_memos and find_saves.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "default": 15
+          },
+          "search": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "video",
+              "link",
+              "pdf",
+              "image"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "read_memo",
+      "description": "Returns one of the learner's notes in full. Text longer than one page comes in pages of 12,000 characters; offset continues from next_offset.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36,
+            "description": "The note id from find_my_memos."
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          }
+        },
+        "required": [
+          "entry_id"
+        ]
+      }
+    },
+    {
+      "name": "list_shelves",
+      "description": "Lists the shelves the learner created, newest first, with each shelf's id, name and number of items.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "type": "string",
+            "enum": [
+              "active",
+              "archived",
+              "all"
+            ],
+            "description": "active (when left out), archived or all. Archiving is not available yet, so every shelf is active; archived returns nothing and says so."
+          },
+          "shelf_name_contains": {
+            "type": "string",
+            "maxLength": 60
+          }
+        }
+      }
+    },
+    {
+      "name": "open_shelf",
+      "description": "Input constraint: provide exactly one of shelf_id or shelf_name. Lists the notes and saves in one of the learner's shelves. With item_kind and item_id it returns that one item in full instead.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "shelf_id"
+            ]
+          },
+          {
+            "required": [
+              "shelf_name"
+            ]
+          }
+        ],
+        "properties": {
+          "shelf_id": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "shelf_name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "item_id": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "item_kind": {
+            "type": "string",
+            "enum": [
+              "audio",
+              "save"
+            ],
+            "description": "audio for an entry, save for a save."
+          }
+        }
+      }
+    },
+    {
+      "name": "add_to_shelf",
+      "description": "Adds one note (content_kind=audio, id from find_my_memos) or one save (content_kind=save) to one of the learner's shelves. Adding an item that is already in the shelf changes nothing.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "content_kind": {
+            "type": "string",
+            "enum": [
+              "audio",
+              "save"
+            ],
+            "description": "audio for an entry, save for a save."
+          },
+          "content_id": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "shelf_name": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "content_kind",
+          "content_id",
+          "shelf_name"
+        ]
+      }
+    },
+    {
+      "name": "share_shelf",
+      "description": "Shares one of the learner's shelves, view only, with a teacher by email. The chat app shows the learner the shelf name and the email, and the shelf is shared only when the learner confirms there; in a chat app that cannot show this confirmation, nothing is shared.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "shelf_name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "permission": {
+            "type": "string",
+            "enum": [
+              "read"
+            ],
+            "default": "read",
+            "description": "read lets them view the shelf. Shares are view only."
+          }
+        },
+        "required": [
+          "email",
+          "shelf_name"
+        ]
+      }
+    },
+    {
+      "name": "browse_shared",
+      "description": "Shelves and notes other people shared with you. Without shelf_id it lists the shared shelves. With shelf_id it lists that shelf's items. With shelf_id, item_kind and item_id it returns that one item in full, in pages. term, learners, shelf_ids, shelf_name_contains, shared_since, shared_before and archived narrow the list. Dates given in the other filters replace the term. cursor continues a list or an item.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "archived": {
+            "type": "string",
+            "enum": [
+              "active",
+              "archived",
+              "all"
+            ]
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 400
+          },
+          "shelf_id": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "shelf_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200
+          },
+          "shelf_name_contains": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "item_id": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "item_kind": {
+            "type": "string",
+            "enum": [
+              "audio",
+              "save"
+            ]
+          },
+          "shared_before": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "shared_since": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "learners": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20
+          },
+          "term": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "current (the default), previous, all, or a term name."
+          }
+        }
+      }
+    },
+    {
+      "name": "list_practice",
+      "description": "Lists the learner's practice sessions of one kind. kind=mock: practice interviews with score. kind=real: real interviews the learner added. kind=answers: answers kept in the journal. limit and search apply to real and answers only.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "mock",
+              "real",
+              "answers"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 25
+          },
+          "search": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      }
+    },
+    {
+      "name": "read_practice",
+      "description": "Opens one session listed by list_practice. kind=mock with part=report returns the score and report; part=transcript returns 12 turns. kind=real with part=analysis returns the analysis; part=transcript returns 6,000 characters. kind=answer returns the question, the answer and the model answer.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "mock",
+              "real",
+              "answer"
+            ]
+          },
+          "part": {
+            "type": "string",
+            "enum": [
+              "report",
+              "analysis",
+              "transcript"
+            ],
+            "default": "report"
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          }
+        },
+        "required": [
+          "kind",
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "save_entry",
+      "description": "Saves text as a new typed note in the learner's notebook. A repeated call with the same text returns the same note.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    },
+    {
+      "name": "get_digest",
+      "description": "Reads a finished digest or checks its progress.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "digest_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "digest_id"
+        ]
+      }
+    },
+    {
+      "name": "recent_digests",
+      "description": "Lists the learner's recent digests with id, title and status, newest first.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      }
+    }
+  ],
+  "observed_errors": [
+    {
+      "call": "read_memo",
+      "arguments": {
+        "entry_id": "00000000-0000-0000-0000-000000000000"
+      },
+      "reply": {
+        "found": false,
+        "count": 0,
+        "note": "No note with that id among your notes."
+      }
+    },
+    {
+      "call": "open_shelf",
+      "arguments": {},
+      "reply": "Input validation error: #: Instance does not match exactly one subschema (0 matches).; #: Instance does not have required property \"shelf_id\".; #: Instance does not have required property \"shelf_name\"."
+    },
+    {
+      "call": "open_shelf",
+      "arguments": {
+        "shelf_name": "zzqx-no-such-shelf"
+      },
+      "reply": {
+        "count": 0,
+        "note": "No shelf matched. Try a different name."
+      }
+    },
+    {
+      "call": "get_digest",
+      "arguments": {
+        "digest_id": "not-a-real-digest"
+      },
+      "reply": "This digest is unavailable. Check your recent digests or start a new one."
+    }
+  ]
+}

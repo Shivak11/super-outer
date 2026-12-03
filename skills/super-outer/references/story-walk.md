@@ -21,7 +21,7 @@ Contents:
 - [The diagram](#the-diagram)
 - [The architecture pack](#the-architecture-pack)
 - [The stack recommendation](#the-stack-recommendation)
-- [Show the plan, then wait](#show-the-plan-then-wait)
+- [Show the plan, then wait or proceed](#show-the-plan-then-wait-or-proceed)
 - [Example: the study-buddy agent](#example-the-study-buddy-agent)
 
 The walk runs after the [product brief](product-brief.md) and the
@@ -231,15 +231,41 @@ accept the recommendation or pick the runner-up, as described in
 [decision kinds](decision-kinds.md). Never offer an open list of tools. Save
 the result in the brief's Stack section with the reason.
 
-## Show the plan, then wait
+## Show the plan, then wait or proceed
 
 Show the owner each person's journey table, the launch list and the
 dependencies from the [journey map](journey-map.md), then the walk table, the
-now-and-later parts and the stack with its runner-up, and build nothing until
-the owner replies. This holds when the owner
-skipped every question or asked for defaults: defaults replace answers, never
-the owner's look at the plan. The implementation starts only after the owner
-has seen the design it builds.
+now-and-later parts and the stack with its runner-up. What comes next depends
+on what the owner's request said.
+
+- **The request did not authorise the build.** Show the plan and build nothing
+  until the owner replies. This holds when the owner skipped every question or
+  asked for defaults: defaults replace answers, never the owner's look at the
+  plan. The implementation starts only after the owner has seen the design it
+  builds.
+- **The request authorised the build.** Show the plan and the assumptions,
+  then build the authorised parts in the same turn, inside the limits the
+  owner stated. Ask only about an owner decision the request does not cover,
+  and pause only the work that depends on it.
+
+A request authorises the build when it asks for the build, delegates the means
+or the go-ahead in the same message, and holds nothing back. "You may choose
+and install the libraries you need", "go ahead and make it work", "don't wait
+for me" and "proceed without asking" delegate. "Use your defaults", "skip the
+questions" and a bare "build me this" do not. A hold wins over a delegation in
+the same message: "show me the design first", "no edits yet", "don't build it
+now", "wait for my ok", or a go-ahead that covers only the investigation or
+the plan. Quoted words and permission that is still to come ("if I say go
+ahead") count for nothing.
+
+Where the hook runs, it reads the owner's message and says which branch
+applies: the granted line opens "The owner authorised this build within the
+limits in this request". Where it does not run, apply the test above to the
+owner's own words, and wait when in doubt.
+
+An authorisation covers the request that carried it and nothing later. A new
+decision in a later message waits for the owner as before. It never accepts a
+rendered design and never approves a protected action.
 
 ## Example: the study-buddy agent
 

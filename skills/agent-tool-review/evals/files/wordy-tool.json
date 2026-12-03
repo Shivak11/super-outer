@@ -1,0 +1,19 @@
+{
+  "fixture": "One well-shaped MCP tool with a long, wordy description. Every name and value is invented.",
+  "tools": [
+    {
+      "name": "search_orders",
+      "title": "Search orders",
+      "description": "This tool is a very useful and powerful tool that you can use whenever you would like to search through the orders that are stored in the database. It is important to note that the search looks at order numbers, product names and the notes that were written on each order when it was placed. The tool accepts a query string and an optional status, which can be one of pending, shipped or delivered, and it returns at most 20 matching orders with id, date and status.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string", "maxLength": 100 },
+          "status": { "type": "string", "enum": ["pending", "shipped", "delivered"] }
+        },
+        "required": ["query"]
+      },
+      "annotations": { "readOnlyHint": true }
+    }
+  ]
+}

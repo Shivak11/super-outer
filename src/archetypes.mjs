@@ -214,6 +214,7 @@ const SEARCH_EXCLUDES = Object.freeze([
   ":(exclude,glob)**/skills/jev-opportunities/**",
   ":(exclude,glob)**/skills/caveman-opportunities/**",
   ":(exclude,glob)**/skills/edge-cases/**",
+  ":(exclude,glob)**/skills/agent-tool-review/**",
   ":(exclude,glob).engineering/super-outer/**",
 ]);
 

@@ -36,6 +36,11 @@ repository assumptions, and failure ownership. Verify actual installed/runtime
 behavior when the integration is load-bearing. Design coexistence and rollback
 before removing prior behavior.
 
+A stdio server's documented launcher must write only protocol messages to
+stdout: package-manager wrappers print banners there, so document a command
+that stays clean, such as the runtime started on the server file directly.
+Test the exact command the project documents, from a fresh checkout.
+
 Before adding an identity, email or other hosted provider, inspect the current
 deployment platform's supported services, existing storage, account permissions
 and prerequisites such as sender domains. Compare an established library on

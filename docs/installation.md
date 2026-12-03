@@ -2,37 +2,103 @@
 
 ## Switching Super-outer on
 
-From a clone of this repository:
+Super-outer installs only from a branch on GitHub whose checks passed. From a
+clone of this repository:
 
 ```sh
-npm run setup
+npm run install:github -- --ref <branch-or-tag>
 ```
 
-This builds the developer package, unpacks it, and installs Super-outer for
-whichever of Claude Code and Codex is present. It writes `~/.claude` and
-`~/.codex`, and it is the supported way to switch Super-outer on. Use
-`npm run setup:verify` to report the installed state and
-`npm run setup:rollback` to restore everything the install changed.
+`super-outer install --ref <branch-or-tag>` does the same from an installed
+copy. The command needs `gh`, signed in to an account that can see
+`Shivak11/super-outer`. If that is not your default account, name it:
+`SUPER_OUTER_GH_USER=<account>` (and `SUPER_OUTER_GH_HOST=<host>` for a host
+other than github.com).
 
-Do not use `super-outer install` for this. That command stages a copy in a
-temporary directory to prove safe copying, and refuses your real home on
-purpose. It is a verification tool, not an installer, and it never switches
-anything on. The refusal message it prints is the tool working correctly.
+What the command does, in order. It stops with one plain reason at the first
+step that is not true, and until step 5 has passed it writes nothing to your
+home folder:
 
-The same package can be handed to someone without a clone. `node
-developer-update/build.mjs` writes a zip under `dist/developer-update/`; the
-recipient unzips it and double-clicks `Install Super-outer.command` on macOS.
-Both routes install the identical artifact and carry identical proof.
+1. It turns the branch or tag into one exact commit.
+2. It finds the CI run for that commit and checks the workflow file, what
+   started the run, the repository and the run attempt.
+3. It requires each of the five required checks to have passed: quality on
+   macOS, quality on Ubuntu, Node.js 24, hosts on macOS and hosts on Ubuntu.
+   The optional keyed job and the weekly run against the newest host releases
+   are not required.
+4. It downloads the bundle that run built. Nothing is installed from a
+   rebuild.
+5. It checks the bundle and the zip inside it against the bundle's manifest
+   (commit, payload digest, sha256) before running any code from it.
+6. It installs into Claude Code, Codex and Cursor where present, keeping what
+   was there so it can be put back.
+7. It keeps the verified bundle under `~/.super-outer/verified-bundles/` so
+   rollback works with no network.
+8. It runs `super-outer doctor`, then prints a receipt and saves it to
+   `~/.super-outer/install-receipt.json`: the branch, commit, GitHub run and
+   attempt, digests, and for each host the level of proof reached or the one
+   step still needed.
+
+At the end of an install on a signed-in machine, doctor sends one small real
+prompt to each host to prove the hooks run. `--no-live` skips that.
+
+### After an update: review the hooks once in Codex
+
+After an update that changes hook scripts, Codex skips them until you review
+them. Open Codex, type `/hooks`, review and trust the Super-outer entries, then
+start a new session. Nothing can do this for you: the review is Codex's safety
+control. Until it is done the installer reports "installed, pending your
+review" and exits with code 3. That is a normal state, not a failed install,
+and nothing is rolled back.
+
+### How the command ends
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Installed, and every host reached the strongest proof this run asked for |
+| 3 | Installed, pending your review in Codex `/hooks` |
+| 6 | Installed, but a host start or the live prompt did not prove the hooks run; the install is kept and the receipt says what failed |
+| 1 | A real installation failure; the previous state was put back |
+| 5 | Refused before anything changed, for example checks failed, still running or missing, the branch moved, or the bundle did not match |
+
+### Checking and undoing
+
+- `super-outer doctor` says in one line whether the hooks would run. If
+  `super-outer` is not on your PATH, run `~/.super-outer/bin/super-outer doctor`.
+  See [doctor](reference.md#doctor).
+- `npm run setup:verify` reports the installed state, and
+  `npm run setup:rollback` (or `npm run install:github -- rollback`) restores
+  everything the install changed, including Cursor's files and the previous
+  receipt. Both work offline from the bundle the install kept.
+
+### Local builds are for development only
+
+`npm run setup` no longer installs a local build for you. Run by hand it
+refuses and names the GitHub command. Two cases remain, for contributors and
+tests: `npm run setup -- --from-local-dev`, and `npm run setup -- --home
+<throwaway folder>` for a folder that is not your real home. Both record
+`"provenance": "local-development"` in the receipt, with no CI run behind it,
+and leave Cursor to `npm run install:cursor`. `npm run setup -- --ref
+<branch-or-tag>` is the GitHub install under another name.
+
+`super-outer install --home <throwaway folder>` still stages a copy to prove
+safe copying, and never switches anything on. With neither `--ref` nor
+`--home` it refuses and names the GitHub install.
+
+The same verified path serves someone without a clone. CI's bundle unzips to a
+folder with `Install Super-outer.command`; on macOS a double-click looks up
+the commit that bundle was built from, requires its checks to have passed,
+and installs the copy GitHub built.
 
 ## Choosing the optional part
 
 The package also carries one optional plugin: `super-outer-learning`, with the
 Brief me and Meditate skills for Claude Code and Codex. The `.command` file
 asks whether to install it. From a clone, pass `--components skills` or `none`
-after `npm run setup --`. A first install with no choice brings it. The choice
-is saved in `~/.super-outer/components.json`; an update with no choice keeps
-it, and rollback restores the file as it was. A part that is no longer chosen
-loses only the copy this package installed.
+after `npm run install:github -- --ref <branch-or-tag>`. A first install with no
+choice brings it. The choice is saved in `~/.super-outer/components.json`; an
+update with no choice keeps it, and rollback restores the file as it was. A part
+that is no longer chosen loses only the copy this package installed.
 
 ## Switching Jev on or off
 
@@ -98,13 +164,14 @@ removes v3's active hooks and global approval instructions. The files are not
 deleted and remain available for exact recovery.
 
 The `/outer` command is changed to point to Super-outer only during a successful
-promotion. The Claude/Codex developer-upgrade package still does not touch
-Cursor; use `node scripts/install-cursor.mjs` for the separate Cursor host
-install.
+promotion. The GitHub install also installs into Cursor where it is present,
+and its rollback puts Cursor's files back. A local development build leaves
+Cursor alone; use `node scripts/install-cursor.mjs` for that case.
 
 ## Cursor host
 
-Install native Cursor hooks without changing Claude or Codex:
+The GitHub install covers Cursor. To install native Cursor hooks from a local
+checkout without changing Claude or Codex:
 
 ```sh
 npm run install:cursor
@@ -126,7 +193,8 @@ and whether v4 remains active.
 `super-outer install --promote` deliberately refuses a real user-home
 promotion. That staged promotion path remains a later, separately authorised
 step after clean exact-head, cross-host, and rollback proof. It is a different
-thing from `npm run setup`, which installs the reviewed package through each
-host's own plugin commands and is the supported route today. Missing CI or a
-review concern is reported for ordinary installation; it becomes blocking only
-at the CRITICAL or explicit production-delivery boundary.
+thing from `npm run install:github`, which installs the bundle CI built
+through each host's own plugin commands and is the supported route. From 6.8
+an install requires the five required checks to have passed for the exact
+commit; a review concern stays advisory for ordinary work and becomes blocking
+only at the CRITICAL or explicit production-delivery boundary.

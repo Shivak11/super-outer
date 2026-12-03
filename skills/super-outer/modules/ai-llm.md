@@ -30,7 +30,7 @@ boundaries, evaluation, provider drift, cost, and human control.
 
 Load only the files implicated by the task.
 
-When work builds or changes an agent, LLM chain, skill or MCP server, run the read-only `jev-opportunities` and `caveman-opportunities` skills.
+When work builds or changes an agent, LLM chain, skill, agent tools or MCP server, run the read-only `jev-opportunities`, `caveman-opportunities` and `agent-tool-review` skills.
 
 ## Router-facing method
 

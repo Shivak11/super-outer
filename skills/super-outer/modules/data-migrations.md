@@ -34,12 +34,14 @@ Load only the files implicated by the task.
 Name every invariant before mechanism. Trace reads and writes across current and
 adjacent versions, partial execution, restart, replay, and rollback. Measure
 data volume and lock/resource impact rather than assuming a small development
-dataset represents production.
+dataset represents production. Ship the delete path with the write path: list
+every place a write lands, including indexes, files, caches, and client copies,
+and prove a delete reaches each.
 
 ## Decision kinds
 
-- Treat ownership, uniqueness, referential integrity, required retention, and
-  no silent loss as invariants.
+- Treat ownership, uniqueness, referential integrity, required retention,
+  complete deletion, and no silent loss as invariants.
 - Treat migration order, lock duration, backfill rate, coexistence window, and
   storage cost as evidence-led trade-offs.
 - Treat retention or user-visible history policy as interpretive only when
@@ -83,7 +85,8 @@ destructive rollback guidance unless evidence shows write risk.
 ### Failure
 
 Detect mixed-version write loss, non-resumable backfills, lock amplification,
-partial constraints, owner leakage, and rollback that cannot read new data.
+partial constraints, owner leakage, deleted records that reappear, and rollback
+that cannot read new data.
 
 ### Recovery
 

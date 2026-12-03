@@ -28,6 +28,8 @@ const temporary = (t, prefix) => {
 const repository = (t) => {
   const root = temporary(t, "so-jev-hook-repo-");
   fs.mkdirSync(path.join(root, ".git"));
+  // An existing product, so a request here is work on it and not a first build in an empty project.
+  fs.writeFileSync(path.join(root, "app.js"), "// existing product code\n");
   return root;
 };
 

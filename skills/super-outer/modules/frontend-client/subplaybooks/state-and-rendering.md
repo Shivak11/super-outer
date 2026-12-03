@@ -9,6 +9,8 @@ forms, derived state, or multi-step visual states.
 
 - Name one owner for each state, its source of truth, transitions, consumers,
   derived values, persistence, and reset/cancellation behavior.
+- Give every saved store an account scope, so one account's state cannot load
+  for another.
 - Model multi-step states explicitly; do not let loading, success, ready, and
   failure states flash through impossible combinations.
 - Inspect shared consumers and render boundaries before changing semantics.

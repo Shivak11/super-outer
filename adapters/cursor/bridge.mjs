@@ -209,7 +209,7 @@ const callSharedHook = (runtimeRoot, sharedEvent, sharedInput, waitMs) => {
       ...process.env,
       SUPER_OUTER_CLIENT: "cursor",
       SUPER_OUTER_SESSION_ID: firstString(sharedInput.session_id, process.env.SUPER_OUTER_SESSION_ID),
-      SUPER_OUTER_VERSION: process.env.SUPER_OUTER_VERSION || "6.6.0"
+      SUPER_OUTER_VERSION: process.env.SUPER_OUTER_VERSION || "6.9.0"
     },
     timeout: waitMs
   });

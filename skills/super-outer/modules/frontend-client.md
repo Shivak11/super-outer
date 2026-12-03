@@ -23,7 +23,7 @@ behavior separately from product UI/UX judgement.
 - Load [state-and-rendering.md](frontend-client/subplaybooks/state-and-rendering.md) for state
   ownership, rendering, navigation, and component boundaries.
 - Load [networking-and-lifecycle.md](frontend-client/subplaybooks/networking-and-lifecycle.md) for
-  caching, offline, cancellation, backgrounding, and stale responses.
+  caching, offline, deletion, cancellation, backgrounding, and stale responses.
 - Load [performance-and-platform.md](frontend-client/subplaybooks/performance-and-platform.md) for
   responsiveness, resource use, platform adaptation, and compatibility.
 
@@ -82,7 +82,8 @@ A copy-only label change does not load networking or performance guidance.
 ### Failure
 
 Detect stale responses overwriting newer state, duplicate submits, navigation
-loss after backgrounding, and loading states that misrepresent saved content.
+loss after backgrounding, deleted items rebuilt from a local copy, and loading
+states that misrepresent saved content.
 
 ### Recovery
 

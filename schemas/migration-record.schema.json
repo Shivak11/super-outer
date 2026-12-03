@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Shivak11/Super-outer/schemas/migration-record.schema.json",
+  "$id": "https://github.com/Shivak11/super-outer/schemas/migration-record.schema.json",
   "title": "Super-outer migration and rollback record",
   "type": "object",
   "required": [

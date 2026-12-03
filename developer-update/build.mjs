@@ -5,7 +5,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { crc32, digestFiles, listOptionalPluginFiles, listPackageFiles } from "../scripts/build-package.mjs";
+import { buildPackage, crc32, digestFiles, listOptionalPluginFiles, listPackageFiles, PACKAGE_NAME } from "../scripts/build-package.mjs";
+import { BUNDLE_MANIFEST_NAME, createBundleManifest } from "../src/verified-bundle.mjs";
 import { MARKETPLACE, OPTIONAL_PLUGINS, PAYLOAD_DIGEST, VERSION } from "./runtime/developer-upgrade.mjs";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -195,8 +196,12 @@ const buildZip = (entries) => {
   return Buffer.concat([...localParts, central, endRecord({ count: centralParts.length, size: central.length, offset })]);
 };
 
-export const buildDeveloperPackage = ({ root = defaultRoot, outputDir } = {}) => {
+export const buildDeveloperPackage = ({ root = defaultRoot, outputDir, commit } = {}) => {
   const absoluteRoot = fs.realpathSync(root);
+  // A build outside a Git checkout cannot read its commit, so a caller that
+  // knows the exact commit may name it. Anything but forty hex digits is refused.
+  if (commit !== undefined && !/^[a-f0-9]{40}$/.test(String(commit))) throw new Error("The commit given to the bundle build is not an exact forty-character commit.");
+  const recordedCommit = commit ?? payloadCommit(absoluteRoot);
   const payload = payloadFiles(absoluteRoot);
   const actualPayloadDigest = payloadDigest(payload);
   if (actualPayloadDigest !== PAYLOAD_DIGEST) {
@@ -235,7 +240,7 @@ export const buildDeveloperPackage = ({ root = defaultRoot, outputDir } = {}) =>
       name: "super-outer-developer-update",
       version: VERSION,
       platform: "macOS",
-      payload_commit: payloadCommit(absoluteRoot),
+      payload_commit: recordedCommit,
       payload_digest: PAYLOAD_DIGEST,
       optional_plugins: Object.fromEntries(optional.map((plugin) => [plugin.name, { version: plugin.version, digest: plugin.digest }])),
       design_system_authority: "repository-native",
@@ -261,13 +266,80 @@ export const buildDeveloperPackage = ({ root = defaultRoot, outputDir } = {}) =>
     files: entries.length,
     bytes: archive.length,
     payloadDigest: actualPayloadDigest,
+    payloadCommit: recordedCommit,
   };
+};
+
+/**
+ * The one artifact CI uploads and everything else consumes (6.8): the
+ * developer-update zip, the core zip the behaviour runner uses, and
+ * `bundle-manifest.json` naming the commit, the payload digest and each zip's
+ * sha256. It needs an exact commit, because the installer accepts a bundle
+ * only for the commit GitHub checked.
+ */
+export const buildBundleArtifact = ({ root = defaultRoot, outputDir, commit } = {}) => {
+  const absoluteRoot = fs.realpathSync(root);
+  const directory = path.resolve(outputDir || path.join(absoluteRoot, "dist", "bundle"));
+  fs.mkdirSync(directory, { recursive: true });
+  const bundle = buildDeveloperPackage({ root: absoluteRoot, outputDir: directory, commit });
+  if (!/^[a-f0-9]{40}$/.test(bundle.payloadCommit)) {
+    throw new Error("The bundle can only be built from an exact commit. Build inside the Git checkout, or name the commit.");
+  }
+  const core = buildPackage({ root: absoluteRoot, outputFile: path.join(directory, PACKAGE_NAME) });
+  const manifest = createBundleManifest({
+    version: VERSION,
+    commit: bundle.payloadCommit,
+    payloadDigest: bundle.payloadDigest,
+    bundleFile: bundle.package,
+    coreFile: core.package,
+  });
+  const manifestFile = path.join(directory, BUNDLE_MANIFEST_NAME);
+  fs.writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o644 });
+  return { directory, manifest, manifestFile, bundle: bundle.package, core: core.package };
+};
+
+/**
+ * Copies the working tree's files into `destination` and pins the copy's
+ * payload digest to the copy's own content. The copy is not a Git checkout.
+ * It exists so a test or a local host proof can build a bundle from files
+ * that are not committed yet without touching the pinned digest in the
+ * repository. Import the copy's own `developer-update/build.mjs` to build it.
+ */
+export const scratchCheckout = ({ root = defaultRoot, destination } = {}) => {
+  const absoluteRoot = fs.realpathSync(root);
+  const target = path.resolve(destination);
+  fs.mkdirSync(target, { recursive: true });
+  const listed = spawnSync("git", ["-C", absoluteRoot, "ls-files", "--cached", "--others", "--exclude-standard", "-z"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  if (listed.status !== 0) throw new Error(`The working tree's files could not be listed: ${(listed.stderr || "git unavailable").trim()}`);
+  for (const relative of listed.stdout.split("\0").filter(Boolean)) {
+    const source = path.join(absoluteRoot, ...relative.split("/"));
+    if (!fs.existsSync(source) || !fs.lstatSync(source).isFile()) continue;
+    const copy = path.join(target, ...relative.split("/"));
+    fs.mkdirSync(path.dirname(copy), { recursive: true });
+    fs.copyFileSync(source, copy);
+    fs.chmodSync(copy, fs.statSync(source).mode & 0o777);
+  }
+  const canonical = fs.realpathSync(target);
+  const digest = developerPayloadDigest(canonical);
+  const runtime = path.join(canonical, "developer-update", "runtime", "developer-upgrade.mjs");
+  const pattern = /^export const PAYLOAD_DIGEST = "[a-f0-9]{64}";$/m;
+  const source = fs.readFileSync(runtime, "utf8");
+  if (!pattern.test(source)) throw new Error("The payload digest declaration could not be found in the copy.");
+  fs.writeFileSync(runtime, source.replace(pattern, `export const PAYLOAD_DIGEST = "${digest}";`), "utf8");
+  const head = spawnSync("git", ["-C", absoluteRoot, "rev-parse", "HEAD"], { encoding: "utf8" });
+  return { root: canonical, payloadDigest: digest, commit: head.status === 0 ? head.stdout.trim() : null };
 };
 
 const invokedPath = process.argv[1] ? fs.realpathSync(path.resolve(process.argv[1])) : null;
 const buildScriptPath = fs.realpathSync(fileURLToPath(import.meta.url));
 
 if (invokedPath === buildScriptPath) {
-  try { process.stdout.write(`${JSON.stringify(buildDeveloperPackage(), null, 2)}\n`); }
-  catch (error) { process.stderr.write(`${error.message}\n`); process.exitCode = 1; }
+  try {
+    // `--artifact <folder>` builds the one CI artifact: both zips and the manifest.
+    const artifactIndex = process.argv.indexOf("--artifact");
+    const result = artifactIndex >= 0
+      ? buildBundleArtifact({ outputDir: process.argv[artifactIndex + 1] })
+      : buildDeveloperPackage();
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  } catch (error) { process.stderr.write(`${error.message}\n`); process.exitCode = 1; }
 }

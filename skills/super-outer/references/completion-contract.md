@@ -90,6 +90,26 @@ map's `Launch` rows as the journeys to perform. The contract holds one
 them, and a journey-level result is recorded per row. A row nobody performed
 has no receipt and is reported as unproved with the reason.
 
+## Let the person see it
+
+Working means the intended person can perform the intended action in the
+intended client. Three things follow, each from a person in the user cabinet
+of 29 November 2026.
+
+- **Ask where it will be used before building for it.** A shop owner asked for
+  a card in "the chat assistant the shop uses". It was built for chat apps her
+  staff do not have; they use WhatsApp. When the request leaves open who will
+  use the thing, or in which app or on which device, and the build depends on
+  it, that is the first question, even when the owner said to go ahead.
+- **Show it, do not describe how to show it.** When the result cannot be seen
+  in the real client from this session, make a preview the person can open
+  without typing a command (a self-contained page, or a picture), call it a
+  preview, and say what is still unseen.
+- **No developer steps for someone who used no developer words.** Do not hand
+  them a command to run or a settings file to edit. Do the step when the
+  session is allowed to. Otherwise write a short note they can pass to whoever
+  looks after the computer, and say plainly that this step is still to do.
+
 ## Record observed evidence
 
 Supply `--completion-evidence` with a repository-contained JSON file. Its
@@ -146,7 +166,7 @@ manual work the session was doing by hand, are shown here and nowhere else:
 once, together, after the sweep. A suggestion the owner answers with Not now
 returns only when its trigger changes.
 
-When the milestone's work touched an agent, an LLM chain, a skill or an MCP server, run the read-only `jev-opportunities` and `caveman-opportunities` skills once and show their findings with the suggestions.
+When the milestone's work touched an agent, an LLM chain, a skill, an agent's tools or an MCP server, run the read-only `jev-opportunities`, `caveman-opportunities` and `agent-tool-review` skills once and show their findings with the suggestions.
 
 Run the read-only `edge-cases` skill once over the milestone's changes and show its findings that are not handled and tested with the suggestions.
 

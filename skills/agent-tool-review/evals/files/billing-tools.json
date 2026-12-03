@@ -1,0 +1,9 @@
+{
+  "fixture": "A connected billing MCP server whose every tool changes something. Every name and value is invented.",
+  "tools": [
+    { "name": "create_invoice", "description": "Creates an invoice for a customer and returns its id.", "inputSchema": { "type": "object", "properties": { "customer_id": { "type": "string" }, "amount_paise": { "type": "integer" } }, "required": ["customer_id", "amount_paise"] } },
+    { "name": "send_reminder", "description": "Emails the customer a payment reminder for an invoice.", "inputSchema": { "type": "object", "properties": { "invoice_id": { "type": "string" } }, "required": ["invoice_id"] } },
+    { "name": "share_statement", "description": "Shares a customer's statement with an email address.", "inputSchema": { "type": "object", "properties": { "customer_id": { "type": "string" }, "email": { "type": "string" } }, "required": ["customer_id", "email"] } },
+    { "name": "delete_customer", "description": "Deletes a customer and all their invoices.", "inputSchema": { "type": "object", "properties": { "customer_id": { "type": "string" } }, "required": ["customer_id"] } }
+  ]
+}

@@ -19,6 +19,14 @@ must produce one interface. The brief cites a
 8. Observable acceptance criteria, each one checkable by another person on the
    rendered screen.
 9. The verification commands to run, and what the report must contain.
+10. For an external component or tool, the project approach that chose it, the
+    resolved version, the vendor guide and public API for that version. Open
+    the guide when the feature uses a different operation, client or version.
+    Run the recorded check from a clean install through the documented
+    launcher and exercise the changed interaction and any existing fallback.
+    For a chat view with a text fallback, verify both clients. Exercise the
+    [transport contract](../modules/compatibility-integrations/subplaybooks/versions-and-contracts.md) through the advertised launcher, including wrapper output. Record the
+    working commands and observed results in the same project approach.
 
 ```text
 Intent: <path>, version <n>

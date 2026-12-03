@@ -3,7 +3,7 @@
 <rect x="0.0" y="0.0" width="1200.0" height="920.0" rx="22" fill="#f5f7fb"/>
 <rect x="0.0" y="0.0" width="1200.0" height="104.0" rx="18" fill="#142643"/>
 <rect x="0.0" y="84.0" width="1200.0" height="20.0" rx="0" fill="#142643"/>
-<text x="32.0" y="38.0" font-size="13" font-weight="800" fill="#ade0fc" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start" letter-spacing="1.2">SUPER-OUTER 6.6.0   /   C5 VIEW 2 OF 5   /   CONTAINERS</text>
+<text x="32.0" y="38.0" font-size="13" font-weight="800" fill="#ade0fc" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start" letter-spacing="1.2">SUPER-OUTER 6.9.0   /   C5 VIEW 2 OF 5   /   CONTAINERS</text>
 <text x="32.0" y="80.0" font-size="30" font-weight="750" fill="#ffffff" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">The parts that run, and where they live</text>
 <rect x="400.0" y="128.0" width="400.0" height="76.0" rx="12" fill="#eef1f6" stroke="#b7c0cd" stroke-width="1.7"/>
 <text x="416.0" y="152.0" font-size="11" font-weight="750" fill="#2355af" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start" letter-spacing="0.8">HOST</text>
@@ -13,7 +13,7 @@
 <rect x="48.0" y="276.0" width="352.0" height="140.0" rx="12" fill="#e7efff" stroke="#87a7e9" stroke-width="1.7"/>
 <text x="64.0" y="300.0" font-size="11" font-weight="750" fill="#2355af" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start" letter-spacing="0.8">PROMPT HOOK  /  NODE 22</text>
 <text x="64.0" y="324.0" font-size="16" font-weight="700" fill="#122645" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">hooks/super-outer-hook.mjs</text>
-<text x="64.0" y="347.0" font-size="13" font-weight="500" fill="#243451" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">Runs on six host events. Routes</text>
+<text x="64.0" y="347.0" font-size="13" font-weight="500" fill="#243451" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">Runs on seven host events. Routes</text>
 <text x="64.0" y="365.0" font-size="13" font-weight="500" fill="#243451" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">each typed request before the agent acts.</text>
 <rect x="424.0" y="276.0" width="352.0" height="140.0" rx="12" fill="#e7efff" stroke="#87a7e9" stroke-width="1.7"/>
 <text x="440.0" y="300.0" font-size="11" font-weight="750" fill="#2355af" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start" letter-spacing="0.8">ROUTER SKILL  /  MARKDOWN</text>
@@ -28,18 +28,18 @@
 <rect x="48.0" y="484.0" width="352.0" height="140.0" rx="12" fill="#ffffff" stroke="#c7d1df" stroke-width="1.7"/>
 <text x="64.0" y="508.0" font-size="11" font-weight="750" fill="#2355af" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start" letter-spacing="0.8">CORE LIBRARY  /  NO DEPENDENCIES</text>
 <text x="64.0" y="532.0" font-size="16" font-weight="700" fill="#122645" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">src/</text>
-<text x="64.0" y="555.0" font-size="13" font-weight="500" fill="#243451" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">Routing, approval, sequencing,</text>
-<text x="64.0" y="573.0" font-size="13" font-weight="500" fill="#243451" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">proof and completion checks.</text>
+<text x="64.0" y="555.0" font-size="13" font-weight="500" fill="#243451" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">Routing, approval, proof, completion,</text>
+<text x="64.0" y="573.0" font-size="13" font-weight="500" fill="#243451" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">test runs and consultations.</text>
 <rect x="424.0" y="484.0" width="352.0" height="140.0" rx="12" fill="#ffffff" stroke="#c7d1df" stroke-width="1.7"/>
 <text x="440.0" y="508.0" font-size="11" font-weight="750" fill="#2355af" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start" letter-spacing="0.8">COMMAND-LINE TOOL  /  NODE</text>
 <text x="440.0" y="532.0" font-size="16" font-weight="700" fill="#122645" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">bin/super-outer.mjs</text>
-<text x="440.0" y="555.0" font-size="13" font-weight="500" fill="#243451" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">route, task, tool-check, ledger,</text>
-<text x="440.0" y="573.0" font-size="13" font-weight="500" fill="#243451" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">evals, jev status, verify.</text>
+<text x="440.0" y="555.0" font-size="13" font-weight="500" fill="#243451" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">route, task, tool-check, test,</text>
+<text x="440.0" y="573.0" font-size="13" font-weight="500" fill="#243451" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">consult, gearbox, doctor, verify.</text>
 <rect x="800.0" y="484.0" width="352.0" height="140.0" rx="12" fill="#ffffff" stroke="#c7d1df" stroke-width="1.7"/>
-<text x="816.0" y="508.0" font-size="11" font-weight="750" fill="#2355af" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start" letter-spacing="0.8">COMPANION SKILLS  /  4</text>
+<text x="816.0" y="508.0" font-size="11" font-weight="750" fill="#2355af" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start" letter-spacing="0.8">COMPANION SKILLS  /  6</text>
 <text x="816.0" y="532.0" font-size="16" font-weight="700" fill="#122645" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">skills/</text>
-<text x="816.0" y="555.0" font-size="13" font-weight="500" fill="#243451" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">draw-system-diagram, edge-cases,</text>
-<text x="816.0" y="573.0" font-size="13" font-weight="500" fill="#243451" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">jev-opportunities, caveman-opportunities.</text>
+<text x="816.0" y="555.0" font-size="13" font-weight="500" fill="#243451" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">diagrams, edge cases, two finders,</text>
+<text x="816.0" y="573.0" font-size="13" font-weight="500" fill="#243451" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">agent-tool-review and gearbox.</text>
 <path d="M 520.0 204.0 L 520.0 228.0 L 224.0 228.0 L 224.0 272.0" fill="none" stroke="#4d6487" stroke-width="1.8" marker-end="url(#arr)"/>
 <path d="M 600.0 204.0 L 600.0 272.0" fill="none" stroke="#4d6487" stroke-width="1.8" marker-end="url(#arr)"/>
 <path d="M 680.0 204.0 L 680.0 228.0 L 976.0 228.0 L 976.0 272.0" fill="none" stroke="#4d6487" stroke-width="1.8" marker-end="url(#arr)"/>
@@ -54,8 +54,8 @@
 <path d="M 424.0 554.0 L 404.0 554.0" fill="none" stroke="#4d6487" stroke-width="1.8" marker-end="url(#arr)"/>
 <rect x="48.0" y="716.0" width="262.0" height="140.0" rx="12" fill="#ffffff" stroke="#c7d1df" stroke-width="1.7"/>
 <text x="64.0" y="740.0" font-size="11" font-weight="750" fill="#2355af" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start" letter-spacing="0.8">INSTALLER</text>
-<text x="64.0" y="764.0" font-size="15" font-weight="700" fill="#122645" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">scripts/setup.mjs</text>
-<text x="64.0" y="786.0" font-size="12" font-weight="500" fill="#243451" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">Writes ~/.claude and ~/.codex.</text>
+<text x="64.0" y="764.0" font-size="15" font-weight="700" fill="#122645" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">scripts/install-from-github.mjs</text>
+<text x="64.0" y="786.0" font-size="12" font-weight="500" fill="#243451" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">Installs a version whose checks passed.</text>
 <text x="64.0" y="803.0" font-size="12" font-weight="500" fill="#243451" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">Rolls every change back on request.</text>
 <rect x="322.0" y="716.0" width="262.0" height="140.0" rx="12" fill="#ffffff" stroke="#4d6487" stroke-width="1.7" stroke-dasharray="7 5"/>
 <text x="338.0" y="740.0" font-size="11" font-weight="750" fill="#2355af" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start" letter-spacing="0.8">OPTIONAL PART</text>
@@ -78,5 +78,5 @@
 <path d="M 224.0 624.0 L 224.0 640.0 L 560.0 640.0 L 560.0 690.0 L 1000.0 690.0 L 1000.0 712.0" fill="none" stroke="#4d6487" stroke-width="1.8" marker-end="url(#arr)"/>
 <rect x="723.6" y="681.0" width="112.8" height="21.0" rx="6" fill="#f5f7fb"/>
 <text x="780.0" y="696.0" font-size="12" font-weight="600" fill="#122645" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">reads and writes</text>
-<text x="32.0" y="900.0" font-size="12" font-weight="500" fill="#5b6778" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">Release 6.6.0. Drawn 25 November 2026 from the source in this repository. Label: observed in source.</text>
+<text x="32.0" y="900.0" font-size="12" font-weight="500" fill="#5b6778" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="start">Release 6.9.0. Drawn 3 December 2026 from the source in this repository. Label: observed in source.</text>
 </svg>

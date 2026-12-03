@@ -2,8 +2,9 @@
 
 These views follow the C5 convention in [CONVENTION.md](CONVENTION.md). C5 is
 the four C4 views plus a fifth layer for evidence and status. Each SVG is the
-source. Each PNG is a copy at twice the size. Every view shows release 6.6.0
-and the date it was drawn.
+source. Each PNG is a copy at twice the size. Views 1 and 2 show release
+6.9.0. Views 3, 4 and 5 show release 6.6.0, because the parts that they show
+did not change after it. Each view shows its release and the date it was drawn.
 
 | View | What it shows | Files |
 |---|---|---|

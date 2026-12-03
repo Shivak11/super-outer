@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { applyManagedGuidance } from "../src/managed-guidance.mjs";
+import { isMainModule } from "../src/is-main.mjs";
 
 export const V3_RELATIVE_PATHS = [
   ".claude/skills/plain-language-engineering-loop",
@@ -338,7 +339,7 @@ export const deactivateLegacyOuter = ({ home, v3Snapshot, outer21Snapshot } = {}
   };
 };
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   try {
     const home = process.argv[2];
     const result = process.argv.includes("--deactivate-legacy")

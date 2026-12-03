@@ -19,7 +19,7 @@ Contents:
 - [What the map feeds](#what-the-map-feeds)
 - [An existing product](#an-existing-product)
 - [When the owner changes something](#when-the-owner-changes-something)
-- [Show the plan, then wait](#show-the-plan-then-wait)
+- [Show the plan, then wait or proceed](#show-the-plan-then-wait-or-proceed)
 - [Example: the study-buddy agent](#example-the-study-buddy-agent)
 
 The map runs after the first facts of the [product brief](product-brief.md)
@@ -252,12 +252,20 @@ launch list and the dependencies.
   new audience gets its own table. A new device or place changes the phases
   it touches. A new capability adds or changes rows.
 
-## Show the plan, then wait
+## Show the plan, then wait or proceed
 
 Show the owner each person's table, the launch list and the dependencies
 together with the walk table and the stack. Nothing is built until the owner
 replies. This holds when the owner skipped every question or asked for
 defaults: defaults replace answers, never the owner's look at the plan.
+
+When the owner's request authorised the build, the map is still drafted and
+shown, and the wait is the only thing that changes. Each interview question
+takes its recommended answer and stays `assumed`, except a decision that
+belongs to the owner and that the request does not cover. Show the tables,
+then build the authorised parts in the same turn, and pause only the work
+that waits on such a decision. What counts as an authorised build is set out
+in [story walk](story-walk.md#show-the-plan-then-wait-or-proceed).
 
 ## Example: the study-buddy agent
 

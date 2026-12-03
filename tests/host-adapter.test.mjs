@@ -10,11 +10,11 @@ const staged = (home, host) => {
   const root = path.join(home, "staged", host);
   for (const manifest of [".claude-plugin", ".codex-plugin"]) {
     fs.mkdirSync(path.join(root, manifest), { recursive: true });
-    fs.writeFileSync(path.join(root, manifest, "plugin.json"), `${JSON.stringify({ name: "super-outer", version: "6.6.0" })}\n`);
+    fs.writeFileSync(path.join(root, manifest, "plugin.json"), `${JSON.stringify({ name: "super-outer", version: "6.9.0" })}\n`);
   }
   fs.mkdirSync(path.join(root, "hooks"), { recursive: true }); fs.writeFileSync(path.join(root, "hooks/hooks.json"), "{}\n");
   fs.mkdirSync(path.join(root, ".codex/agents"), { recursive: true });
-  for (const role of ["benchmark-researcher", "design-prototyper", "experience-reviewer", "failure-scout", "independent-verifier"]) {
+  for (const role of ["benchmark-researcher", "design-prototyper", "dimension-reviewer", "experience-reviewer", "failure-scout", "independent-verifier"]) {
     fs.writeFileSync(path.join(root, ".codex/agents", `${role}.toml`), `name = "${role.replaceAll("-", "_")}"\n`);
   }
   return root;
@@ -45,7 +45,7 @@ const listOutput = (home, executable, args) => {
   const source = executable.includes("claude")
     ? path.join(home, ".super-outer/host-marketplaces/claude/plugins/super-outer")
     : path.join(home, "plugins/super-outer");
-  return `${JSON.stringify([{ name: "super-outer", version: "6.6.0", enabled: true, source }])}\n`;
+  return `${JSON.stringify([{ name: "super-outer", version: "6.9.0", enabled: true, source }])}\n`;
 };
 
 test("production adapter records official command evidence and requires both discovery and host hook probes", () => {
@@ -66,7 +66,7 @@ test("production adapter records official command evidence and requires both dis
     if (env.SUPER_OUTER_HOOK_PROBE_FILE) {
       writeCompletedProbe(env.SUPER_OUTER_HOOK_PROBE_FILE, env);
     }
-    return { status: 0, stdout: listOutput(home, executable, args), stderr: "" };
+    return { status: 0, stdout: env.SUPER_OUTER_ROUTE_RECEIPT ?? listOutput(home, executable, args), stderr: "" };
   };
   const transactionDirectory = path.join(home, ".super-outer/transactions/test");
   const adapter = createProductionHostAdapter({ home, commandRunner, executables: { claude: "claude-fixture", codex: "codex-fixture" } });
@@ -86,7 +86,8 @@ test("production adapter records official command evidence and requires both dis
   assert.deepEqual(calls[0].args.slice(0, 3), ["plugin", "marketplace", "add"]);
   assert.deepEqual(calls[1].args.slice(0, 2), ["plugin", "install"]);
   assert.deepEqual(calls[4].args.slice(0, 2), ["plugin", "add"]);
-  assert.ok(calls[6].args.includes("--dangerously-bypass-hook-trust"));
+  assert.equal(calls[6].args.includes("--dangerously-bypass-hook-trust"), false);
+  assert.deepEqual(proof.model_visible_routing, { claude: true, codex: true });
   assert.ok(calls[6].args.includes("--ephemeral"));
   const codexMarketplace = JSON.parse(fs.readFileSync(path.join(home, ".agents/plugins/marketplace.json"), "utf8"));
   assert.equal(codexMarketplace.interface.displayName, "Existing personal");
@@ -94,9 +95,9 @@ test("production adapter records official command evidence and requires both dis
   assert.equal(fs.existsSync(path.join(home, "plugins/super-outer/.codex-plugin/plugin.json")), true);
   assert.deepEqual(
     fs.readdirSync(path.join(home, ".codex/agents")).sort(),
-    ["benchmark-researcher.toml", "custom-reviewer.toml", "design-prototyper.toml", "experience-reviewer.toml", "failure-scout.toml", "independent-verifier.toml"],
+    ["benchmark-researcher.toml", "custom-reviewer.toml", "design-prototyper.toml", "dimension-reviewer.toml", "experience-reviewer.toml", "failure-scout.toml", "independent-verifier.toml"],
   );
-  assert.equal(proof.codex_agents.roles.length, 5);
+  assert.equal(proof.codex_agents.roles.length, 6);
   assert.equal(proof.discovery.claude.source_digest_verified, true);
   assert.equal(proof.discovery.codex.source_digest_verified, true);
   const persisted = JSON.parse(fs.readFileSync(path.join(transactionDirectory, "host-adapter-evidence.json"), "utf8"));
@@ -128,9 +129,9 @@ test("missing executable or partial hook proof returns BLOCKED without claiming 
     }
   }).activate(activation(partialHome, "activation-partial-hosts"));
   assert.equal(partial.status, "BLOCKED");
-  assert.equal(partial.claude_hook_executed, true);
+  assert.equal(partial.claude_hook_executed, false);
   assert.equal(partial.codex_hook_executed, false);
-  assert.match(partial.blocked_reason, /Both hosts did not execute/);
+  assert.match(partial.blocked_reason, /Codex did not complete the UserPromptSubmit hook probe/);
   assert.equal(partial.commands.length, 7);
 });
 
@@ -140,9 +141,9 @@ test("each activation clears and nonce-binds probes so stale hook files cannot p
     home,
     commandRunner: ({ executable, args, env }) => {
       if (env.SUPER_OUTER_HOOK_PROBE_FILE) {
-        writeCompletedProbe(env.SUPER_OUTER_HOOK_PROBE_FILE, env, "Stop");
+        writeCompletedProbe(env.SUPER_OUTER_HOOK_PROBE_FILE, env);
       }
-      return { status: 0, stdout: listOutput(home, executable, args), stderr: "" };
+      return { status: 0, stdout: env.SUPER_OUTER_ROUTE_RECEIPT ?? listOutput(home, executable, args), stderr: "" };
     },
   });
   assert.equal(firstAdapter.activate(activation(home, "activation-stale-first")).status, "PASS");
@@ -189,7 +190,8 @@ test("known missing-account responses limit model proof but do not erase complet
       return { status: 0, stdout: listOutput(home, executable, args), stderr: "" };
     }
   }).activate(activation(home, "activation-no-account"));
-  assert.equal(proof.status, "PASS");
+  assert.equal(proof.status, "BLOCKED");
+  assert.deepEqual(proof.model_visible_routing, { claude: false, codex: false });
   assert.equal(proof.runtime_activation, "HOOK_COMPLETED");
   assert.equal(proof.model_response_completed, false);
   assert.deepEqual(proof.account_session, { claude: false, codex: false });
@@ -224,9 +226,9 @@ test("a hook start record without a nonce-bound completion cannot prove runtime 
 
 test("discovery rejects disabled, stale-version, and source-mismatched plugin listings", () => {
   const variants = [
-    { name: "super-outer", version: "6.6.0", enabled: false },
+    { name: "super-outer", version: "6.9.0", enabled: false },
     { name: "super-outer", version: "3.0.0", enabled: true },
-    { name: "super-outer", version: "6.6.0", enabled: true, source: "/tmp/not-the-installed-source" },
+    { name: "super-outer", version: "6.9.0", enabled: true, source: "/tmp/not-the-installed-source" },
   ];
   for (const listed of variants) {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-host-bad-discovery-"));
@@ -243,13 +245,13 @@ test("discovery rejects disabled, stale-version, and source-mismatched plugin li
   }
 });
 
-test("plain-text host discovery recognises the current 6.6.0 version", () => {
+test("plain-text host discovery recognises the current 6.9.0 version", () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-host-text-discovery-"));
   const proof = createProductionHostAdapter({
     home,
     commandRunner: ({ args, env }) => {
       if (env.SUPER_OUTER_HOOK_PROBE_FILE) writeCompletedProbe(env.SUPER_OUTER_HOOK_PROBE_FILE, env);
-      return { status: 0, stdout: args.includes("list") ? "super-outer 6.6.0 enabled\n" : "ok\n", stderr: "" };
+      return { status: 0, stdout: args.includes("list") ? "super-outer 6.9.0 enabled\n" : (env.SUPER_OUTER_ROUTE_RECEIPT ?? "ok\n"), stderr: "" };
     },
   }).activate(activation(home, "activation-text-discovery"));
   assert.equal(proof.status, "PASS");
@@ -280,6 +282,7 @@ test("a completed probe must bind the activation, source digest, and plugin vers
 
 test("probe outcomes distinguish transport, provider, executable, and spoofed account failures", () => {
   const cases = [
+    ["timed-out", { status: null, stdout: "", stderr: "", errorCode: "ETIMEDOUT" }],
     ["transport-unavailable", { status: 1, stdout: "", stderr: "ETIMEDOUT while connecting" }],
     ["transport-unavailable", { status: 1, stdout: "", stderr: "failed to lookup address information: nodename nor servname provided, or not known" }],
     ["provider-failure", { status: 1, stdout: "", stderr: "503 provider temporarily unavailable" }],
@@ -317,4 +320,28 @@ test("native Codex roles never overwrite an unmanaged same-name role", () => {
     /Refusing to overwrite an unmanaged Codex reviewer role/,
   );
   assert.equal(fs.readFileSync(conflict, "utf8"), "name = \"my_failure_scout\"\n");
+});
+
+test("an unrelated event or a stale model receipt cannot prove a material user prompt reached a host", (t) => {
+  for (const missed of ["event", "receipt", "unexpected-tool"]) {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "so-material-prompt-"));
+    t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+    const proof = createProductionHostAdapter({
+      home,
+      commandRunner: ({ executable, args, env }) => {
+        if (env.SUPER_OUTER_HOOK_PROBE_FILE) {
+          const affected = env.SUPER_OUTER_CLIENT === "codex";
+          writeCompletedProbe(env.SUPER_OUTER_HOOK_PROBE_FILE, env, affected && missed === "event" ? "Stop" : "UserPromptSubmit");
+          if (affected && missed === "unexpected-tool") {
+            const unexpected = JSON.parse(fs.readFileSync(env.SUPER_OUTER_HOOK_PROBE_FILE, "utf8"));
+            fs.appendFileSync(env.SUPER_OUTER_HOOK_PROBE_FILE, JSON.stringify({ ...unexpected, event: "PreToolUse" }) + "\n");
+          }
+          return { status: 0, stdout: affected && missed === "receipt" ? "previous receipt" : env.SUPER_OUTER_ROUTE_RECEIPT, stderr: "" };
+        }
+        return { status: 0, stdout: listOutput(home, executable, args), stderr: "" };
+      },
+    }).activate(activation(home, "activation-missed-" + missed));
+    assert.equal(proof.status, "BLOCKED", missed);
+    assert.deepEqual(proof.model_visible_routing, { claude: true, codex: false }, missed);
+  }
 });

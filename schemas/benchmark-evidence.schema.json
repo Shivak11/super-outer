@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Shivak11/Super-outer/schemas/benchmark-evidence.schema.json",
+  "$id": "https://github.com/Shivak11/super-outer/schemas/benchmark-evidence.schema.json",
   "title": "Super-outer benchmark evidence",
   "type": "object",
   "required": [

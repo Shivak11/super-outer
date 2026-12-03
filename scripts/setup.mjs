@@ -23,6 +23,17 @@ import { fileURLToPath } from "node:url";
 
 import { buildDeveloperPackage, DEVELOPER_PACKAGE_NAME } from "../developer-update/build.mjs";
 import {
+  describeReceipt,
+  hasRecoveryRecord,
+  INSTALL_EXIT,
+  installFromGitHub,
+  installVerifiedBundle,
+  retainedBundleRoot,
+  rollbackGitHubInstall,
+  writeInstallReceipt,
+} from "./install-from-github.mjs";
+import { runDoctor } from "../src/doctor.mjs";
+import {
   describeComponents,
   hostAvailable,
   installDeveloperUpgrade,
@@ -31,6 +42,7 @@ import {
   verifyDeveloperUpgrade,
   VERSION,
 } from "../developer-update/runtime/developer-upgrade.mjs";
+import { isMainModule } from "../src/is-main.mjs";
 
 const ROOT = path.dirname(path.dirname(fs.realpathSync(fileURLToPath(import.meta.url))));
 const MINIMUM_NODE_MAJOR = 22;
@@ -38,8 +50,25 @@ const BUNDLE_DIRECTORY = `Super-outer-Developer-Update-${VERSION}`;
 
 const COMMANDS = Object.freeze(["install", "verify", "rollback"]);
 
+/**
+ * From 6.8 every install comes from a GitHub branch whose checks passed. A
+ * local build installs only for development: with `--from-local-dev`, or into
+ * an explicit folder that is not the real home. Its receipt says so.
+ */
+export const LOCAL_INSTALL_REFUSAL = [
+  "Super-outer installs only from a GitHub branch whose checks passed.",
+  "Run: npm run install:github -- --ref <branch-or-tag>",
+  "For development only, add --from-local-dev, or give --home <throwaway folder> to install this local build somewhere other than your real home.",
+].join("\n");
+
+const isRealHome = (home) => {
+  if (!home) return true;
+  const selected = path.resolve(home);
+  return (fs.existsSync(selected) ? fs.realpathSync(selected) : selected) === fs.realpathSync(os.homedir());
+};
+
 const parseArguments = (values) => {
-  const args = { command: "install", json: false, home: undefined, components: undefined };
+  const args = { command: "install", json: false, home: undefined, components: undefined, fromLocalDev: false, ref: undefined, live: true };
   let index = 0;
   if (values[0] && !values[0].startsWith("--")) {
     if (!COMMANDS.includes(values[0])) throw new Error(`Use one of: ${COMMANDS.join(", ")}.`);
@@ -50,12 +79,19 @@ const parseArguments = (values) => {
     const value = values[index];
     if (value === "--json") args.json = true;
     else if (value === "--home") args.home = values[++index];
+    else if (value === "--from-local-dev") args.fromLocalDev = true;
+    else if (value === "--no-live") args.live = false;
+    else if (value === "--ref") {
+      const ref = values[++index];
+      if (ref === undefined || ref.startsWith("--")) throw new Error("Give --ref a branch or tag.");
+      args.ref = ref;
+    }
     else if (value === "--components") {
       const choice = values[++index];
       if (choice === undefined || choice.trim() === "" || choice.startsWith("--")) throw new Error("Give --components a value: skills or none.");
       args.components = normalizeComponents(choice);
     }
-    else throw new Error(`Unknown option: ${value}. Use --components <skills|none>, --home <directory> or --json.`);
+    else throw new Error(`Unknown option: ${value}. Use --ref <branch-or-tag>, --components <skills|none>, --from-local-dev, --home <directory> or --json.`);
   }
   return args;
 };
@@ -92,16 +128,58 @@ const prepareBundle = (root) => {
   return { built, bundleRoot: unpack(built.package) };
 };
 
-export const setup = async ({ command = "install", home, root = ROOT, components } = {}) => {
+const localCommit = (root) => {
+  const head = spawnSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8" });
+  if (head.status !== 0) return { commit: null, dirty: null };
+  const status = spawnSync("git", ["-C", root, "status", "--porcelain"], { encoding: "utf8" });
+  return { commit: head.stdout.trim(), dirty: status.status === 0 ? status.stdout.trim() !== "" : null };
+};
+
+export const setup = async ({ command = "install", home, root = ROOT, components, fromLocalDev = false, ref, live = true, doctor, gh, log } = {}) => {
+  // The owner's path: a branch on GitHub whose checks passed.
+  if (command === "install" && ref) {
+    return { ...(await installFromGitHub({ ref, home, components, live, log, ...(doctor ? { doctor } : {}), ...(gh ? { gh } : {}) })), command, provenance: "github-ci" };
+  }
+  if (command === "install" && !fromLocalDev && isRealHome(home)) throw new Error(LOCAL_INSTALL_REFUSAL);
   assertEnvironment({ requireHost: command === "install" });
+  const selectedHome = fs.realpathSync(path.resolve(home ?? os.homedir()));
+  if (command !== "install") {
+    // Verify and roll back work offline from the bundle the GitHub install kept; a local build stands in otherwise.
+    const kept = retainedBundleRoot({ home: selectedHome, destination: fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-kept-")) });
+    const bundleRoot = kept?.bundleRoot ?? prepareBundle(root).bundleRoot;
+    if (command === "verify") return { ...(await verifyDeveloperUpgrade({ home, bundleRoot, components })), command, bundle: kept ? "kept from the GitHub install" : "local build" };
+    if (hasRecoveryRecord(selectedHome)) return { ...(await rollbackGitHubInstall({ home: selectedHome, bundleRoot })), command };
+    return { ...(await rollbackDeveloperUpgrade({ home, bundleRoot, yes: true })), command };
+  }
   const { built, bundleRoot } = prepareBundle(root);
-  const run = {
-    install: () => installDeveloperUpgrade({ home, bundleRoot, yes: true, components }),
-    verify: () => verifyDeveloperUpgrade({ home, bundleRoot, components }),
-    rollback: () => rollbackDeveloperUpgrade({ home, bundleRoot, yes: true }),
-  }[command];
-  const result = await run();
-  return { ...result, command, package: built.package, packageSha256: built.sha256 };
+  const installed = await installVerifiedBundle({
+    home: selectedHome,
+    bundleRoot,
+    components,
+    doctor: doctor ?? ((options) => runDoctor(options)),
+    live: false,
+    project: process.cwd(),
+    payloadDigest: built.payloadDigest,
+    cursor: false,
+    rollBackOnHostFault: false,
+  });
+  if (installed.rolledBack) throw new Error(installed.reason);
+  const status = installed.report?.outcome === "ok" ? "installed" : installed.report?.outcome === "pending-review" ? "pending-review" : "installed-unproved";
+  const receipt = writeInstallReceipt({
+    home: selectedHome,
+    status,
+    provenance: "local-development",
+    ...localCommit(root),
+    version: VERSION,
+    payloadDigest: built.payloadDigest,
+    bundleSha256: built.sha256,
+    components: installed.result.components ?? [],
+    transaction: installed.result.transaction ?? null,
+    record: installed.record,
+    report: installed.report,
+  });
+  const exitCode = { installed: INSTALL_EXIT.ok, "pending-review": INSTALL_EXIT.pendingReview, "installed-unproved": INSTALL_EXIT.unproved }[status];
+  return { ...installed.result, command, package: built.package, packageSha256: built.sha256, provenance: "local-development", install_receipt: receipt, exit_code: exitCode };
 };
 
 const describe = (result) => {
@@ -142,17 +220,24 @@ const describe = (result) => {
     }
   }
   lines.push("Restart Claude Code and Codex, then use /super-outer:super-outer or $super-outer.");
+  if (result.install_receipt) lines.push(...describeReceipt(result.install_receipt, result.home));
   return lines.join("\n");
 };
 
-const invokedDirectly = process.argv[1] &&
-  fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url));
+const invokedDirectly = isMainModule(import.meta.url);
 
 if (invokedDirectly) {
   try {
     const args = parseArguments(process.argv.slice(2));
-    const result = await setup({ command: args.command, home: args.home, components: args.components });
-    process.stdout.write(args.json ? `${JSON.stringify(result, null, 2)}\n` : `${describe(result)}\n`);
+    const viaGitHub = args.command === "install" && Boolean(args.ref);
+    const result = await setup({
+      command: args.command, home: args.home, components: args.components, fromLocalDev: args.fromLocalDev, ref: args.ref, live: args.live,
+      // The GitHub path prints its own progress and receipt as it goes.
+      ...(viaGitHub && !args.json ? { log: (line) => process.stdout.write(`${line}\n`) } : {}),
+    });
+    if (args.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    else if (!viaGitHub) process.stdout.write(`${describe(result)}\n`);
+    if (Number.isInteger(result.exit_code)) process.exitCode = result.exit_code;
   } catch (error) {
     process.stderr.write(`${error.message}\n`);
     process.exitCode = 1;

@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isMainModule } from "../src/is-main.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -215,7 +216,7 @@ const installCursorHooks = ({ home = os.homedir() } = {}) => {
   return receipt;
 };
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   const home = process.env.SUPER_OUTER_INSTALL_HOME || os.homedir();
   const receipt = installCursorHooks({ home });
   process.stdout.write(`${JSON.stringify(receipt, null, 2)}\n`);

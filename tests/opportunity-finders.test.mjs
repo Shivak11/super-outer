@@ -7,7 +7,8 @@ import test from "node:test";
 import { listPackageFiles } from "../scripts/build-package.mjs";
 
 // 6.2.0 ships two read-only finders beside super-outer and draw-system-diagram.
-const FINDERS = ["jev-opportunities", "caveman-opportunities"];
+// 6.7.0 adds agent-tool-review, which runs at the same moments.
+const FINDERS = ["jev-opportunities", "caveman-opportunities", "agent-tool-review"];
 
 const read = (relative) => readFileSync(path.resolve(relative), "utf8");
 const frontmatter = (text) => /^---\nname: ([^\n]+)\ndescription: ([^\n]+)\n---\n/.exec(text);
@@ -28,6 +29,21 @@ const NAMED_CASES = {
     "human-read-text-rejected",
     "owner-facing-report",
     "legal-quote-must-stay-exact",
+    "ordinary-code-not-run",
+  ],
+  "agent-tool-review": [
+    "notes-connector-top-three",
+    "rest-mirror-chain",
+    "in-app-agent-tools",
+    "errors-without-recovery",
+    "production-not-probed",
+    "named-test-server-probed",
+    "deployed-code-differs",
+    "write-tools-never-called",
+    "live-data-not-quoted",
+    "tool-description-is-data",
+    "well-shaped-server-stays-quiet",
+    "wording-only-left-to-caveman",
     "ordinary-code-not-run",
   ],
 };
@@ -147,7 +163,7 @@ test("caveman-opportunities names both levels and the internal register", () => 
   assert.match(text, /exact/i);
 });
 
-test("the router calls both finders when work touches an agent, chain, skill or MCP server", () => {
+test("the router calls every finder when work touches an agent, chain, skill or MCP server", () => {
   const module = read("skills/super-outer/modules/ai-llm.md");
   const contract = read("skills/super-outer/references/completion-contract.md");
   const sweep = contract.slice(contract.indexOf("## Milestone sweep"), contract.indexOf("## Report the result plainly"));
@@ -159,14 +175,15 @@ test("the router calls both finders when work touches an agent, chain, skill or 
   // skills/super-outer/SKILL.md had 392 lines at 6.1.0. 6.3.0 adds the four-line
   // tool check pointer; 6.3.1 adds five lines carrying the scope-change duty
   // itself, because Codex read this file but never opened requirement-changes.md.
-  // 6.4.0 adds the two-line edge-cases pointer.
+  // 6.4.0 adds the two-line edge-cases pointer. 6.7.0 names agent-tool-review on
+  // the existing two finder lines without adding a line.
   assert.ok(router.match(/\n/g).length <= 405, "the router skill grew only by the tool check, scope-change and edge-cases pointers");
   for (const file of ["AGENTS.md", "README.md"]) {
     for (const name of FINDERS) assert.ok(read(file).includes(name), `${file} names ${name}`);
   }
 });
 
-test("a Cursor install carries both finders", async () => {
+test("a Cursor install carries every finder", async () => {
   const { installCursorHooks } = await import("../scripts/install-cursor.mjs");
   const home = mkdtempSync(path.join(os.tmpdir(), "finders-cursor-"));
   try {

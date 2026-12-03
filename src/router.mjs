@@ -1,6 +1,7 @@
 import {
   ARCHETYPE_QUESTION_BUDGET,
   ARCHETYPE_ROOM_THRESHOLD,
+  CLAUSE_FILTERED_MODULES,
   CONTRACT_VERSION,
   PROTECTED_DOMAIN_PATTERNS,
   QUESTION_BUDGETS,
@@ -92,6 +93,522 @@ const ROUTINE_TASK = /\b(?:tests?\s+for|write\s+tests?|release\s+build)\b/i;
 // Words that report a problem with something that exists.
 const PROBLEM =
   /\b(?:fix|fixing|bugs?|broken|crash(?:es|ing)?|wrong|misaligned|regression|typo|cut\s+off|overlaps?|not\s+working|(?:does|is)n'?t\s+working)\b/i;
+// A symptom in ordinary product language warrants inspecting the failing path.
+// The explorer verifies whether that path crosses a dependency boundary.
+const RUNTIME_SYMPTOM = /\b(?:(?:go(?:es|ing)?|went|turn(?:s|ed|ing)?|remain(?:s|ed)?|stay(?:s|ed)?)\s+blank|(?:reports?|reported|reporting|complain(?:s|ed|ing)?\s+(?:of|about))\s+(?:that\s+)?(?:intermittent(?:ly)?|occasional(?:ly)?|random(?:ly)?|frequent(?:ly)?)\s+(?:blank|missing|broken|frozen)\s+\w+|(?:keeps?|sometimes|repeatedly|intermittently)\s+(?:crashing|freezing|hanging|crashes|hangs|freezes|times?\s+out)|stops?\s+(?:loading|responding|rendering|updating|working)|performance\s+regression)\b/i;
+// The forms owners used in the 6.7 audits that the list above missed: "returns
+// an error for every new member", "flashes white", "photos go missing".
+const OBSERVED_FAILURE = /\b(?:(?:returns?|returned|returning|gives?|gave|giving|throws?|threw|throwing)\s+(?:(?:an?|the|this|that|some|another|me|us|them)\s+){0,2}(?:[\w-]+\s+){0,2}?errors?|(?:fails?|failed|failing)\s+for\s+(?:every|all|some|new|each|many|most|several)\b(?!\s+reason)|no\s+longer\s+work(?:s|ing)?|stopped\s+(?:loading|responding|rendering|updating|working)|flash(?:es|ing|ed)\s+white|(?:go|goes|going|went|gone)\s+missing)\b/i;
+// "Adding the Stripe SDK broke the build": a change that broke a named part of
+// the product. "Broke the news" names no part, and "broke the build into two
+// steps" divided it.
+const BROKE_SOMETHING = /\b(?:broke|(?:has|have|had)\s+broken|(?:is|are|keeps?)\s+breaking|breaks)\s+(?:the|our|my|their|every|all)\s+(?:[\w-]+\s+){0,2}?(?:builds?|apps?|site|website|pages?|screens?|tests?|deploy(?:ment)?s?|pipeline|ci|log-?in|sign-?in|sign-?up|checkout|uploads?|downloads?|exports?|imports?|sync|search|api|server|backend|layout|release|install(?:ation)?|features?|flows?|forms?|gallery|dashboard|editor|player|notifications?)\b(?!\s+(?:into|up|down|apart|in\s+(?:two|half|three))\b)/i;
+const SYMPTOM_FORMS = Object.freeze([RUNTIME_SYMPTOM, OBSERVED_FAILURE, BROKE_SOMETHING]);
+const VISUAL_STATE_CHANGE = /\b(?:(?:turns?|go(?:es)?|becomes?)\s+(?:white|black|empty)|vanish(?:es)?|disappears?)\b/i;
+const OBSERVED_CONDITION = /\b(?:after|when(?:ever)?|while|during|until|sometimes|intermittently|unexpectedly)\b/i;
+const CONTENT_REQUEST = /\b(?:replace|edit|rewrite|change|translate|draft|write|summari[sz]e|retell|proofread)\s+(?:(?:an?|the|this|our|that)\s+)?(?:wording|text|copy|tooltip|caption|label|message|story|article|transcript|document)\b/i;
+
+/**
+ * What a clause does (6.8). Three readings share the helpers below: whether a
+ * request reports a live failure, whether it adopts or changes a dependency,
+ * and whether an integration trigger word is evidence.
+ *
+ * All three are still a word reader. They look at the words beside a word and
+ * never at its meaning, so each has look-alikes it gets wrong in both
+ * directions: "we fixed the header to the top and it disappears" reads as
+ * resolved, "add a charting tool" adopts something and raises nothing, and
+ * "do not install the Sentry SDK, upgrade the Slack SDK or add a plugin" is
+ * read as two requests after the comma. The lists hold the boundaries the 6.7
+ * audits, the plan's review and the code review named. They are not a measure
+ * of how often the reader is right, and Jev, when on, adds the design reading
+ * only: it does not decide adoption or a symptom.
+ *
+ * Each part of a request is read on its own (repair round, review finding
+ * 16): a copy edit quiets only itself, a typo fix beside a reported failure or
+ * a dependency change is not a trivial edit, and a negation covers the verbs
+ * joined to the one it stands before.
+ */
+
+// Wording inside quotation marks is quoted, not reported or requested. A
+// straight single quote opens only after a space or bracket and closes only
+// before one, so the apostrophes in "don't" and "users'" are left alone.
+const QUOTED = Object.freeze([
+  /"[^"\n]{1,400}"/g,
+  /“[^”\n]{1,400}”/g,
+  /‘[^‘\n]{1,400}?’(?=$|[\s.,;:!?)\]])/g,
+  /`[^`\n]{1,400}`/g,
+  /(?<=^|[\s(\[:,])'[^\n]{1,400}?'(?=$|[\s.,;:!?)\]])/g,
+]);
+const withoutQuotes = (text) =>
+  QUOTED.reduce((current, pattern) => current.replace(pattern, " "), String(text ?? ""));
+
+// Sentences end at a full stop followed by a space, so "package.json" and
+// "2.14.4" stay whole. A sentence can hold two requests ("rewrite the readme
+// and install the sdk"), so it is cut again where a comma or a joining word is
+// followed by a verb that starts a request.
+// Runs of blanks of every kind (a no-break space is one too) are folded to one
+// space first: a pattern that starts with "\s+" would otherwise rescan a long
+// blank run from every position in it.
+const sentencesOf = (text) =>
+  String(text ?? "").toLowerCase().replace(/[^\S\n]+/g, " ").split(/[;!?\n]+|\.(?=\s|$)/);
+const REQUEST_VERB =
+  "(?:proofread|translate|summari[sz]e|explain|list|label|polish|reword|rephrase|describe|write|rewrite|draft|make|create|build|add|install|adopt|integrate|connect|switch|upgrade|migrate|set\\s+up|hook\\s+up|wire\\s+up|bump|downgrade|use|fix|update|change|check|test|tell|show)";
+const REQUEST_VERB_AT = new RegExp(`${REQUEST_VERB}\\b`, "y");
+// A part can end at a comma or at one of the joining words. The lead-in words
+// may stand between the break and the verb: ", and then please fix".
+const JOINING = new Set(["and", "then", "but", "also", "plus"]);
+const LEAD_IN = new Set(["and", "then", "also", "please", "but", "just", "now"]);
+const PART_TOKEN = /,|[^\s,]+/g;
+const isBlank = (character) => character !== undefined && /\s/.test(character);
+
+/**
+ * The parts of a sentence, cut in one pass from left to right. Each part has
+ * its text, where it starts in the sentence and the words that joined it to
+ * the part before (a comma, a joining word and any lead-in words).
+ *
+ * Until the repair round this was one pattern split, which tried the lead-in
+ * words again from every joining word in a run of them, so a long run took
+ * time in proportion to the square of its length. Here a run that leads to no
+ * verb is passed over once: every break inside it would reach the same word.
+ */
+function partsOf(sentence) {
+  const words = [];
+  const starts = [];
+  for (const token of sentence.matchAll(PART_TOKEN)) {
+    words.push(token[0]);
+    starts.push(token.index);
+  }
+  const parts = [];
+  let partStart = 0;
+  let joinedBy = [];
+  let index = 0;
+  while (index < words.length) {
+    const comma = words[index] === ",";
+    // A joining word breaks a part only after a blank: "x,and fix" breaks at the comma.
+    if (!comma && !(JOINING.has(words[index]) && isBlank(sentence[starts[index] - 1]))) {
+      index += 1;
+      continue;
+    }
+    let next = index + 1;
+    while (next < words.length && LEAD_IN.has(words[next]) && isBlank(sentence[starts[next] + words[next].length])) next += 1;
+    REQUEST_VERB_AT.lastIndex = starts[next] ?? sentence.length;
+    if (next < words.length && REQUEST_VERB_AT.test(sentence)) {
+      let end = starts[index];
+      if (!comma) while (end > 0 && isBlank(sentence[end - 1])) end -= 1;
+      parts.push({ text: sentence.slice(partStart, end), start: partStart, joinedBy });
+      partStart = starts[next];
+      joinedBy = words.slice(index, next);
+      index = next + 1;
+    } else {
+      // No verb follows this run, so no break inside it can end a part either.
+      index = next;
+    }
+  }
+  parts.push({ text: sentence.slice(partStart), start: partStart, joinedBy });
+  return parts;
+}
+/** Exposed only so a test can compare the single pass with the pattern split it replaced. */
+export const partsOfForTest = (sentence) => partsOf(String(sentence)).map((part) => part.text);
+
+// Words that end the phrase a verb governs. "Add a button that opens the
+// plugin directory" adds a button; the plugin belongs to another phrase.
+const PHRASE_END = new Set([
+  "that", "which", "who", "whose", "where", "when", "whenever", "while", "if", "so", "because", "and", "or", "but",
+  "for", "in", "on", "at", "with", "from", "into", "onto", "about", "of", "by", "as", "than", "to", "via", "through",
+  "using", "after", "before", "until", "since",
+]);
+const bare = (word) => word.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, "");
+// How far a reading looks around a word. A megabyte prompt with no
+// punctuation is one clause, so every look is bounded.
+const NEARBY = 200;
+
+/**
+ * The nearest object a verb governs: at most `maxGap` words after the verb,
+ * none of which ends the phrase (apart from those in `through`), up to a word
+ * where `objectAt` matches and `accept` agrees. Returns the match, the words
+ * in between and the word after, or null.
+ */
+function governedObject(after, objectAt, { maxGap = 6, through = null, accept = () => true } = {}) {
+  // A word starts at a letter or digit, so an opening bracket is skipped.
+  const words = [...after.slice(0, NEARBY).matchAll(/[a-z0-9@]\S*/g)];
+  for (let index = 0; index < words.length && index <= maxGap; index += 1) {
+    objectAt.lastIndex = words[index].index;
+    const object = objectAt.exec(after);
+    if (object) {
+      const rest = after.slice(object.index + object[0].length, object.index + object[0].length + NEARBY);
+      const found = { object, gap: words.slice(0, index).map((word) => bare(word[0])), next: bare(rest.match(/\S+/)?.[0] ?? "") };
+      if (accept(found)) return found;
+    }
+    const word = bare(words[index][0]);
+    if (PHRASE_END.has(word) && !through?.has(word)) return null;
+    // A comma or colon after the word ends the phrase too.
+    if (/[,:]$/.test(words[index][0])) return null;
+  }
+  return null;
+}
+
+/**
+ * A content request asks for words about a thing, not a change to it:
+ * "proofread the plugin directory listing", "write a blog post about the
+ * SDK", "make a list of SDK examples", "add an FAQ entry about the error".
+ * Some verbs are content on their own. The rest (write, make, add and so on)
+ * are content only when a piece of writing is their object.
+ */
+const POLITE =
+  "(?:(?:please|kindly|can\\s+you|could\\s+you|would\\s+you|will\\s+you|i\\s+(?:want|need)\\s+you\\s+to|i'd\\s+like\\s+you\\s+to|i\\s+would\\s+like\\s+you\\s+to|we\\s+need\\s+to|let'?s|help\\s+me(?:\\s+to)?|also|then|and|now|first|next|finally|just)[,\\s]+)*";
+const CONTENT_VERB = new RegExp(
+  `^\\s*${POLITE}(?:proofread|translate|summari[sz]e|explain|list|label|polish|reword|rephrase|describe)\\b`,
+);
+const WRITING_VERB =
+  /\b(?:write|rewrite|draft|edit|update|change|replace|make|create|add|prepare|compose|put\s+together|send|post|publish|set|fix|correct)\b/g;
+const WRITING_AT =
+  /(?:blog\s+posts?|posts?|articles?|essays?|guides?|tutorials?|e-?mails?|newsletters?|notes?|memos?|letters?|announcements?|faqs?|release\s+notes?|changelog|summar(?:y|ies)|lists?|glossar(?:y|ies)|entr(?:y|ies)|help\s+(?:text|articles?|pages?)|headings?|headlines?|captions?|tooltips?|labels?|wording|text|copy|paragraphs?|sentences?|taglines?|descriptions?|stor(?:y|ies)|transcripts?|documents?|docs|documentation|slides?|decks?|presentations?|listings?|translations?|messages?|tweets?|typos?|spelling|grammar)(?![\w-])/y;
+// The piece of writing has to head its phrase: "the docs panel plugin" and "a
+// description field" name other things.
+const HEADS_PHRASE = ({ next }) =>
+  next === "" || PHRASE_END.has(next) || ["saying", "explaining", "describing", "covering"].includes(next);
+
+function isContentPart(part) {
+  if (CONTENT_VERB.test(part) || CONTENT_REQUEST.test(part)) return true;
+  for (const verb of part.matchAll(WRITING_VERB)) {
+    if (governedObject(part.slice(verb.index + verb[0].length), WRITING_AT, { maxGap: 5, accept: HEADS_PHRASE })) return true;
+  }
+  return false;
+}
+
+/**
+ * The request read once: each sentence outside quotation marks, with its parts
+ * (each marked as a content request or not), the text of the parts that ask
+ * for work, and whether any part asks for copy.
+ */
+function readSentences(text) {
+  return sentencesOf(withoutQuotes(text)).map((sentence) => {
+    const parts = partsOf(sentence).map((part) => ({ ...part, content: isContentPart(part.text) }));
+    const work = parts.filter((part) => !part.content).map((part) => part.text);
+    return { sentence, parts, work, asksForCopy: work.length < parts.length };
+  });
+}
+
+// "Use the existing SDK to sort the list" names the tool for the job. Nothing
+// about the SDK changes, so the word is a mention there, not evidence.
+const USE_VERB = /\b(?:use|uses|using)\b/g;
+function useGoverns(before) {
+  let last = null;
+  for (const match of before.matchAll(USE_VERB)) last = match;
+  if (!last) return false;
+  const gap = before.slice(last.index + last[0].length).split(/\s+/).map(bare).filter(Boolean);
+  return gap.length <= 4 && !gap.some((word) => PHRASE_END.has(word));
+}
+
+/**
+ * Whether a trigger of a clause-filtered specialist is evidence: it appears in
+ * a part of the request that asks for work, and "use" alone does not govern it.
+ * `workText` holds those parts one per line, so the text is read once per term.
+ */
+function isWorkedOn(term, workText) {
+  for (const match of workText.matchAll(globalOf(phrasePattern(term)))) {
+    const nearby = workText.slice(Math.max(0, match.index + 1 - NEARBY), match.index + 1);
+    if (!useGoverns(nearby.slice(nearby.lastIndexOf("\n") + 1))) return true;
+  }
+  return false;
+}
+
+// A failure that is over, wanted, hypothetical or about an office machine is
+// not a live report.
+// "The header is fixed at the top" is pinned there, not repaired: a place or a
+// measure straight after the word. "Fixed on Friday", "fixed in the last
+// release" and "fixed at the weekend" name no place on the screen.
+const FIXED =
+  "fixed(?!\\s+(?:(?:at|to|on|in|along|across|above|below)\\s+(?:the\\s+|its\\s+|a\\s+|that\\s+|this\\s+)?(?:very\\s+)?(?:top|bottom|left|right|sides?|edges?|corners?|cent(?:re|er)|middle|place|position|spot|viewport|window)|(?:position|width|height|size))\\b)";
+const RESOLVED = new RegExp(
+  `\\b(?:(?:we|i|they|he|she|team|someone|somebody)\\s+(?:have\\s+|has\\s+|had\\s+|'ve\\s+)?(?:already\\s+|just\\s+|now\\s+|since\\s+)?(?:${FIXED}|resolved|patched|repaired)|(?:was|were|is|are|been|got|gets)\\s+(?:now\\s+|already\\s+|since\\s+|finally\\s+)?(?:${FIXED}|resolved|patched|repaired|restored)|(?:now|already)\\s+(?:${FIXED}|resolved)|resolved|works?\\s+again|working\\s+again)\\b`,
+);
+// "We fixed the cache last week but photos still go missing" is live.
+const STILL_LIVE = /\b(?:still|again|but|yet|however|anyway|came\s+back|and\s+now)\b/;
+function isResolved(sentence) {
+  const resolved = RESOLVED.exec(sentence);
+  return Boolean(resolved) && !STILL_LIVE.test(sentence.slice(resolved.index + resolved[0].length));
+}
+// "The export stopped working last week. We fixed it on Friday."
+const followedByItsFix = (next) =>
+  typeof next === "string"
+  && /^\s*(?:and\s+)?(?:we|i|they|it|this|that|the\s+team|the\s+(?:bug|issue|problem|fix))\b/.test(next)
+  && isResolved(next);
+
+const FEW_ADVERBS = "(?:(?:always|never|only|then|also|still|just|ever|simply|now|not)\\s+){0,2}";
+// Intended behaviour: a modal, an instruction or a purpose directly governs
+// the failure verb ("should return an error when", "make the importer throw an
+// error", "to return an error"). "Started to", "seems to", "proceeds to" and
+// the like report what happened.
+const INTENDED_BEFORE = new RegExp(
+  "(?:"
+    + "\\b(?:should|must|shall|ought\\s+to|needs?\\s+to|ha(?:s|ve)\\s+to|supposed\\s+to|expected\\s+to|meant\\s+to|designed\\s+to)(?:n't)?\\s+"
+    + "|(?:^\\s*|[,:]\\s*|\\b(?:please|and|then|you|to)\\s+)make\\s+(?:[\\w'’-]+\\s+){1,4}?"
+    + "|\\b(?:make\\s+sure|ensure|ensures|so\\s+that)\\s+(?:that\\s+)?(?:[\\w'’-]+\\s+){1,4}?"
+    + "|\\b(?:want|wants|expect|expects)\\s+(?:[\\w'’-]+\\s+){1,4}?to\\s+"
+    + "|(?<!\\b(?:start|starts|started|starting|began|begin|begins|begun|beginning|continue|continues|continued|continuing|tend|tends|tended|seem|seems|seemed|appear|appears|appeared|proceed|proceeds|proceeded|happen|happens|happened|keeps)\\s)\\bto\\s+"
+  + ")" + FEW_ADVERBS + "$",
+);
+// A conditional or future failure: "if the sync ever stops working", "should
+// it ever fail", "when the upload returns an error, show a retry button". A
+// "when" clause counts only when an instruction follows; "when the app stops
+// responding I have to restart" is a report.
+const IF_BEFORE = /\b(?:if|in\s+case|unless)\s+(?:[\w'’-]+\s+){1,4}?(?:ever\s+|then\s+|somehow\s+|also\s+)?$/;
+const EVER_BEFORE = /\bever\s+$/;
+const WHEN_BEFORE = /\b(?:when(?:ever)?|once|as\s+soon\s+as|every\s+time)\s+(?:[\w'’-]+\s+){1,4}?$/;
+const INSTRUCTION_AFTER =
+  /^[^.]{0,80}?(?:,|\bthen\b)\s*(?:please\s+)?(?:(?:we|it|the\s+[\w-]+)\s+)?(?:show|display|retry|log|send|tell|notify|redirect|fall\s+back|offer|let|give|should|must|needs?\s+to|i\s+want|we\s+want)\b/;
+// "If the page stops loading I have to refresh" describes what happens now: a
+// person, then what they are left to do about it each time. "If the export
+// fails for some customers we need to notify them" asks for behaviour, and
+// "ever" keeps any case hypothetical.
+const COPING_AFTER =
+  /^[^.,;:]{0,60}?,?\s*(?:then\s+)?\b(?:i|we|they|he|she|users?|customers?|people|members?|everyone|staff|students?|players?|visitors?)\s+(?:always\s+|usually\s+|often\s+|then\s+|just\s+|all\s+)?(?:ha(?:ve|s|d)\s+to|need(?:s|ed)?\s+to|must|ends?\s+up|ended\s+up|keeps?\s+having\s+to)\s+(?:manually\s+|completely\s+|having\s+to\s+|force[- ])?(?:refresh|reload|restart|reopen|re-open|relaunch|reboot|reinstall|re-install|log\s+(?:back\s+)?(?:out|in)|sign\s+(?:back\s+)?(?:out|in)|close|quit|kill|wait|start\s+(?:over|again|from\s+scratch)|go\s+back|try\s+again|do\s+it\s+(?:all\s+)?again|re-?enter|re-?upload|re-?type|redo)(?:ing)?\b/;
+const isConditional = (before, after) =>
+  EVER_BEFORE.test(before)
+  || (IF_BEFORE.test(before) && !COPING_AFTER.test(after))
+  || (WHEN_BEFORE.test(before) && INSTRUCTION_AFTER.test(after));
+// Office and household machines, as the subject of the failure: at most three
+// words sit between the machine and the failure verb. "The label printer
+// integration stopped working" is software, so a software word straight after
+// rules the machine out.
+const PHYSICAL_SUBJECT =
+  /\b(?:printers?|photocopiers?|copiers?|projectors?|microwaves?|kettles?|fridges?|refrigerators?|freezers?|coffee\s+machines?|vending\s+machines?|washing\s+machines?|dishwashers?|air\s+condition(?:er|ing)s?|heaters?|thermostats?|lifts?|elevators?|escalators?|doorbells?|intercoms?|televisions?|tvs?|shredders?|laminators?|fax(?:\s+machines?)?|water\s+coolers?|light\s+bulbs?|toasters?|ovens?|boilers?)(?!\s+(?:apps?|pages?|screens?|features?|integrations?|drivers?|queues?|apis?|sdks?|plugins?|setup|settings?|services?|modules?|views?|tabs?|icons?|buttons?|dialogs?|previews?|jobs?|support|connections?|status)\b)(?:\s+[\w'’-]+){0,3}\s*$/;
+
+// Words that make what follows the subject of some writing, in a part that is
+// not itself a content request: "add a line saying the page stops loading",
+// "tell customers the gallery no longer goes blank", "a section about what to
+// do when the app keeps crashing". "The About page" is a place, not a subject.
+const REPORTED_BEFORE =
+  /\b(?:say(?:s|ing)?|said|stat(?:es|ing)|read(?:s|ing)|explain(?:s|ing)?|mention(?:s|ing)?|announc(?:e|es|ing)|tell(?:s|ing)?|told|inform(?:s|ing)?|warn(?:s|ing)?|about(?!\s+(?:us\s+)?(?:pages?|screens?|sections?|tabs?|links?|menu|us)\b))\b/;
+
+// A clause of its own inside a part that asks for copy: a comma or a joining
+// word, a subject of a few words, then the failure. "Proofread the FAQ and the
+// gallery keeps freezing" asks for one thing and reports another.
+const OWN_CLAUSE_BEFORE = /(?:,|\s(?:and|but|also|plus|so))\s+(?:[\w'’-]+\s+){1,5}$/;
+// A word that makes what follows part of what the copy is about: "list the
+// screens where the app keeps crashing and the gallery goes blank".
+const SUBORDINATE_BEFORE = /\b(?:that|which|who|where|when|whenever|while|if|why|how|what|whether|because|unless|until)\b/;
+
+/**
+ * Whether the wording at `at` is a report in a sentence that also asks for
+ * copy. Nothing before it in its part may make it the subject of some writing.
+ * In a part that asks for work that is enough. In the part that asks for copy
+ * it also needs a clause of its own; otherwise that part stays quiet whatever
+ * the copy says: an FAQ entry, a release email, a label.
+ */
+function reportedBesideCopy(parts, sentence, at) {
+  // The last part that starts at or before `at`, by halving: a sentence can hold thousands of parts.
+  let low = 0;
+  let high = parts.length - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (parts[middle].start <= at) low = middle;
+    else high = middle - 1;
+  }
+  const part = parts[low];
+  if (!part || part.start > at) return false;
+  const before = sentence.slice(Math.max(part.start, at - NEARBY), at);
+  if (REPORTED_BEFORE.test(before)) return false;
+  if (!part.content) return true;
+  // Everything from the start of the part has to be in view to rule the copy out.
+  return at - part.start <= NEARBY && OWN_CLAUSE_BEFORE.test(before) && !SUBORDINATE_BEFORE.test(before);
+}
+
+function reportsRuntimeSymptom(sentences) {
+  return sentences.some(({ sentence, parts, asksForCopy }, index) => {
+    if (isResolved(sentence) || followedByItsFix(sentences[index + 1]?.sentence)) return false;
+    // Until the repair round one copy request quieted its whole sentence, so
+    // "proofread the FAQ and fix the gallery that keeps freezing" lost the
+    // failure. Now the copy part quiets only itself.
+    const reported = asksForCopy ? (at) => reportedBesideCopy(parts, sentence, at) : () => true;
+    for (const form of SYMPTOM_FORMS) {
+      for (const match of sentence.matchAll(globalOf(form))) {
+        if (!reported(match.index)) continue;
+        const end = match.index + match[0].length;
+        const before = sentence.slice(Math.max(0, match.index - NEARBY), match.index);
+        if (INTENDED_BEFORE.test(before) || PHYSICAL_SUBJECT.test(before)) continue;
+        if (isConditional(before, sentence.slice(end, end + NEARBY))) continue;
+        return true;
+      }
+    }
+    let change = null;
+    for (const match of sentence.matchAll(globalOf(VISUAL_STATE_CHANGE))) {
+      if (reported(match.index)) {
+        change = match;
+        break;
+      }
+    }
+    if (!change || !OBSERVED_CONDITION.test(sentence)) return false;
+    // An intended transition ("make the panel disappear when closed") is a
+    // feature. A transition the owner observed is worth diagnosing.
+    return !/\b(?:make|should|must|want)\b[^.!?;]{0,80}$/.test(sentence.slice(0, change.index));
+  });
+}
+
+/**
+ * Dependency adoption (6.8): a request that adds or changes a dependency, a
+ * version or a connection. An adoption verb has to govern an integration
+ * object in a part of the request that asks for work.
+ *
+ * - Change verbs: add, install, adopt, integrate, connect, switch to, upgrade,
+ *   migrate to, set up, and five that mean the same (hook up, wire up for
+ *   connect; bump, downgrade for a version change; move to for switch to).
+ * - Update counts only with the version it goes to: "update the Expo SDK to
+ *   54", "update the dependencies to the latest". "Update the SDK docs" and
+ *   "update the webhook to 3 retries" change no version.
+ * - Make, build and create count only when the object is itself an integration
+ *   artefact: an MCP app or server, a connector, a plugin, a webhook, an API or
+ *   SDK client. "Make a welcome package" builds no integration.
+ * - "Use" alone never counts.
+ * - Library, package and dependency are everyday words too. After add, connect,
+ *   set up or move to they count only with a software cue in the same part
+ *   ("the lodash package from npm"); after install, upgrade and the other
+ *   change verbs they count unless an everyday word sits beside them ("the
+ *   premium package").
+ * - Install also counts with a package named by its package name straight
+ *   after it: "install react-query", "install @tanstack/react-query".
+ * - A negation, a question or a condition before one verb covers the verbs
+ *   joined to it by "or" or "nor", and a list of verbs that share one object:
+ *   "do not install the Sentry SDK or upgrade the Slack SDK", "do not install,
+ *   upgrade or add any SDK".
+ */
+const ADOPTION_VERB =
+  /\b(?:(add(?:ing)?|connect(?:ing)?|set(?:ting)?\s+up|hook(?:ing)?\s+up|wir(?:e|ing)\s+up|mov(?:e|ing)\s+(?:over\s+)?to)|(install(?:ing)?|adopt(?:ing)?|integrat(?:e|ing)|switch(?:ing)?\s+(?:over\s+)?to|upgrad(?:e|ing)|migrat(?:e|ing)\s+(?:over\s+)?to|bump(?:ing)?|downgrad(?:e|ing))|(mak(?:e|ing)|build(?:ing)?|creat(?:e|ing))|(updat(?:e|ing)))\b/g;
+// Group 1 is an integration artefact, group 2 another software-only object,
+// group 3 a word with an everyday sense. "package.json" is a filename.
+const INTEGRATION_OBJECT_AT =
+  /(?:(mcp\s+(?:apps?|servers?|connectors?)|connectors?|plug-?ins?|webhooks?|(?:api|sdk)\s+clients?)|(sdks?|oauth\s+apps?)|(librar(?:y|ies)|packages?|dependenc(?:y|ies)))(?![\w.-]*\w)/y;
+// "Connect the page to the calendar plugin", "upgrade expo to sdk 54".
+const THROUGH = Object.freeze({
+  connect: new Set(["to", "with", "into"]),
+  version: new Set(["to"]),
+});
+// The object names something else when one of these follows it: "the plugin
+// directory", "the library opening hours", "the SDK docs".
+const NAMES_SOMETHING_ELSE = new Set([
+  "page", "pages", "screen", "screens", "setting", "settings", "list", "directory", "listing", "doc", "docs",
+  "documentation", "glossary", "help", "guide", "icon", "logo", "name", "title", "description", "heading", "label",
+  "text", "copy", "example", "examples", "test", "tests", "tab", "menu", "section", "banner", "card", "cards", "photo",
+  "picture", "image", "hour", "hours", "opening", "book", "books", "building", "staff", "fines", "membership",
+  "tracking", "deal", "holiday", "tour", "injection",
+]);
+const EVERYDAY_BEFORE = Object.freeze({
+  package: /^(?:welcome|care|gift|pay|salary|compensation|benefits?|severance|holiday|travel|tour|vacation|premium|basic|starter|pro|pricing|price|subscription|membership|onboarding|sponsorship|training|support|service|insurance|press|media|info|information|orientation|hospitality|wedding|party|meal|food|aid|relief|rescue)$/,
+  librar: /^(?:public|school|city|town|local|college|university|campus|village|county|municipal|community|children's|lending|toy|branch)$/,
+  dependenc: /^(?:task|schedule|milestone|team|cross-team)$/,
+  connector: /^(?:hdmi|usb|usb-c|power|cable|audio|video|electrical|pipe|hose|wall|ethernet|battery|charging|vga|dvi|displayport|lightning|plug|pin)$/,
+});
+const everydaySense = (objectText, wordBefore) =>
+  Object.entries(EVERYDAY_BEFORE).some(([stem, pattern]) => objectText.startsWith(stem) && pattern.test(wordBefore));
+const SOFTWARE_CUE =
+  /\b(?:npm|pnpm|yarn|pip|pypi|conda|cargo|composer|nuget|maven|gradle|cocoapods|homebrew|lockfile|node_modules|package\.json|requirements\.txt|pyproject|gemfile|go\.mod|monorepo|semver|open[- ]source|third[- ]party|project-local|javascript|typescript|node\.?js|python|kotlin|flutter|golang|php|version\s+\d|v\d+(?:\.\d+)+|(?:charting|chart|date|time|ui|component|pdf|auth|logging|testing|http|orm|markdown|animation|validation|parsing|crypto|i18n|maps?|analytics|csv|json|xml|client|helper|utility)\s+librar(?:y|ies))\b/;
+// Not a request to adopt: negated, a question about how, something already
+// done, or a condition.
+const NOT_ADOPTING_BEFORE = new RegExp(
+  "(?:"
+    + "\\b(?:don'?t|do\\s+not|does\\s+not|doesn'?t|never|without|not|no\\s+need\\s+to|avoid|instead\\s+of|rather\\s+than|can'?t|cannot|won'?t|shouldn'?t|should\\s+not|must\\s+not|mustn'?t)\\s+(?:[\\w'’-]+\\s+){0,2}"
+    + "|\\bhow\\s+(?:to|do\\s+(?:i|we|you)|does\\s+[\\w'’-]+|can\\s+(?:i|we|you)|should\\s+(?:i|we))\\s+(?:[\\w'’-]+\\s+){0,2}"
+    + "|\\b(?:did|didn'?t)\\s+(?:[\\w'’-]+\\s+){1,3}"
+    + "|\\b(?:if|in\\s+case|unless)\\s+(?:[\\w'’-]+\\s+){1,4}"
+  + ")$",
+);
+
+// The verb before is joined to this one: "... or upgrade", "... nor to install".
+const JOINED_BY_OR = /\s(?:or|nor)\s+(?:(?:to|even|ever|also|just)\s+)?$/;
+// The version an update goes to, straight after its object: "to 54", "from 14
+// to the latest version", "to v5 before the release", or the number alone in
+// "update expo to sdk 54". The number has to end its phrase: "to 3 retries"
+// counts something else.
+const VERSION_TARGET =
+  /^\s*(?:versions?\s+)?(?:(?:from\s+\S+\s+)?(?:up\s+)?to\s+(?:the\s+|its\s+)?(?:(?:(?:very\s+)?(?:latest|newest)|current|new(?:er|est)?\s+(?:versions?|releases?))\b|(?:(?:version|release|sdk)\s+)?v?\d+(?:\.\d+)*(?:\.x)?(?![\w.])\s*([a-z'-]*))|v?\d+(?:\.\d+)*(?:\.x)?(?![\w.])\s*([a-z'-]*))/;
+const namesVersionTarget = (after) => {
+  const target = VERSION_TARGET.exec(after);
+  if (!target) return false;
+  const next = target[1] ?? target[2];
+  return next === undefined || next === "" || PHRASE_END.has(next);
+};
+// A package named by its package name: a scope ("@tanstack/query"), lower-case
+// words joined by a hyphen or a slash ("react-query", "expo/skills"), or a
+// name ending in .js or .io ("socket.io"), with nothing after it in its
+// phrase. A file name is not one ("install Setup.command"). Household things
+// are written the same way ("wall-mounted shelves", "a walk-in shower"), so
+// the name has to follow the verb with no article and head the phrase, and the
+// commonest everyday names of that shape are listed.
+const PACKAGE_NAME_AFTER =
+  /^\s+(@[a-z0-9][\w.-]*\/[a-z0-9][\w.-]*|[a-z][a-z0-9]*(?:[-\/][a-z0-9]+)+(?:\.(?:js|io))?|[a-z][a-z0-9]*\.(?:js|io))(?:@[\w.^~-]+)?(?![\w@\/-]|\.\w)\s*([a-z'-]*)/;
+const EVERYDAY_NAME =
+  /^(?:wi-fi|anti-virus|air-con(?:ditioning|ditioners?)?|double-glazing|built-ins?|e-mail|e-commerce|sat-nav|set-top|cat-flaps?|add-ons?|start-up|back-ups?|follow-ups?|real-time|sign-ins?|sign-ups?|log-ins?|check-ins?|opt-ins?|drop-downs?|pop-ups?|v\d.*)$/;
+function namesPackage(after) {
+  const named = PACKAGE_NAME_AFTER.exec(after.slice(0, NEARBY));
+  if (!named || EVERYDAY_NAME.test(named[1])) return false;
+  return named[2] === "" || PHRASE_END.has(named[2]);
+}
+
+/**
+ * Whether a part of the request adopts or changes a dependency. `covered` says
+ * the part before ended in a verb under a negation with no object of its own
+ * ("do not install, upgrade or add any SDK"), so the verb this part opens with
+ * is under it too. Returns whether the part adopts, and whether it ends the
+ * same way for the part after it.
+ */
+function readAdoption(part, covered = false) {
+  // The software cue is looked for once per part, however many verbs ask.
+  let cue = null;
+  const hasCue = () => (cue ??= SOFTWARE_CUE.test(part));
+  let previous = null;
+  for (const verb of part.matchAll(ADOPTION_VERB)) {
+    const [, weakChange, , make, update] = verb;
+    const end = verb.index + verb[0].length;
+    const notAdopting = NOT_ADOPTING_BEFORE.test(part.slice(Math.max(0, verb.index - NEARBY), verb.index))
+      || (previous === null && covered && !/\S/.test(part.slice(0, verb.index)))
+      || (previous?.notAdopting === true && JOINED_BY_OR.test(part.slice(Math.max(previous.end, verb.index - NEARBY), verb.index)));
+    previous = { end, notAdopting };
+    if (notAdopting) continue;
+    const after = part.slice(end);
+    const through = make ? null
+      : /^(?:connect|integrat|hook|wir)/.test(verb[0]) ? THROUGH.connect
+        : /^(?:upgrad|bump|downgrad|updat)/.test(verb[0]) ? THROUGH.version : null;
+    const found = governedObject(after, INTEGRATION_OBJECT_AT, {
+      through,
+      // "The plugin page" is a page; keep looking past it.
+      accept: ({ next }) => !NAMES_SOMETHING_ELSE.has(next),
+    });
+    if (!found) {
+      if (/^install/.test(verb[0]) && namesPackage(after)) return { adopts: true, open: false };
+      continue;
+    }
+    const [objectText, artefact, , everydayWord] = found.object;
+    if (everydaySense(objectText, found.gap.at(-1) ?? "")) continue;
+    if (make && !artefact) continue;
+    if (weakChange && everydayWord && !hasCue()) continue;
+    if (update && !namesVersionTarget(after.slice(found.object.index + objectText.length, found.object.index + objectText.length + NEARBY))) continue;
+    return { adopts: true, open: false };
+  }
+  // "Do not install" ends at its verb: the object is shared with the verbs after it.
+  return { adopts: false, open: previous?.notAdopting === true && !/\S/.test(part.slice(previous.end)) };
+}
+
+// A list of verbs sharing one object is joined by commas and "and": "install,
+// upgrade and add". "But", "then" and the rest turn to something else.
+const LISTS_VERBS = new Set([",", "and"]);
+
+function adoptsDependency(sentences) {
+  for (const { parts } of sentences) {
+    let open = false;
+    for (const part of parts) {
+      if (part.content) {
+        open = false;
+        continue;
+      }
+      const read = readAdoption(part.text, open && part.joinedBy.every((word) => LISTS_VERBS.has(word)));
+      if (read.adopts) return true;
+      open = read.open;
+    }
+  }
+  return false;
+}
+
 // A new thing being built: a build verb followed by "a" or "an". Its name may
 // hold a problem word ("a bug tracker", "a crash reporting dashboard").
 const NEW_THING =
@@ -120,10 +637,34 @@ function changesScreenElement(text) {
 
 const NAMED_AS_PLACE =
   /(?:^|\s)(?:on|in|at|inside|within|into)\s+(?:the|this|that|our|my|your|its|their)\s*$/i;
+const NAMED_AS_PLACE_INSIDE =
+  /\s(?:on|in|at|inside|within|into)\s+(?:the|this|that|our|my|your|its|their)\s*$/i;
+// Only the words straight before `index` can name it as a place, so only they
+// are read: reading from the start of the clause for every match took time in
+// proportion to the square of a long clause.
+function namedAsPlace(text, index) {
+  const from = Math.max(0, index - NEARBY);
+  return (from > 0 ? NAMED_AS_PLACE_INSIDE : NAMED_AS_PLACE).test(text.slice(from, index));
+}
+/** Where the first match of `pattern` in `text` ends, or Infinity. A match lies before a later word exactly when the first one does. */
+const firstEnd = (pattern, text) => {
+  const match = pattern.exec(text);
+  return match ? match.index + match[0].length : Infinity;
+};
 
 const clausesOf = (text) => String(text ?? "").toLowerCase().split(/[.;!?\n]+/);
-const globalOf = (pattern) =>
-  new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`);
+// The global form of a pattern, made once per pattern: a request of many short
+// sentences asked for the same few thousands of times. It is only ever handed
+// to matchAll, which works on its own copy, so the shared one keeps no position.
+const GLOBAL_FORMS = new WeakMap();
+function globalOf(pattern) {
+  let global = GLOBAL_FORMS.get(pattern);
+  if (!global) {
+    global = new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`);
+    GLOBAL_FORMS.set(pattern, global);
+  }
+  return global;
+}
 
 /**
  * True when the request reports a problem with something that exists, or names
@@ -147,13 +688,15 @@ function builtInClause(text, patterns, { needVerb = false } = {}) {
   for (const clause of clausesOf(text)) {
     if (PROBLEM.test(clause) && !NEW_THING.test(clause)) continue;
     if (TASK_OBJECT.test(clause)) continue;
+    // Where the first build verb and the first need verb end, found once per clause.
+    let built = null;
+    let needed = null;
     for (const pattern of patterns) {
       for (const match of clause.matchAll(globalOf(pattern))) {
-        const before = clause.slice(0, match.index);
-        if (NAMED_AS_PLACE.test(before)) continue;
+        if (namedAsPlace(clause, match.index)) continue;
         if (DESCRIBES_NEXT.test(clause.slice(match.index + match[0].length))) continue;
-        if (BUILD_VERB.test(before)) return true;
-        if (needVerb && NEED_VERB.test(before)) return true;
+        if ((built ??= firstEnd(BUILD_VERB, clause)) <= match.index) return true;
+        if (needVerb && (needed ??= firstEnd(NEED_VERB, clause)) <= match.index) return true;
       }
     }
   }
@@ -168,17 +711,17 @@ function statesDemand(text) {
   for (const clause of clausesOf(text)) {
     if (PROBLEM.test(clause) && !NEW_THING.test(clause)) continue;
     for (const match of clause.matchAll(USER_COUNT)) {
-      if (NAMED_AS_PLACE.test(clause.slice(0, match.index))) continue;
+      if (namedAsPlace(clause, match.index)) continue;
       if (COSMETIC_AFTER.test(clause.slice(match.index + match[0].length))) continue;
       const value = Number.parseFloat(match[1].replace(/,/g, ""));
       if (match[2] || value >= 1000) return true;
     }
     for (const pattern of STATED_SCALE) {
       for (const match of clause.matchAll(globalOf(pattern))) {
-        if (NAMED_AS_PLACE.test(clause.slice(0, match.index))) continue;
+        if (namedAsPlace(clause, match.index)) continue;
         if (COSMETIC_AFTER.test(clause.slice(match.index + match[0].length))) continue;
         // "200 students at once" is concurrency; "3 students at once in the grid" is a layout.
-        const count = clause.slice(0, match.index).match(/(\d[\d,]*)\s*$/);
+        const count = clause.slice(Math.max(0, match.index - NEARBY), match.index).match(/(\d[\d,]*)\s*$/);
         if (count && Number.parseInt(count[1].replace(/,/g, ""), 10) < 100) continue;
         return true;
       }
@@ -242,11 +785,16 @@ function matchingTerms(text, terms) {
   return terms.filter((term) => phrasePattern(term).test(text));
 }
 
-function moduleEvidence(module, text) {
+function moduleEvidence(module, text, workText) {
   const playbooks = [];
   const matchedTriggers = [];
+  // From 6.8 the integration triggers are evidence only where the request asks
+  // for work on them. "Write a blog post about the SDK" names a topic.
+  const clauseFiltered = CLAUSE_FILTERED_MODULES.includes(module.id);
   for (const [group, terms] of Object.entries(module.triggerGroups)) {
-    const matches = matchingTerms(text, terms);
+    const matches = clauseFiltered
+      ? terms.filter((term) => isWorkedOn(term, workText))
+      : matchingTerms(text, terms);
     if (matches.length > 0) {
       playbooks.push(group);
       matchedTriggers.push(...matches);
@@ -644,7 +1192,13 @@ function dimensionsFor(moduleId, globalDimensions, input) {
   );
 }
 
-function isSmallSafeTask(input, text, candidateCount, protectedIds) {
+/**
+ * `asksForMore` says a part of the request reports a failure or changes a
+ * dependency. A typo fix beside one is not a trivial edit: until the repair
+ * round "fix a typo in the opening sentence. The gallery returns an error for
+ * every new member" took the shortcut and no route was sent.
+ */
+function isSmallSafeTask(input, text, candidateCount, protectedIds, asksForMore = false) {
   if (protectedIds.length > 0 || input.destructive || input.privileged) return false;
   if (input.smallSafe === true) return true;
   if (input.material === false) return true;
@@ -653,7 +1207,7 @@ function isSmallSafeTask(input, text, candidateCount, protectedIds) {
   const documentationOnly =
     files.length > 0 && files.every((file) => SAFE_FILE_PATTERN.test(file));
   const trivialWords = /\b(?:typo|spelling|punctuation|formatting only)\b/i.test(text);
-  return documentationOnly || (trivialWords && candidateCount === 0);
+  return documentationOnly || (trivialWords && candidateCount === 0 && !asksForMore);
 }
 
 function chooseMode({ input, specialists, dimensions, protectedIds, smallSafe }) {
@@ -736,8 +1290,13 @@ export function routeTask(input = {}, options = {}) {
   const everyday = everydayText(normaliseText(input));
   const text = options.readAsEveryday ? withoutAmbiguousWords(everyday, options.readAsEveryday) : everyday;
   const detectedProtectedDomains = protectedDomains(input, text);
+  // What each clause does (6.8): read once, used by the integration triggers,
+  // the runtime symptom and dependency adoption.
+  const sentences = readSentences(text);
+  const workParts = sentences.flatMap(({ work }) => work);
+  const workText = workParts.join("\n");
   const evidence = new Map(
-    registry.map((module) => [module.id, moduleEvidence(module, text)]),
+    registry.map((module) => [module.id, moduleEvidence(module, text, workText)]),
   );
   inferCrossCuttingEvidence(evidence, text, detectedProtectedDomains);
 
@@ -794,11 +1353,15 @@ export function routeTask(input = {}, options = {}) {
   let candidateIds = [...evidence.entries()]
     .filter(([, result]) => result.matchedTriggers.length > 0)
     .map(([id]) => id);
+  // Each part is read for what it does before the request is called trivial.
+  const reportsSymptom = reportsRuntimeSymptom(sentences);
+  const adopts = adoptsDependency(sentences);
   const smallSafe = isSmallSafeTask(
     input,
     text,
     candidateIds.length,
     detectedProtectedDomains,
+    reportsSymptom || adopts,
   );
 
   /**
@@ -843,7 +1406,15 @@ export function routeTask(input = {}, options = {}) {
       addInference(evidence, moduleId, `archetype:${archetype.id}`, "archetype");
     }
   }
-  if (matchedArchetypes.length > 0) {
+  const runtimeSymptom = !smallSafe && reportsSymptom
+    && !negatedModules.has("compatibility-integrations") && evidence.has("compatibility-integrations");
+  if (runtimeSymptom) addInference(evidence, "compatibility-integrations", "runtime_symptom", "integration");
+  // A request that adds or changes a dependency or a connection reaches the
+  // integrations specialist for what it does, with or without a trigger word.
+  const dependencyAdoption = !smallSafe && adopts
+    && !negatedModules.has("compatibility-integrations") && evidence.has("compatibility-integrations");
+  if (dependencyAdoption) addInference(evidence, "compatibility-integrations", "dependency_adoption", "integration");
+  if (matchedArchetypes.length > 0 || runtimeSymptom || dependencyAdoption) {
     candidateIds = [...evidence.entries()]
       .filter(([, result]) => result.matchedTriggers.length > 0)
       .map(([id]) => id);
@@ -931,6 +1502,8 @@ export function routeTask(input = {}, options = {}) {
   );
   const signals = [
     ...(prototype ? ["prototype"] : []),
+    ...(dependencyAdoption ? ["dependency-adoption"] : []),
+    ...(runtimeSymptom ? ["runtime-symptom"] : []),
     ...detectedProtectedDomains.map((domain) => `protected:${domain}`),
     ...ambiguous.map((domain) => `ambiguous:${domain}`),
     ...routeArchetypes.map((archetype) => `archetype:${archetype.id}`),

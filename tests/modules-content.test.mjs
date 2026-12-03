@@ -205,7 +205,9 @@ test("flow-first guidance stays plain, narrow, and consistent across public docs
   assert.match(readme, /Platform support is macOS and Linux\. Windows is unsupported/);
   // A developer who clones the repository must find the command that actually
   // switches Super-outer on, without reading the installer source to find it.
-  assert.match(readme, /```sh\nnpm run setup\n```/);
+  // From 6.8 that command installs from GitHub, after the checks passed.
+  assert.match(readme, /```sh\nnpm run install:github -- --ref main\n```/);
+  assert.match(readme, /type `\/hooks`/);
   assert.match(guidance, /engineering design and management layer, not a permission system/i);
   assert.match(guidance, /ordinary.*code changes.*without.*approval/is);
   assert.match(guidance, /video.*analysis/is);

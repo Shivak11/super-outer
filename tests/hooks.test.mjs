@@ -14,6 +14,8 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" 
 const fixture = () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-hook-repo-"));
   git(root, "init", "-b", "main"); git(root, "config", "user.email", "test@example.com"); git(root, "config", "user.name", "Test");
+  // The product already has code: these tests are about work on an existing product, not a first build in an empty project.
+  fs.writeFileSync(path.join(root, "app.js"), "// existing product code\n");
   fs.writeFileSync(path.join(root, "README.md"), "fixture\n"); git(root, "add", "."); git(root, "commit", "-m", "base");
   const head = git(root, "rev-parse", "HEAD");
   fs.mkdirSync(path.join(root, ".engineering/super-outer"), { recursive: true });
@@ -61,9 +63,9 @@ const updateTask = (fx, update) => {
 
 test("the shared hook manifest routes every event through one dispatcher", () => {
   const manifest = JSON.parse(fs.readFileSync("hooks/hooks.json", "utf8"));
-  assert.deepEqual(Object.keys(manifest.hooks).sort(), ["PostToolBatch", "PostToolUse", "PreToolUse", "SessionStart", "Stop", "UserPromptSubmit"]);
+  assert.deepEqual(Object.keys(manifest.hooks).sort(), ["PostToolBatch", "PostToolUse", "PostToolUseFailure", "PreToolUse", "SessionStart", "Stop", "UserPromptSubmit"]);
   const commands = Object.values(manifest.hooks).flatMap((groups) => groups.flatMap((group) => group.hooks.map((hook) => hook.command)));
-  assert.equal(commands.length, 6);
+  assert.equal(commands.length, 7);
   assert.ok(commands.every((command) => command.includes("hooks/super-outer-hook.mjs")));
 });
 
@@ -727,7 +729,7 @@ test("probe records bind activation to the installed source digest and version",
     SUPER_OUTER_HOOK_PROBE_FILE: probeFile,
     SUPER_OUTER_ACTIVATION_ID: "activation-1",
     SUPER_OUTER_SOURCE_DIGEST: "digest-123",
-    SUPER_OUTER_VERSION: "6.6.0"
+    SUPER_OUTER_VERSION: "6.9.0"
   });
   const raw = fs.readFileSync(probeFile, "utf8");
   const records = raw.trim().split("\n").map((line) => JSON.parse(line));
@@ -736,7 +738,7 @@ test("probe records bind activation to the installed source digest and version",
   assert.deepEqual(records.map((record) => record.phase), ["started", "routed", "completed"]);
   assert.equal(records[1].route_reader, "words");
   assert.equal(raw.includes("ordinary prompt"), false);
-  assert.ok(records.every((record) => record.source_digest === "digest-123" && record.version === "6.6.0"));
+  assert.ok(records.every((record) => record.source_digest === "digest-123" && record.version === "6.9.0"));
 });
 
 test("official Codex apply_patch changes continue and path drift warns", () => {

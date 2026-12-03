@@ -1,0 +1,7 @@
+{
+  "about": "The host CLI releases the Hosts job in CI installs and proves Super-outer in. A host upgrade is a reviewed one-line change here. The weekly drift run ignores these pins and uses the latest releases.",
+  "hosts": {
+    "claude": { "package": "@anthropic-ai/claude-code", "version": "2.1.332", "command": "claude" },
+    "codex": { "package": "@openai/codex", "version": "0.169.0", "command": "codex" }
+  }
+}

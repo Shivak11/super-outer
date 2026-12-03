@@ -1,4 +1,4 @@
-export const SUPER_OUTER_VERSION = "6.6.0";
+export const SUPER_OUTER_VERSION = "6.9.0";
 export const CONTRACT_VERSION = "1.0.0";
 
 export const REPOSITORY_PROFILE_PATH =
@@ -387,6 +387,17 @@ export const SPECIALIST_MODULES = Object.freeze([
     ],
   }),
 ]);
+
+/**
+ * Specialists whose trigger words are read clause by clause (6.8). A trigger
+ * is evidence for them only in a part of the request that asks for work on it:
+ * outside quotation marks, outside a content request ("write a blog post about
+ * the SDK", "make a list of SDK examples") and not governed by "use" alone
+ * ("use the existing SDK to sort the list"). Explicit module selection and
+ * inferred evidence are not filtered. The reading is still a word reader; see
+ * src/router.mjs.
+ */
+export const CLAUSE_FILTERED_MODULES = Object.freeze(["compatibility-integrations"]);
 
 export const SPECIALIST_BY_ID = Object.freeze(
   Object.fromEntries(SPECIALIST_MODULES.map((module) => [module.id, module])),

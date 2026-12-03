@@ -287,19 +287,43 @@ const profileCommand = async (action, parsed, cwd) => {
   throw new Error(`Unknown profile command: ${action || "missing"}`);
 };
 
-const readStreamJson = async (stream) => {
+const readStreamJson = async (stream, parse = JSON.parse) => {
   const chunks = [];
   for await (const chunk of stream) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
   const raw = Buffer.concat(chunks).toString("utf8").trim();
   if (!raw) throw new Error("route --stdin received no JSON input");
-  return JSON.parse(raw);
+  return parse(raw);
+};
+
+const routeInputHint = 'Supply a routing JSON object, for example {"description":"Review our Android gallery"}.';
+const routeFields = new Set([
+  "title", "description", "intent", "tags", "changedFiles", "signals", "modules", "moduleSignals",
+  "protectedDomains", "destructive", "privileged", "smallSafe", "material", "facts", "profileStatus",
+  "profileStale", "task_id", "taskId", "impact", "uncertainty", "novelty", "irreversibility", "boundaries", "evidenceGaps",
+]);
+
+const parseRouteInput = (raw) => {
+  let input;
+  try {
+    input = JSON.parse(raw);
+  } catch {
+    throw new Error(routeInputHint);
+  }
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error(routeInputHint);
+  if (typeof input.description === "string" && input.description.trim()) return input;
+  const alias = [input.prompt, input.request, input.text].find((value) => typeof value === "string" && value.trim());
+  if (alias) return { ...input, description: alias };
+  const keys = Object.keys(input);
+  if (keys.length && !keys.some((key) => routeFields.has(key))) throw new Error(routeInputHint);
+  return input;
 };
 
 const routeCommand = async (parsed, cwd, stdin) => {
+  if (parsed.has("help")) return { usage: "super-outer route --stdin or --input <file>", input: routeInputHint };
   let input;
   const inputFile = parsed.get("input");
-  if (inputFile) input = JSON.parse(fs.readFileSync(path.resolve(cwd, inputFile), "utf8"));
-  else if (parsed.has("stdin")) input = await readStreamJson(stdin);
+  if (inputFile) input = parseRouteInput(fs.readFileSync(path.resolve(cwd, inputFile), "utf8"));
+  else if (parsed.has("stdin")) input = await readStreamJson(stdin, parseRouteInput);
   else throw new Error("route requires --input <JSON file> or --stdin; task content is not accepted in argv");
   const { routeTask } = await import(pathToFileURL(path.join(SOURCE_ROOT, "src", "router.mjs")));
   return routeTask(input);
@@ -682,6 +706,9 @@ const installCommand = async (command, parsed) => {
     const { rollbackInstallation } = await import(pathToFileURL(path.join(SOURCE_ROOT, "scripts", "rollback.mjs")));
     return rollbackInstallation({ home: parsed.get("home") });
   }
+  if (command === "install" && !parsed.get("home")) {
+    throw new Error("Super-outer installs only from a GitHub branch whose checks passed. Run `super-outer install --ref <branch-or-tag>`. To stage a copy for verification without switching it on, give `--home <throwaway directory>`.");
+  }
   const installer = await import(pathToFileURL(path.join(SOURCE_ROOT, "scripts", "install.mjs")));
   if (command === "verify") return installer.verifyInstallation({ home: parsed.get("home"), sourceRoot: parsed.get("source", SOURCE_ROOT) });
   let hostAdapter;
@@ -772,21 +799,23 @@ const toolCheckTrimCommand = async (argv, { stdin, stdout, stderr }) => {
 // The mechanical tool check (src/tool-check.mjs): registry lookups for the
 // project's public dependencies, the publishers' skills and MCP servers, and
 // the record of the owner's answers. The prompt hook never runs it.
-const toolCheckCommand = async (argv, { cwd, stdout, stderr }) => {
+const toolCheckCommand = async (argv, { cwd, stdin, stdout, stderr }) => {
   const mod = await import(pathToFileURL(path.join(SOURCE_ROOT, "src", "tool-check.mjs")));
   const [action, ...rest] = argv;
-  const usage = "Use: super-outer tool-check run [directory] [--need <generic words>]... [--publisher <github-owner>]... [--write] [--json] | shown <id>... [--dir <directory>] | answer <id>... <accepted|declined|later> [--dir <directory>] | trim <skills-search|skills-audit|mcp-registry|npm|pypi> [--publisher <name>]\n";
+  const usage = "Use: super-outer tool-check run [directory] [--need <generic words>]... [--publisher <github-owner>]... [--write] [--json] | versions [directory] [--json] (installed, latest and newest-in-line for each npm package; read-only) | shown [--dir <directory>] (the block the owner was shown, as JSON on stdin: each row with its label, ids, kind, what was recommended and, for every id, the fingerprint run printed beside it) | answer --row <label> [--expect <accepted|declined|later>] [--dir <directory>] (the owner's reply on stdin) | trim <skills-search|skills-audit|mcp-registry|npm|pypi> [--publisher <name>]\n";
   if (!action || action === "--help" || action === "help" || rest.includes("--help") || rest.includes("-h")) {
     stdout.write(usage);
     return action ? 0 : 1;
   }
-  const flags = { needs: [], publishers: [], write: false, json: false, dir: null, positional: [] };
+  const flags = { needs: [], publishers: [], write: false, json: false, dir: null, row: null, expect: null, positional: [] };
   for (let index = 0; index < rest.length; index += 1) {
     if (rest[index] === "--need") flags.needs.push(rest[++index] ?? "");
     else if (rest[index] === "--publisher") flags.publishers.push(rest[++index] ?? "");
     else if (rest[index] === "--write") flags.write = true;
     else if (rest[index] === "--json") flags.json = true;
     else if (rest[index] === "--dir") flags.dir = rest[++index];
+    else if (rest[index] === "--row") flags.row = rest[++index] ?? "";
+    else if (rest[index] === "--expect") flags.expect = rest[++index] ?? "";
     else flags.positional.push(rest[index]);
   }
   if (action === "run") {
@@ -808,10 +837,35 @@ const toolCheckCommand = async (argv, { cwd, stdout, stderr }) => {
     stdout.write(flags.json ? `${JSON.stringify(merged, null, 2)}\n` : `${mod.summarise(merged)}\n`);
     return 0;
   }
+  if (action === "versions") {
+    const root = path.resolve(cwd, flags.dir ?? flags.positional[0] ?? ".");
+    const fetcher = mod.createFetcher({ fixturesDir: process.env.SUPER_OUTER_TOOL_CHECK_FIXTURES || undefined });
+    const facts = await mod.versionFacts({ root, fetcher });
+    stdout.write(flags.json ? `${JSON.stringify(facts, null, 2)}\n` : `${mod.summariseVersionFacts(facts)}\n`);
+    return 0;
+  }
+  // What the owner saw and said reaches the command on stdin only: a terminal with nothing piped in is read as empty.
+  const piped = async (limit) => {
+    if (stdin.isTTY) return "";
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of stdin) {
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+      size += buffer.length;
+      if (size <= limit) chunks.push(buffer);
+    }
+    return size <= limit ? Buffer.concat(chunks).toString("utf8") : null;
+  };
   if (action === "shown") {
     try {
-      const done = mod.markShown(path.resolve(cwd, flags.dir ?? "."), flags.positional);
-      stdout.write(`Marked as shown: ${done.join(", ")}\n`);
+      // Before 6.8 this took ids as arguments and marked them with no record of the row the owner saw.
+      if (flags.positional.length) throw new Error("tool-check shown no longer takes ids as arguments. It needs the block the owner was shown, as JSON on stdin: {\"rows\":[{\"label\":\"<the row as the owner saw it>\",\"ids\":[\"<id>\"],\"fingerprints\":{\"<id>\":\"<the fingerprint tool-check run printed beside that id>\"},\"kind\":\"proposal\",\"recommended\":\"accepted\"}]}. Nothing was marked.");
+      const block = await piped(256 * 1024);
+      if (block === null) throw new Error("The block on stdin is larger than 256 KB. Nothing was marked.");
+      // Every id comes with the fingerprint the agent read beside it, so the version shown is the version on record.
+      const done = mod.markShown(path.resolve(cwd, flags.dir ?? "."), block, new Date(), { requireFingerprints: true });
+      stdout.write(`Marked as shown: ${done.rows.map((row) => `${JSON.stringify(row.label)} (${row.ids.join(", ")})`).join("; ")}\n`);
+      if (done.answered.length) stdout.write(`Already answered, and the answer stays with the row it was given to until the owner answers the new row: ${done.answered.join(", ")}\n`);
       return 0;
     } catch (error) {
       stderr.write(`${error.message}\n`);
@@ -819,11 +873,15 @@ const toolCheckCommand = async (argv, { cwd, stdout, stderr }) => {
     }
   }
   if (action === "answer") {
-    const answer = flags.positional.at(-1);
-    const ids = flags.positional.slice(0, -1);
     try {
-      const done = mod.answerFinding(path.resolve(cwd, flags.dir ?? "."), ids, answer);
-      stdout.write(`Recorded: ${done.ids.join(", ")} ${done.answer}\n`);
+      if (flags.row === null) throw new Error("tool-check answer needs --row <label>, the label of a row the owner was shown, and the owner's reply on stdin. Nothing recorded.");
+      // The answer comes from the owner's words, so neither the answer nor the words may be passed as arguments.
+      const stray = flags.positional.filter((value) => !/^(?:upgrade|mismatch|deprecated|behind|skill|mcp):/.test(value));
+      if (stray.length) throw new Error(`The answer is read from the owner's reply on stdin; it cannot be passed as an argument (${stray.map((value) => JSON.stringify(value.slice(0, 40))).join(", ")}). Use --expect <${mod.ANSWERS.join("|")}> to cross-check what you read. Nothing recorded.`);
+      const reply = await piped(64 * 1024);
+      if (reply === null) throw new Error("The reply on stdin is larger than 64 KB. Nothing recorded.");
+      const done = mod.answerRow(path.resolve(cwd, flags.dir ?? "."), { row: flags.row, reply, expect: flags.expect, ids: flags.positional });
+      stdout.write(`Recorded: ${done.ids.join(", ")} ${done.answer}${done.option ? ` (chose ${JSON.stringify(done.option)})` : ""}, read from the reply (${done.basis})\n`);
       return 0;
     } catch (error) {
       stderr.write(`${error.message}\n`);
@@ -891,10 +949,28 @@ const ledgerCommand = async (action, parsed, cwd) => {
   return { ledger: sequencing.LEDGER_PATH, metrics_file: metricsFile ?? null, measured_at: metrics?.measured_at ?? null, ...result };
 };
 
-export const runCli = async (argv = [], { cwd = process.cwd(), stdin = process.stdin, stdout = process.stdout, stderr = process.stderr, ciEvidenceResolver = verifyGitHubActionsEvidence } = {}) => {
+export const runCli = async (argv = [], { cwd = process.cwd(), stdin = process.stdin, stdout = process.stdout, stderr = process.stderr, env = process.env, ciEvidenceResolver = verifyGitHubActionsEvidence } = {}) => {
+  // From 6.8: whether the hooks would run on this machine, in plain English.
+  if (argv[0] === "doctor") {
+    const { doctorCommand } = await import("./doctor.mjs");
+    return doctorCommand(argv.slice(1), { cwd, env, stdout, stderr });
+  }
+  // From 6.8 an install comes from a GitHub branch whose checks passed.
+  if (argv[0] === "install" && (argv.includes("--ref") || argv.includes("--from-bundle"))) {
+    const { installFromGitHubCommand } = await import(pathToFileURL(path.join(SOURCE_ROOT, "scripts", "install-from-github.mjs")));
+    return installFromGitHubCommand(argv.slice(1), { stdout, stderr, env, cwd });
+  }
+  // From 6.9: the gearbox. Super-outer runs tests itself, one agent consults the other.
+  if (argv[0] === "test" || argv[0] === "consult" || argv[0] === "gearbox") {
+    const gearbox = await import("./gearbox/commands.mjs");
+    const context = { cwd, env, stdin, stdout, stderr };
+    if (argv[0] === "test") return gearbox.testCommand(argv.slice(1), context);
+    if (argv[0] === "consult") return gearbox.consultCommand(argv.slice(1), context);
+    return gearbox.gearboxCommand(argv.slice(1), context);
+  }
   if (argv[0] === "jev" && argv[1] === "ask") return jevAskCommand(argv.slice(2), { cwd, stdin, stdout });
   if (argv[0] === "tool-check" && argv[1] === "trim") return toolCheckTrimCommand(argv.slice(2), { stdin, stdout, stderr });
-  if (argv[0] === "tool-check") return toolCheckCommand(argv.slice(1), { cwd, stdout, stderr });
+  if (argv[0] === "tool-check") return toolCheckCommand(argv.slice(1), { cwd, stdin, stdout, stderr });
   const parsed = parseArguments(argv);
   const [command, action] = parsed.positionals;
   try {
@@ -911,7 +987,7 @@ export const runCli = async (argv = [], { cwd = process.cwd(), stdin = process.s
     else if (command === "lessons") result = await lessonsCommand(action, parsed.positionals[2], cwd);
     else if (command === "evals") result = await evalsCommand(action, parsed, stdin);
     else if (command === "help" || !command) {
-      stdout.write("Super-outer commands: route --input <file>|--stdin, install, upgrade, verify, rollback, profile create|refresh|validate, repo enable|verify|disable, task create|validate|attempt|completion|design|close, package build|verify, jev status|domains|ask --kind <slug> --options <a,b> (request on stdin), inventory [directory], ledger check [--metrics <file>], lessons check [directory], evals candidates [--text], evals add --stdin, evals mark <id> <drafted|dismissed> [case-name], tool-check run [directory] [--need <words>] [--publisher <owner>] [--write] [--json], tool-check shown <id>..., tool-check answer <id>... <accepted|declined|later>, tool-check trim <skills-search|skills-audit|mcp-registry|npm|pypi> (response on stdin), tool-check --help\n");
+      stdout.write("Super-outer commands: doctor [--live] [--json], test -- <test command>, consult --stdin|--input <file>, gearbox status|mode [auto|consult|solo|off], install --ref <branch-or-tag>, route --input <file>|--stdin, install --home <directory>, upgrade, verify, rollback, profile create|refresh|validate, repo enable|verify|disable, task create|validate|attempt|completion|design|close, package build|verify, jev status|domains|ask --kind <slug> --options <a,b> (request on stdin), inventory [directory], ledger check [--metrics <file>], lessons check [directory], evals candidates [--text], evals add --stdin, evals mark <id> <drafted|dismissed> [case-name], tool-check run [directory] [--need <words>] [--publisher <owner>] [--write] [--json], tool-check versions [directory] [--json], tool-check shown (the block the owner was shown, as JSON on stdin), tool-check answer --row <label> [--expect <accepted|declined|later>] (the owner's reply on stdin), tool-check trim <skills-search|skills-audit|mcp-registry|npm|pypi> (response on stdin), tool-check --help\n");
       return 0;
     } else throw new Error(`Unknown command: ${command}`);
     stdout.write(`${JSON.stringify(result, null, 2)}\n`);

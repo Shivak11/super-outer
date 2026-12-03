@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isMainModule } from "../src/is-main.mjs";
 
 const inside = (root, candidate) => {
   const relative = path.relative(root, candidate);
@@ -144,7 +145,7 @@ export const rollbackInstallation = ({ home, transactionFile } = {}) => {
   };
 };
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   try {
     process.stdout.write(`${JSON.stringify(rollbackInstallation({ home: process.argv[2] }), null, 2)}\n`);
   } catch (error) {

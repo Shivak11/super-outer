@@ -4,7 +4,7 @@
 
 <p align="center">MIT licence · Claude Code, Codex and Cursor</p>
 
-Version: `6.6.0`. Platform support is macOS and Linux. Windows is unsupported.
+Version: `6.9.0`. Platform support is macOS and Linux. Windows is unsupported.
 
 > **About this text.** This README follows the writing rules of ASD-STE100
 > Simplified Technical English. Sentences are short and use the active voice.
@@ -65,39 +65,52 @@ Super-outer asks five things about every material change.
 
 ## Install
 
-You need [Node.js](https://nodejs.org/) 22 or newer, Git, and Claude Code or
-Codex.
+You need [Node.js](https://nodejs.org/) 22 or newer, Git, the
+[GitHub CLI](https://cli.github.com/) signed in to any GitHub account, and
+Claude Code or Codex.
 
 ### Claude Code and Codex (recommended)
 
 This route installs Super-outer for each host that it finds on your computer.
+It installs only a version whose automatic checks passed on GitHub.
 
 1. Clone the repository and open its folder:
 
 ```sh
-git clone https://github.com/Shivak11/Super-outer.git
-cd Super-outer
+git clone https://github.com/Shivak11/super-outer.git
+cd super-outer
 ```
 
-2. Run the setup:
+2. Sign in to the GitHub CLI, if you have not already:
 
 ```sh
-npm run setup
+gh auth login
 ```
 
-3. Restart Claude Code and Codex after the setup finishes.
-4. Run `npm run setup:verify` to see what is switched on.
-5. Run `npm run setup:rollback` to restore every file that the setup changed.
+3. Install the `main` branch:
 
-The setup also installs the optional learning skills for both hosts. To
-install only the main plugin, run `npm run setup -- --components none`.
+```sh
+npm run install:github -- --ref main
+```
+
+4. Restart Claude Code and Codex after the install finishes.
+5. Run `super-outer doctor` to see whether the hooks run in each host. The
+   command is in `~/.super-outer/bin/`.
+6. In Codex, type `/hooks` once, and trust the Super-outer entries. Codex asks
+   you to do this again after an update that changes the hooks.
+7. Run `npm run setup:rollback` to restore every file that the install changed.
+
+The installer refuses a branch whose checks did not all pass. It installs the
+exact package that those checks tested. It also installs the optional learning
+skills for both hosts. To install only the main plugin, add
+`--components none`.
 
 ### Claude Code only, from the plugin marketplace
 
 Type these two commands in Claude Code:
 
 ```text
-/plugin marketplace add Shivak11/Super-outer
+/plugin marketplace add Shivak11/super-outer
 /plugin install super-outer@super-outer
 ```
 
@@ -127,8 +140,7 @@ question at most and uses made-up data in a scratch folder.
 
 ## Companion skills
 
-Four read-only skills ship with Super-outer. They change nothing until you
-approve an item.
+Six skills ship with Super-outer.
 
 | Skill | What it does |
 |---|---|
@@ -136,6 +148,36 @@ approve an item.
 | `edge-cases` | Lists the common ways a change can break, ranked by how often each breaks real software. |
 | `jev-opportunities` | Finds AI calls that only pick from fixed answers and can run cheaper. |
 | `caveman-opportunities` | Finds text that only machines read and can be shorter. |
+| `agent-tool-review` | Checks an MCP server, or the tools of an app's own agent, as an agent meets them. |
+| `gearbox` | Notices when the agent keeps hitting the same failing test, and gets a second view from the other agent. |
+
+The first five are read-only. They change nothing until you approve an item.
+
+## When the agent is stuck: the gearbox
+
+From 6.9.0, the agent that you start stays in charge of the task. Super-outer
+helps it notice when it is stuck, and helps it get a second view.
+
+1. **Super-outer runs the tests.** The agent runs each test command as
+   `super-outer test -- <command>`. Super-outer records the real result. A host
+   that shortens the output cannot hide a failure.
+2. **It notices a loop.** When the same failure comes back three runs in a row,
+   the agent gets one line of advice. The advice tells it to think again about
+   the cause, to give the bug to a helper that thinks harder, or to ask the
+   other agent.
+3. **One agent asks the other.** Claude Code can ask Codex, and Codex can ask
+   Claude Code, with `super-outer consult`. The other agent diagnoses a
+   failure, reviews a change, or proposes different designs. It works in its
+   own temporary copy of your project. It can write mockups and prototypes
+   there. It does not change your files.
+4. **It names gamed tests.** When tests pass after test files were deleted or
+   skipped, Super-outer names each change and asks for a reason.
+
+Each task can have at most three consultations and thirty minutes of
+consultation. Consultations use your own Claude and ChatGPT subscriptions, so
+they count against the usage limits of those plans. Run
+`super-outer gearbox mode consult` if you want the agent to ask you first. Run
+`super-outer gearbox mode solo` to stop consultations.
 
 ## What it never asks you
 
@@ -170,8 +212,11 @@ own records.
 
 ## Architecture
 
-The five C5 views show the system at release 6.6.0. Each view has an SVG
-source and a PNG copy.
+Views 1 and 2 show release 6.9.0. Views 3, 4 and 5 show release 6.6.0; the
+parts that they show did not change after that release, and view 5 lists what
+the 6.6.0 release proved. Each view has an SVG source and a PNG copy. The
+picture in [docs/diagrams/](docs/diagrams/super-outer-architecture.png) shows
+every part at release 6.9.0.
 
 | View | Shows |
 |---|---|
@@ -197,6 +242,13 @@ put your own OpenRouter key in `~/.config/super-outer/jev.env`. Then it receives
 only the typed words of each request. [docs/installation.md](docs/installation.md)
 gives the steps.
 
+A consultation is different. When one agent asks the other with
+`super-outer consult`, the other agent reads your project, as it does when you
+use it yourself. It runs with your own sign-in to Claude or ChatGPT. Super-outer
+does not send the project anywhere else. It keeps a private history of test
+runs and consultations in `~/.local/share/super-outer/gearbox/`, without code,
+prompts or file contents.
+
 ## Licence
 
 Super-outer is released under the [MIT licence](LICENSE). Third-party material
@@ -205,7 +257,7 @@ and its licences are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 ## Report a problem
 
 1. Open an issue at
-   [github.com/Shivak11/Super-outer/issues](https://github.com/Shivak11/Super-outer/issues).
+   [github.com/Shivak11/super-outer/issues](https://github.com/Shivak11/super-outer/issues).
 2. Write what you typed, what you expected, and what happened.
 3. Add the output of `npm run setup:verify`.
 4. Remove keys, passwords and private data before you send the issue.

@@ -3,7 +3,7 @@
 ## Load boundary
 
 Load for requests, caching, offline behavior, backgrounding, reconnect, resume,
-cancellation, optimistic state, or stale response risk.
+cancellation, optimistic state, deletion of saved items, or stale response risk.
 
 ## Review
 
@@ -12,13 +12,18 @@ cancellation, optimistic state, or stale response risk.
 - Prevent late work from overwriting a newer owner or account. Bound automatic
   retry and distinguish safe replay from duplicate user action.
 - Define offline and reconnect behavior from explicit product policy.
+- Treat a delete as complete only when every client copy that can rebuild the
+  record is cleared: in-memory store, cache, saved storage, drafts, and queued
+  offline writes. At sign-out, clear each account's copies or scope them to that
+  account, and never drop unsent writes silently.
 
 ## Failure probes and proof
 
 Positive: one action yields one accepted outcome through reconnect. Negative: a
 spinner is not recovery. Boundary: server idempotency belongs jointly to backend.
-Test slow/reordered replies, account switch, background/foreground, offline
-start, reconnect, cancellation, and duplicate input.
+Test slow/reordered replies, account switch, sign-out, background/foreground,
+offline start, reconnect, cancellation, duplicate input, and delete followed by
+refresh, relaunch, and a second device.
 
 ## Recovery
 

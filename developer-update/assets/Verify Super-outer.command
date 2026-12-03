@@ -6,8 +6,8 @@ clear
 print "SUPER-OUTER v__SUPER_OUTER_VERSION__ — VERIFY"
 print ""
 node "$bundle_dir/runtime/developer-upgrade.mjs" verify --bundle "$bundle_dir"
-status=$?
+exit_code=$?
 print ""
 read -k 1 "?Press any key to close."
 print ""
-exit $status
+exit $exit_code

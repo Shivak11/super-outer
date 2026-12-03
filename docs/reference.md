@@ -13,7 +13,7 @@ visual study that opens with a map of how the thing you built works.
 The developer package asks whether you want them. With a clone, name the choice:
 
 ```sh
-npm run setup -- --components skills
+npm run install:github -- --ref <branch-or-tag> --components skills,mod
 ```
 
 Use `skills` or `none`. A first install with no choice brings the learning
@@ -152,6 +152,13 @@ and its vendors' skills and connections. The agent runs it when work plans or
 builds something, at the story walk's stack choice and at the milestone sweep,
 and follows `skills/super-outer/references/tool-check.md`.
 
+From 6.8.0, `super-outer tool-check versions [directory]` reads the public
+registry and prints, for each npm package the project declares, the installed
+version, the latest release and the newest stable release in the installed
+line, with the registry address as the source. It writes nothing and never
+sends a private package's name. An investigation quotes its lines; the fix
+for a reported failure still comes from the package's changelog.
+
 - It reads `package.json`, `requirements.txt` and `pyproject.toml` files up to
   three folders deep, with their lock files, and skips sample and test folders.
 - Workspace, local, Git and URL packages, and every package behind a private
@@ -165,12 +172,61 @@ and follows `skills/super-outer/references/tool-check.md`.
   warning shows it with a note.
 - Connections (MCP servers) come from the MCP Registry under the vendor's own
   GitHub account or domain.
-- `super-outer tool-check shown <id>...` and `super-outer tool-check answer
-  <id>... <accepted|declined|later>` record what the owner saw and said. A
+- `super-outer tool-check shown` (the rows the owner was shown, as JSON on
+  stdin) and `super-outer tool-check answer --row <label>` (the owner's reply
+  on stdin) record what the owner saw and said. The command reads the answer
+  from the reply and records nothing for a row that was never shown, a reply
+  that only asks a question, or a finding that changed since it was shown. A
   declined item is not raised again; "later" returns after 14 days.
+- The check prints a fingerprint beside every item. `shown` needs it for
+  every id in the block and refuses the whole block when one no longer
+  matches the record, so the version the owner saw is the version the answer
+  covers. A mismatch's fingerprint includes the version it asks to move to,
+  so approval for one target does not carry to another. A new patch release
+  of a latest version changes no fingerprint.
+- A decision is recorded only where the owner made one. "I haven't approved
+  Expo", "maybe", "yes if it is free" and "I'm not saying no" record nothing
+  for the row they are about; clear answers to other rows in the same reply
+  are still recorded.
+- Showing an answered item again leaves its answer with the row it was given
+  to, until the owner answers the new row.
+- A check that omits an item (a failed lookup, a different `--need`) does
+  not forget what the owner said about it. The answer returns when the same
+  item returns unchanged.
 
-The command makes read-only GET requests, at most 500 in one run, and stores
-only the owner's answers in `.engineering/super-outer/tool-check.json`.
+The command makes read-only GET requests, at most 500 in one run. In
+`.engineering/super-outer/tool-check.json` it stores the check's result and
+the owner's answers, each with the row it was shown in, the fingerprint it
+was shown at and at most 200 characters of the reply. Under `dormant` it
+keeps the same for up to 200 items the latest check did not return, each for
+at most 365 days. The agent supplies the rows and replies; the command
+cannot see the conversation.
+
+## The gearbox: test runs and the other agent
+
+From 6.9.0, the agent you start stays in charge of the task, and Super-outer
+helps it notice when it is stuck and get a second view.
+
+- `super-outer test -- <command>` runs your tests and records the real result.
+  When the same failure comes back three runs in a row, it says so in one line
+  and suggests the next step.
+- `super-outer consult --stdin` asks the other agent (Claude Code asks Codex,
+  Codex asks Claude) to diagnose, review or propose alternatives. It works in
+  its own throwaway copy of the project with your unsaved work applied, with
+  your normal setup, and can write mockups or prototypes there. Your files are
+  not touched; the first agent decides what to bring across.
+- `super-outer gearbox mode auto|consult|solo|off` chooses whether the other
+  agent is consulted without asking (default), after asking you, only when you
+  ask, or whether the advice is off. `super-outer gearbox status` shows recent
+  runs and consultations.
+
+Consultations use your existing Claude and ChatGPT subscriptions through the
+installed `claude` and `codex` commands, so they count against those plans'
+usage limits. Each task is limited to three consultations and thirty minutes.
+Runs and consultations are recorded privately in
+`~/.local/share/super-outer/gearbox/history.jsonl`, without code, prompts or
+file contents, and nothing is sent anywhere. The `gearbox` skill, which ships beside Super-outer, tells the agent when to
+use each.
 
 ## How it works
 
@@ -190,8 +246,10 @@ only the owner's answers in `.engineering/super-outer/tool-check.json`.
 
 - Claude Code: `/super-outer:super-outer <task>`
 - Codex: `$super-outer <task>`
-- Cursor: native hooks via `npm run install:cursor` (every skill under
-  `skills/` is copied to `~/.cursor/skills/<name>`, plus `~/.cursor/hooks.json`)
+- Cursor: native hooks, installed by the GitHub install where Cursor is
+  present, or by `npm run install:cursor` from a local checkout (every skill
+  under `skills/` is copied to `~/.cursor/skills/<name>`, plus
+  `~/.cursor/hooks.json`)
 - System diagrams: `/super-outer:draw-system-diagram` in Claude Code and
   `$draw-system-diagram` in Codex draw a light, colourful SVG of how a product's
   parts connect, of how its pipeline turns inputs into results, or of how one
@@ -203,7 +261,19 @@ only the owner's answers in `.engineering/super-outer/tool-check.json`.
   `caveman-opportunities` finds text that only machines read and shows a
   shorter register for it. Both are read-only and change nothing until the owner
   approves an item. Super-outer runs them when a plan builds or changes an
-  agent, LLM chain, skill or MCP server, and at the milestone sweep.
+  agent, LLM chain, skill, agent tools or MCP server, and at the milestone
+  sweep.
+- Agent tool review: `agent-tool-review` reviews an MCP server, or the tool list
+  an app gives its own agent, the way the agent meets it: calls the agent must
+  chain, tool count and list size, reply size, tangled or unused inputs, error
+  replies that do not say how to recover, mixed names, read-only and
+  destructive marks, and instructions that name tools a role cannot see. It
+  probes without asking only a server named as a staging or test server
+  holding test data; production and every other server get no live call. It
+  never calls a tool that changes anything and stops at the first reply that
+  holds a record. It reports at most 7 ranked
+  findings with a change and a test for each. Super-outer runs it with the two
+  finders.
 - Edge cases: `edge-cases` checks a change against 14 families of common
   breakage, keeps those the change can meet, and ranks at most 10 by how often,
   how much harm and whether anyone would notice, each with its evidence and the
@@ -232,8 +302,76 @@ were refused and nothing was sent, and `local` means the caller decides.
 Promotion makes Super-outer the only active OUTER version. Existing OUTER 2.1
 and v3 files are moved out of Claude and Codex discovery into separate hashed
 archives under `~/.super-outer/legacy-archives/`; their hooks and global v3
-instructions are deactivated, not deleted. Cursor remains outside the
-Claude/Codex developer-upgrade package and uses the separate Cursor installer.
+instructions are deactivated, not deleted. The GitHub install installs into
+Cursor as well and includes Cursor's files in rollback.
+
+## Installing
+
+Super-outer installs only from a GitHub branch whose checks passed:
+
+```sh
+npm run install:github -- --ref <branch-or-tag>
+```
+
+or `super-outer install --ref <branch-or-tag>`. The installer resolves the
+branch to one commit, requires the five required checks on that commit
+(quality on macOS and Ubuntu, Node.js 24, hosts on macOS and Ubuntu),
+downloads the bundle that run built, checks it against its manifest before
+running any of it, installs into Claude Code, Codex and Cursor where present,
+runs doctor, and saves a receipt at `~/.super-outer/install-receipt.json`.
+`npm run setup` refuses when run by hand unless given `--from-local-dev` or a
+throwaway `--home`; those are for development and are recorded as such.
+[Installation and recovery](installation.md) has every step, the exit codes
+and rollback.
+
+After an update that changes hook scripts, Codex skips them until you review
+them once: open Codex, type `/hooks`, review and trust the Super-outer
+entries, then start a new session. Until then the installer and doctor report
+"installed, pending your review".
+
+## Doctor
+
+```sh
+super-outer doctor            # or ~/.super-outer/bin/super-outer doctor
+super-outer doctor --starts   # also start each host itself, with no key
+super-outer doctor --live     # also send one small real prompt per host
+super-outer doctor --json     # the detail
+```
+
+Doctor says, in plain English, whether the hooks would run on this machine.
+Its first line is the one-line result. For each host present (Claude Code,
+Codex, Cursor) it reads the profile in use and the project, which plugin is
+registered and whether it is switched on, the exact command each hook event
+runs and its event argument, whether that command's runtime and hook file
+exist, and whether anything is registered twice. It runs the installed hook
+from its installed path with a recorded request and checks the answer and the
+time it took. When the install receipt names the payload digest, it checks
+that the installed files are that build. For Codex it asks Codex which hooks
+it trusts.
+
+It names the proof it has and never calls a weaker proof by a stronger name:
+
+| Level | What was shown |
+|---|---|
+| configured | The files are right and the installed hook answered a replayed request in time |
+| trusted | Codex reports every Super-outer hook as trusted |
+| starts | The host itself started, with no key, and ran the installed hooks (`--starts`) |
+| running | A fresh, ordinary material prompt came back with the route receipt in that host's own context, and a typo stayed quiet (`--live`) |
+
+Cursor cannot be started headless from here, so it is reported at
+"configured". `--starts` skips a signed-in Codex profile, because starting it
+would send a real prompt; `--live` covers that.
+
+Exit codes: 0 when nothing failed and every host is at the strongest level the
+mode can prove; 3 for "installed, pending your review" (Codex marked the hooks
+"modified" or "untrusted"; open Codex, type `/hooks`, review and trust the
+Super-outer entries, start a new session); 1 for a real fault, each with its
+own plain line; 4 when no supported host is found.
+
+The guidance block the installer writes into `~/.claude/CLAUDE.md` and
+`~/.codex/AGENTS.md` tells the host to run doctor once, and report its
+one-line result, when material work arrives with no Super-outer route line.
+Hosts read that block even when they skip the hooks.
 
 ## Verification
 
@@ -247,6 +385,29 @@ This checks source rules, manifests, public records, all tests, repeatable
 packaging, checksums, and isolated staging. It deliberately does not claim live
 Claude or Codex discovery. Host discovery, hook execution, live review, CI, and
 user-wide promotion remain separate proof layers.
+
+From 6.8 CI also proves the hosts. One job builds the developer-update bundle
+once and uploads it with a manifest (commit, payload digest, sha256). The
+"Hosts" jobs, on macOS and Ubuntu, install that bundle into the pinned
+releases of Claude Code and Codex (`ci/host-versions.json`) in throwaway
+homes, with no secret and no model spend, and report three results
+separately: a replay of recorded payloads against the installed hook for
+every host and event; each host itself starting with no key and running the
+installed hooks; and a model receipt on a real prompt, which is skipped, and
+reported as skipped, unless keys are set. They then break the installed copy
+on purpose four ways and require doctor to fail each one with the named
+diagnosis. A fresh Codex profile is expected to be "untrusted", and the
+readiness checker must say so; the "modified after an upgrade" state is
+checked from a recorded inventory and labelled fixture evidence, because
+automation cannot grant trust. The same proof runs locally:
+
+```sh
+npm run ci:hosts -- --scratch
+```
+
+A host CLI that is not installed makes that host unproved, never passed. A
+weekly run repeats the proof against the newest host releases and reports
+drift without blocking a branch.
 
 An isolated host check does not copy your Claude or Codex login. It reports
 completed plugin-hook activation separately from a completed model response, so

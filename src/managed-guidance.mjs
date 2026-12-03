@@ -27,7 +27,7 @@ export function renderManagedGuidance(version = SUPER_OUTER_VERSION) {
     "",
     `## Super-outer — installed guidance (v${version})`,
     "",
-    // From 5.19 the block is four points. Claude Code and Codex load it into
+    // From 5.19 the block is four points; 6.8 adds a fifth, the doctor line. Claude Code and Codex load it into
     // every session of every project, and the skill already holds the
     // procedure, so the block says only when to use the skill and the rules
     // that must hold even before the skill loads, including the two the OUTER
@@ -45,6 +45,12 @@ export function renderManagedGuidance(version = SUPER_OUTER_VERSION) {
     "  live action has a super-critical consequence: protected data, secrets or",
     "  authority, production delivery or infrastructure, a consequential external",
     "  transaction, protected history, or defeated recovery.",
+    // From 6.8. A host reads this block even when it skips the hooks, which is
+    // how 6.7.0 ran silent in Codex for a day. The route line is the sign the
+    // hook ran, so its absence on material work is the cue to check, once.
+    "- For material work, if no Super-outer route line came with the request, run",
+    "  `~/.super-outer/bin/super-outer doctor` once and tell the owner its one-line",
+    "  result.",
     "",
     END_MARKER,
   ].join("\n");

@@ -5,10 +5,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { isMainModule } from "../src/is-main.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT = path.dirname(SCRIPT_DIR);
-export const PACKAGE_NAME = "super-outer-6.6.0.zip";
+export const PACKAGE_NAME = "super-outer-6.9.0.zip";
 const FIXED_DOS_TIME = 0;
 const FIXED_DOS_DATE = 0x21;
 const EXCLUDED_SEGMENTS = new Set([".git", ".engineering", "node_modules", "dist", "coverage", ".cache"]);
@@ -403,7 +404,7 @@ export const verifyPackage = ({ packageFile, checksumFile, required = [
   return { valid: true, ...inspected };
 };
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   try {
     const valueAfter = (flag) => {
       const index = process.argv.indexOf(flag);

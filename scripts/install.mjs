@@ -16,10 +16,11 @@ import {
 } from "./migrate-v3.mjs";
 import { rollbackInstallation } from "./rollback.mjs";
 import { digestPackageTree, listPackageFiles } from "./build-package.mjs";
+import { isMainModule } from "../src/is-main.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_SOURCE_ROOT = path.dirname(SCRIPT_DIR);
-export const SUPER_OUTER_VERSION = "6.6.0";
+export const SUPER_OUTER_VERSION = "6.9.0";
 const OUTER_ALIAS_RELATIVE = ".claude/commands/outer.md";
 const HOST_COMMAND_IDS = new Set([
   "claude-marketplace",
@@ -33,6 +34,7 @@ const HOST_COMMAND_IDS = new Set([
 const CODEX_AGENT_FILES = Object.freeze([
   "benchmark-researcher.toml",
   "design-prototyper.toml",
+  "dimension-reviewer.toml",
   "experience-reviewer.toml",
   "failure-scout.toml",
   "independent-verifier.toml",
@@ -101,7 +103,7 @@ const safeHome = (home, { promote = false } = {}) => {
   if (canonical === actual && (!promote || process.env.SUPER_OUTER_ALLOW_USER_HOME !== "1")) {
     throw new Error(
       "This command stages a copy for verification and does not switch Super-outer on. " +
-      "Run `npm run setup` to install it for Claude Code and Codex. " +
+      "Run `npm run install:github -- --ref <branch-or-tag>` to install it for Claude Code and Codex from a branch whose checks passed. " +
       "Staged user-home promotion additionally requires --promote and SUPER_OUTER_ALLOW_USER_HOME=1.",
     );
   }
@@ -173,6 +175,9 @@ const validateHostProof = (proof, { activationId, sourceDigest, home, sourceRoot
     failures.push("host-proof-source-mismatch");
   }
   for (const host of ["claude", "codex"]) {
+    if (proof?.model_visible_routing?.[host] !== true || proof?.model_outcomes?.[host] !== "completed") {
+      failures.push(`${host}-material-route-unproved: rerun the host activation check in a fresh signed-in session with reviewed hooks`);
+    }
     const discovery = proof?.discovery?.[host];
     if (!discovery?.discovered || !discovery?.enabled || discovery?.version !== SUPER_OUTER_VERSION) {
       failures.push(`${host}-discovery-version-or-state-unproved`);
@@ -557,7 +562,7 @@ export const installSuperOuter = ({ home, sourceRoot = DEFAULT_SOURCE_ROOT, prom
 
 export const upgradeSuperOuter = (options = {}) => installSuperOuter({ ...options, upgrade: true });
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   try {
     const homeIndex = process.argv.indexOf("--home");
     const sourceIndex = process.argv.indexOf("--source");

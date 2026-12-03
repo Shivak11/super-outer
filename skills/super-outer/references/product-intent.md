@@ -202,6 +202,11 @@ Reply 'ok' or correct any line.
   and satisfies the one-question floor.
 - On a new feature or a screen change, wait for the reply before building. On
   `QUICK` work, show the block and continue unless the owner corrects a line.
+- When the owner's request authorised the build
+  ([story walk](story-walk.md#show-the-plan-then-wait-or-proceed)), show the
+  block and proceed in the same turn on the choices the owner delegated. Ask
+  about any choice that is still the owner's before building what depends on
+  it. That question counts once.
 - Never show the block on a small fix, such as a colour, a typo or a
   misaligned button, because extra caveats on small fixes made results worse
   in evaluation.

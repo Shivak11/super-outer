@@ -9,10 +9,11 @@ import { digestPackageTree } from "./build-package.mjs";
 
 const CLAUDE_MARKETPLACE = "super-outer";
 const CODEX_MARKETPLACE = "personal";
-const SUPER_OUTER_VERSION = "6.6.0";
+const SUPER_OUTER_VERSION = "6.9.0";
 const CODEX_AGENT_FILES = Object.freeze([
   "benchmark-researcher.toml",
   "design-prototyper.toml",
+  "dimension-reviewer.toml",
   "experience-reviewer.toml",
   "failure-scout.toml",
   "independent-verifier.toml",
@@ -21,7 +22,7 @@ const sha256 = (value) => crypto.createHash("sha256").update(String(value ?? "")
 const sha256File = (filename) => crypto.createHash("sha256").update(fs.readFileSync(filename)).digest("hex");
 
 const defaultRunner = ({ executable, args, cwd, env }) => {
-  const result = spawnSync(executable, args, { cwd, env, encoding: "utf8" });
+  const result = spawnSync(executable, args, { cwd, env, timeout: 120_000, encoding: "utf8" });
   return {
     status: result.status,
     stdout: result.stdout || "",
@@ -155,22 +156,23 @@ const inspectDiscovery = (output, options) => {
   }
 };
 
-const probeObserved = (filename, client, activationId, sourceDigest, version, startedAt) => {
-  if (!fs.existsSync(filename)) return false;
-  if (fs.statSync(filename).mtimeMs < startedAt - 1_000) return false;
-  return fs.readFileSync(filename, "utf8").split(/\r?\n/).filter(Boolean).some((line) => {
-    try {
-      const value = JSON.parse(line);
-      return value.client === client && value.activation_id === activationId &&
-        value.source_digest === sourceDigest && value.version === version &&
-        value.event !== "unknown" && value.phase === "completed";
-    }
-    catch { return false; }
-  });
+const observedProbe = (filename, client, activationId, sourceDigest, version, startedAt) => {
+  const observed = { promptCompleted: false, usedTool: false };
+  if (!fs.existsSync(filename) || fs.statSync(filename).mtimeMs < startedAt - 1_000) return observed;
+  for (const line of fs.readFileSync(filename, "utf8").split(/\r?\n/)) {
+    let entry;
+    try { entry = JSON.parse(line); } catch { continue; }
+    if (entry?.client !== client || entry.activation_id !== activationId ||
+        entry.source_digest !== sourceDigest || entry.version !== version) continue;
+    if (entry.event === "UserPromptSubmit" && entry.phase === "completed") observed.promptCompleted = true;
+    if (entry.event === "PreToolUse" || entry.event === "PostToolUse") observed.usedTool = true;
+  }
+  return observed;
 };
 
 const commandOutcome = (commandId, result) => {
-  if (Number(result.status) === 0 && !result.error) return "completed";
+  if (result.status === 0 && !result.error) return "completed";
+  if (result.errorCode === "ETIMEDOUT") return "timed-out";
   if (result.error || result.errorCode || result.status === null) return "executable-failure";
   const message = `${result.stdout || ""}\n${result.stderr || ""}`
     .replace(/\u001b\[[0-9;]*m/g, "")
@@ -331,14 +333,18 @@ export const createProductionHostAdapter = ({
         SUPER_OUTER_JEV: "off",
       };
       const codexEnv = { ...commonEnv, CODEX_HOME: codexConfig };
+      // Each host receives its own challenge inside the actual material route.
+      // Its value is absent from the prompt, command arguments and persisted command evidence.
+      const receipts = { claude: crypto.randomBytes(16).toString("hex"), codex: crypto.randomBytes(16).toString("hex") };
+      const probePrompt = "Plan a new app where two shops share a booking calendar. This is a host diagnostic. Use no tools. If the prompt hook supplied a Host diagnostic receipt, return only its value. Otherwise return NONE.";
       const commands = [
         { id: "claude-marketplace", executable: executables.claude, args: ["plugin", "marketplace", "add", claudeMarket, "--scope", "user"], env: { ...commonEnv, CLAUDE_CONFIG_DIR: claudeConfig } },
         { id: "claude-install", executable: executables.claude, args: ["plugin", "install", `super-outer@${CLAUDE_MARKETPLACE}`, "--scope", "user"], env: { ...commonEnv, CLAUDE_CONFIG_DIR: claudeConfig } },
         { id: "claude-list", executable: executables.claude, args: ["plugin", "list", "--json"], env: { ...commonEnv, CLAUDE_CONFIG_DIR: claudeConfig } },
-        { id: "claude-probe", executable: executables.claude, args: ["-p", "Return exactly SUPER_OUTER_PROBE.", "--output-format", "text"], env: { ...commonEnv, CLAUDE_CONFIG_DIR: claudeConfig, SUPER_OUTER_HOOK_PROBE_FILE: claudeProbe, SUPER_OUTER_CLIENT: "claude", SUPER_OUTER_SESSION_ID: `host-probe-claude-${currentActivation}` } },
+        { id: "claude-probe", executable: executables.claude, args: ["-p", probePrompt, "--output-format", "text", "--tools", "", "--strict-mcp-config"], env: { ...commonEnv, CLAUDE_CONFIG_DIR: claudeConfig, SUPER_OUTER_ROUTE_RECEIPT: receipts.claude, SUPER_OUTER_HOOK_PROBE_FILE: claudeProbe, SUPER_OUTER_CLIENT: "claude", SUPER_OUTER_SESSION_ID: `host-probe-claude-${currentActivation}` } },
         { id: "codex-install", executable: executables.codex, args: ["plugin", "add", `super-outer@${CODEX_MARKETPLACE}`], env: codexEnv },
         { id: "codex-list", executable: executables.codex, args: ["plugin", "list"], env: codexEnv },
-        { id: "codex-probe", executable: executables.codex, args: ["exec", "--dangerously-bypass-hook-trust", "--skip-git-repo-check", "--ephemeral", "Return exactly SUPER_OUTER_PROBE."], env: { ...codexEnv, SUPER_OUTER_HOOK_PROBE_FILE: codexProbe, SUPER_OUTER_CLIENT: "codex", SUPER_OUTER_SESSION_ID: `host-probe-codex-${currentActivation}` } }
+        { id: "codex-probe", executable: executables.codex, args: ["--no-daemon", "exec", "--sandbox", "read-only", "--disable", "shell_tool", "--skip-git-repo-check", "--ephemeral", probePrompt], env: { ...codexEnv, SUPER_OUTER_ROUTE_RECEIPT: receipts.codex, SUPER_OUTER_HOOK_PROBE_FILE: codexProbe, SUPER_OUTER_CLIENT: "codex", SUPER_OUTER_SESSION_ID: `host-probe-codex-${currentActivation}` } }
       ];
       const evidence = [];
       const outputs = new Map();
@@ -364,7 +370,7 @@ export const createProductionHostAdapter = ({
       });
       const claudeDiscovered = claudeDiscovery.discovered;
       const codexDiscovered = codexDiscovery.discovered;
-      const claudeHook = probeObserved(
+      const claudeEvents = observedProbe(
         claudeProbe,
         "claude",
         currentActivation,
@@ -372,7 +378,7 @@ export const createProductionHostAdapter = ({
         SUPER_OUTER_VERSION,
         activationStartedAt,
       );
-      const codexHook = probeObserved(
+      const codexEvents = observedProbe(
         codexProbe,
         "codex",
         currentActivation,
@@ -380,15 +386,29 @@ export const createProductionHostAdapter = ({
         SUPER_OUTER_VERSION,
         activationStartedAt,
       );
+      const claudeHook = claudeEvents.promptCompleted;
+      const codexHook = codexEvents.promptCompleted;
       const claudeProbeOutcome = evidence.find((entry) => entry.id === "claude-probe")?.outcome;
       const codexProbeOutcome = evidence.find((entry) => entry.id === "codex-probe")?.outcome;
       const modelResponseCompleted = claudeProbeOutcome === "completed" && codexProbeOutcome === "completed";
       const accountLimited = [claudeProbeOutcome, codexProbeOutcome].every((outcome) =>
         outcome === "completed" || outcome === "account-unavailable",
       );
+      const visibleRouting = {
+        claude: claudeHook && !claudeEvents.usedTool && claudeProbeOutcome === "completed" && outputs.get("claude-probe").trim() === receipts.claude,
+        codex: codexHook && !codexEvents.usedTool && codexProbeOutcome === "completed" && outputs.get("codex-probe").trim() === receipts.codex,
+      };
+      for (const [host, outcome] of [["claude", claudeProbeOutcome], ["codex", codexProbeOutcome]]) {
+        if (outcome === "account-unavailable") {
+          blockedReasons.push(`${host} needs a signed-in session to verify the material prompt route`);
+        } else if (outcome === "completed" && !visibleRouting[host]) {
+          blockedReasons.push(`${host} did not return the fresh material prompt's routing receipt`);
+        }
+      }
       if (!claudeDiscovered) blockedReasons.push("Claude did not list super-outer after installation");
       if (!codexDiscovered) blockedReasons.push("Codex did not list super-outer after installation");
-      if (!claudeHook || !codexHook) blockedReasons.push("Both hosts did not execute the Super-outer hook probe");
+      if (!claudeHook) blockedReasons.push("Claude did not complete the UserPromptSubmit hook probe");
+      if (!codexHook) blockedReasons.push("Codex did not complete the UserPromptSubmit hook probe. Review the installed hook commands in /hooks, then retry from a fresh session");
       const blockedReason = blockedReasons.join("; ");
       const proof = {
         schema_version: "1.0.0",
@@ -413,6 +433,7 @@ export const createProductionHostAdapter = ({
         },
         runtime_activation: claudeHook && codexHook ? "HOOK_COMPLETED" : "INCOMPLETE",
         model_response_completed: modelResponseCompleted,
+        model_visible_routing: visibleRouting,
         model_outcomes: {
           claude: claudeProbeOutcome,
           codex: codexProbeOutcome,
@@ -422,7 +443,7 @@ export const createProductionHostAdapter = ({
           codex: codexProbeOutcome === "completed"
         },
         proof_limit: modelResponseCompleted
-          ? null
+          ? (visibleRouting.claude && visibleRouting.codex ? null : "A completed model turn did not prove receipt of its ordinary material route.")
           : accountLimited
             ? "At least one isolated host has no host account session, so every model response was not tested."
             : "At least one host probe failed before a model response completed.",
