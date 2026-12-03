@@ -11,7 +11,7 @@ export const VERSION = "6.9.0";
 export const MARKETPLACE = "super-outer-developer-update";
 /** This runtime's rollback can undo one named install, including one that was cut off before it finished. */
 export const RECOVERS_NAMED_TRANSACTION = true;
-export const PAYLOAD_DIGEST = "2187f3c7c12994a4263282561a4c1bf6ae03de2273437bd36200ba5352f59dda";
+export const PAYLOAD_DIGEST = "1d5d782abc77e331283df301d978bad759468f41c6b104a7bd792aac4aa37b0f";
 const MINIMUM_NODE_MAJOR = 22;
 /**
  * The optional plugins that ship beside the core, keyed by plugin name. The
