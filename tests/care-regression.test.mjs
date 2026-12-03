@@ -69,7 +69,7 @@ const REVIEWED_CHANGES = {
   // does. Each sentence below gains that one specialist and no library; the
   // two that already had a specialist rise from QUICK to FOCUSED. The four
   // rows were frozen, with their reasons, before the router changed, in
-  // docs/plans/super-outer-v6.8-route-diff-expected.json, and
+  // tests/fixtures/routing/route-diff-expected-6.8.json, and
   // tests/v68-routing-replay.test.mjs holds the router to that file.
   "add the package to the pnpm shared workspace": { mode: "FOCUSED", archetypes: [] },
   "build the docs panel plugin": { mode: "QUICK", archetypes: [] },

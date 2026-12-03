@@ -21,7 +21,7 @@ export const ADOPTION = "dependency-adoption";
 export const SYMPTOM = "runtime-symptom";
 
 export const frozen = JSON.parse(
-  fs.readFileSync(path.resolve(here, "../../docs/plans/super-outer-v6.8-route-diff-expected.json"), "utf8"),
+  fs.readFileSync(path.resolve(here, "../../tests/fixtures/routing/route-diff-expected-6.8.json"), "utf8"),
 );
 
 /** The two signals this change is about, in the order the router sorts them. */

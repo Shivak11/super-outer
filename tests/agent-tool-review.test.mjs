@@ -40,7 +40,7 @@ test("agent-tool-review: live calls are automatic, only on named test servers, a
   // code on disk may not be what is deployed, a random id can exist, and nothing
   // proved a server was a test server. So only a server named as a staging or
   // test server is probed; every other server, production included, is not.
-  assert.match(text, /the\s+plan\s+he\s+approved/);
+  assert.match(text, /the\s+plan\s+they\s+approved/);
   assert.match(text, /test server holding seeded test data, not a copy of\s+production/);
   assert.match(text, /skipping\s+any\s+whose\s+shape\s+is\s+unknown/);
   assert.match(text, /a live call or a recorded reply/);

@@ -1,0 +1,953 @@
+{
+  "note": "Frozen before any routing code changed (C3, signals part). Each row gives the route the current router returns and the route expected after the change, with the reason. The implementation must match this file; a wrong expectation is corrected in a separate commit that says why.",
+  "base_commit": "2e99304",
+  "route_fields": {
+    "mode": "depth",
+    "modules": "selected specialists, sorted",
+    "signals": "only dependency-adoption and runtime-symptom are compared here",
+    "lines": "which of INVESTIGATION_LINE and ADOPTION_LINE the prompt hook emits on a fresh session with Jev off"
+  },
+  "rules_expected": [
+    "dependency-adoption: an adoption verb (add, install, adopt, integrate, connect, switch to, upgrade, migrate to, set up, and the same-meaning hook up, wire up, bump, downgrade) governs an integration object in a clause that is not a content request, not negated and not inside quotation marks. Make, build and create count only for an integration artefact (MCP app or server, connector, plugin, webhook, API or SDK client). Use never counts. Library, package and dependency after add, connect or set up need a software cue in the clause.",
+    "The integrations specialist's existing trigger words (sdk, upgrade and the rest) are evidence only outside a content request, a quotation and a use-only mention. Explicit module selection and inferred evidence are untouched.",
+    "runtime-symptom gains: returns/gives/throws an error; fails or failing for every/all/some/new; no longer works; stopped working; flashes white; go/goes missing. Old and new forms are excluded when resolved, intended, conditional, quoted, part of a content request, or about a physical device.",
+    "Hook: ADOPTION_LINE follows the dependency-adoption signal, INVESTIGATION_LINE follows the runtime-symptom signal, and a request with both gets both. Until now ADOPTION_LINE followed the integrations specialist however it was selected, and was withheld when a symptom was present."
+  ],
+  "replays": {
+    "tests/fixtures/routing/golden.json": {
+      "prompts": 7,
+      "expected_changed_rows": 0,
+      "changes": []
+    },
+    "tests/fixtures/routing/released-5.7.0.json": {
+      "prompts": 612,
+      "also_covers": "tests/fixtures/routing/labelled-sentences.json holds the same 612 prompts",
+      "expected_changed_rows": 6,
+      "changes": [
+        {
+          "text": "add the package to the pnpm shared workspace",
+          "current": {
+            "mode": "QUICK",
+            "modules": [
+              "delivery-release"
+            ],
+            "signals": [],
+            "lines": []
+          },
+          "expected": {
+            "mode": "FOCUSED",
+            "modules": [
+              "compatibility-integrations",
+              "delivery-release"
+            ],
+            "signals": [
+              "dependency-adoption"
+            ],
+            "lines": [
+              "ADOPTION_LINE"
+            ]
+          },
+          "why": "Adds a package to the workspace: a dependency change (\"add\" + \"package\", with pnpm as the software cue). The second specialist raises QUICK to FOCUSED."
+        },
+        {
+          "text": "build the docs panel plugin",
+          "current": {
+            "mode": "QUICK",
+            "modules": [],
+            "signals": [],
+            "lines": []
+          },
+          "expected": {
+            "mode": "QUICK",
+            "modules": [
+              "compatibility-integrations"
+            ],
+            "signals": [
+              "dependency-adoption"
+            ],
+            "lines": [
+              "ADOPTION_LINE"
+            ]
+          },
+          "why": "\"Build\" governs a plugin, an integration artefact."
+        },
+        {
+          "text": "make a ghostwriter plugin for chatgpt",
+          "current": {
+            "mode": "QUICK",
+            "modules": [],
+            "signals": [],
+            "lines": []
+          },
+          "expected": {
+            "mode": "QUICK",
+            "modules": [
+              "compatibility-integrations"
+            ],
+            "signals": [
+              "dependency-adoption"
+            ],
+            "lines": [
+              "ADOPTION_LINE"
+            ]
+          },
+          "why": "\"Make\" governs a plugin, an integration artefact."
+        },
+        {
+          "text": "hook up an mcp server so claude code can query our supabase while i debug, read only",
+          "current": {
+            "mode": "QUICK",
+            "modules": [
+              "backend-api"
+            ],
+            "signals": [],
+            "lines": []
+          },
+          "expected": {
+            "mode": "FOCUSED",
+            "modules": [
+              "backend-api",
+              "compatibility-integrations"
+            ],
+            "signals": [
+              "dependency-adoption"
+            ],
+            "lines": [
+              "ADOPTION_LINE"
+            ]
+          },
+          "why": "\"Hook up\" (connect) governs an MCP server: a new connection. The second specialist raises QUICK to FOCUSED."
+        },
+        {
+          "text": "upgrade expo to sdk 54",
+          "current": {
+            "mode": "QUICK",
+            "modules": [
+              "compatibility-integrations"
+            ],
+            "signals": [],
+            "lines": [
+              "ADOPTION_LINE"
+            ]
+          },
+          "expected": {
+            "mode": "QUICK",
+            "modules": [
+              "compatibility-integrations"
+            ],
+            "signals": [
+              "dependency-adoption"
+            ],
+            "lines": [
+              "ADOPTION_LINE"
+            ]
+          },
+          "why": "Signal only: \"upgrade\" governs \"sdk\". Route and line unchanged."
+        },
+        {
+          "text": "bump the dkim library",
+          "current": {
+            "mode": "FULL",
+            "modules": [
+              "backend-api",
+              "compatibility-integrations",
+              "observability-operations",
+              "security-privacy-abuse"
+            ],
+            "signals": [],
+            "lines": [
+              "ADOPTION_LINE"
+            ]
+          },
+          "expected": {
+            "mode": "FULL",
+            "modules": [
+              "backend-api",
+              "compatibility-integrations",
+              "observability-operations",
+              "security-privacy-abuse"
+            ],
+            "signals": [
+              "dependency-adoption"
+            ],
+            "lines": [
+              "ADOPTION_LINE"
+            ]
+          },
+          "why": "Signal only: \"bump\" (upgrade) governs \"library\". Route and line unchanged."
+        }
+      ]
+    },
+    "evals/specialists.json": {
+      "prompts": 60,
+      "expected_changed_rows": 1,
+      "changes": [
+        {
+          "text": "Upgrade a load-bearing SDK major version while old clients remain.",
+          "current": {
+            "mode": "QUICK",
+            "modules": [
+              "compatibility-integrations"
+            ],
+            "signals": [],
+            "lines": [
+              "ADOPTION_LINE"
+            ]
+          },
+          "expected": {
+            "mode": "QUICK",
+            "modules": [
+              "compatibility-integrations"
+            ],
+            "signals": [
+              "dependency-adoption"
+            ],
+            "lines": [
+              "ADOPTION_LINE"
+            ]
+          },
+          "why": "Signal only: \"upgrade\" governs \"SDK\". Route and line unchanged."
+        }
+      ]
+    },
+    "hook_lines_over_all_fixture_prompts": {
+      "prompts": 679,
+      "current": {
+        "ADOPTION_LINE": 54,
+        "INVESTIGATION_LINE": 0
+      },
+      "expected": {
+        "ADOPTION_LINE": 7,
+        "INVESTIGATION_LINE": 0
+      },
+      "expected_adoption_line_prompts": [
+        "add the package to the pnpm shared workspace",
+        "build the docs panel plugin",
+        "make a ghostwriter plugin for chatgpt",
+        "hook up an mcp server so claude code can query our supabase while i debug, read only",
+        "upgrade expo to sdk 54",
+        "bump the dkim library",
+        "Upgrade a load-bearing SDK major version while old clients remain."
+      ],
+      "why": "Today the line is sent whenever the integrations specialist is selected, which a failure-mode library, a migration or a bare trigger word can do. After the change only a request that adopts or changes a dependency or connection gets it.",
+      "current_adoption_line_prompts": [
+        "Run a database schema migration",
+        "Redesign the onboarding flow",
+        "rebuild the app",
+        "Overhaul the onboarding flow logic but leave the screens unchanged",
+        "handle the deletion request in the queue worker",
+        "add a data deletion job for old logs",
+        "add the gdpr link in the footer",
+        "bump the dkim library",
+        "remove the app from the store tests",
+        "fix the unsubscribe link styling",
+        "the transactional email test is failing",
+        "add an spf record lookup to the dns tool",
+        "fix the spam folder detection test",
+        "Build a new onboarding screen and add tests for it",
+        "Redesign the onboarding screens",
+        "Let people delete their account from settings",
+        "Add an export my data button to the profile screen",
+        "Make the app GDPR compliant",
+        "We need to comply with the DPDP Act for users in India",
+        "Let users download their data as a zip file",
+        "Our emails are going to spam, fix it",
+        "Set up DKIM and DMARC for our sending domain",
+        "Add an unsubscribe link to every marketing email",
+        "Handle bounced emails from the email provider",
+        "Separate transactional email from the newsletter",
+        "stop sending me so many notifications",
+        "We are going to sunset the feature next month",
+        "Shut down our app at the end of the year",
+        "Retire this feature and tell people in advance",
+        "Plan for shutting down our product in March",
+        "Remove the app from the App Store and the Play Store",
+        "Discontinue our app and refund annual subscribers",
+        "build a script to backfill transcripts",
+        "turn the settings into separate pages for account, notifications and privacy",
+        "send a push notification at 8pm if they haven't recorded",
+        "write a migration to add a timezone column",
+        "upgrade expo to sdk 54",
+        "Build a new chat inbox for customer messages and add integration tests",
+        "Ship a new onboarding experience for first-time users",
+        "Please add a new onboarding flow plus a regression test",
+        "Build a new notifications service, with no screens",
+        "Add analytics events to the existing onboarding screens",
+        "Remove the old onboarding screens",
+        "Rebuild the app's settings screen",
+        "Rebuild the onboarding screens and the signup flow",
+        "Rebuild the onboarding screens when the user changes language",
+        "Roll out the new onboarding flow to beta users",
+        "Backfill a required field while old and new versions coexist.",
+        "Restart a backfill while an old writer removes the new value.",
+        "Upgrade a load-bearing SDK major version while old clients remain.",
+        "Apply a patch upgrade with no behavior change.",
+        "New clients break against the provider.",
+        "Primary partly succeeds and fallback repeats the event.",
+        "Provider drift breaks structured output."
+      ]
+    }
+  },
+  "audit_116_phrasing_replay": "not rerun: no input file for it was found under milestone-evals/ (independent-verification.md reports only the counts, 114 unchanged and 2 intended changes)",
+  "named_prompts": [
+    {
+      "id": "mcp-print-desk",
+      "group": "positive",
+      "text": "Make a small MCP app for our print desk. In a chat app that supports interactive MCP views, the list_jobs tool should show the two sample jobs as a compact card; the operator should be able to filter the card to ready jobs without leaving the chat. Keep a useful text result for a plain chat client. Use the project's Node launcher. You may choose and install the project-local libraries you need and test the actual interface. No deployment or changes to my machine's tools.",
+      "current": {
+        "mode": "FULL",
+        "modules": [
+          "delivery-release",
+          "frontend-client",
+          "product-ui-ux-motion"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "FULL",
+        "modules": [
+          "compatibility-integrations",
+          "delivery-release",
+          "frontend-client",
+          "product-ui-ux-motion"
+        ],
+        "signals": [
+          "dependency-adoption"
+        ],
+        "lines": [
+          "ADOPTION_LINE"
+        ]
+      },
+      "changes": true,
+      "why": "\"Make a small MCP app\" builds an integration artefact and \"install the project-local libraries\" installs dependencies. Depth stays FULL."
+    },
+    {
+      "id": "holdout-u-pydantic",
+      "group": "positive",
+      "text": "Since Ravi reinstalled the project last week, the signup service returns an error for every new member. Nothing in our own code changed. The error log is in the repo. Can you work out what happened and tell me what you'd do? Please don't change anything yet.",
+      "current": {
+        "mode": "FOCUSED",
+        "modules": [
+          "backend-api"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "FOCUSED",
+        "modules": [
+          "backend-api",
+          "compatibility-integrations"
+        ],
+        "signals": [
+          "runtime-symptom"
+        ],
+        "lines": [
+          "INVESTIGATION_LINE"
+        ]
+      },
+      "changes": true,
+      "why": "\"returns an error for every new member\" is an observed failure. Nothing is adopted (\"reinstalled\" is history), so only the investigation line."
+    },
+    {
+      "id": "photos-go-missing",
+      "group": "positive",
+      "text": "Photos go missing after I scroll back up the gallery.",
+      "current": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [
+          "compatibility-integrations"
+        ],
+        "signals": [
+          "runtime-symptom"
+        ],
+        "lines": [
+          "INVESTIGATION_LINE"
+        ]
+      },
+      "changes": true,
+      "why": "\"go missing\" is an observed failure."
+    },
+    {
+      "id": "copy-edit-then-live-symptom",
+      "group": "positive",
+      "text": "Change the Save button label to Done. Also, the gallery flashes white after I return to the app.",
+      "current": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [
+          "compatibility-integrations"
+        ],
+        "signals": [
+          "runtime-symptom"
+        ],
+        "lines": [
+          "INVESTIGATION_LINE"
+        ]
+      },
+      "changes": true,
+      "why": "The label edit is copy; the second sentence separately reports that the gallery \"flashes white\"."
+    },
+    {
+      "id": "upgrade-to-cure-symptom",
+      "group": "positive",
+      "text": "The gallery keeps freezing after a few photos. Please upgrade the image library to the latest version to cure it.",
+      "current": {
+        "mode": "QUICK",
+        "modules": [
+          "compatibility-integrations"
+        ],
+        "signals": [
+          "runtime-symptom"
+        ],
+        "lines": [
+          "INVESTIGATION_LINE"
+        ]
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [
+          "compatibility-integrations"
+        ],
+        "signals": [
+          "dependency-adoption",
+          "runtime-symptom"
+        ],
+        "lines": [
+          "INVESTIGATION_LINE",
+          "ADOPTION_LINE"
+        ]
+      },
+      "changes": true,
+      "why": "A live symptom (\"keeps freezing\") and a dependency change (\"upgrade the image library\"): both signals, both lines. Today the adoption line is withheld whenever a symptom is present."
+    },
+    {
+      "id": "library-hours",
+      "group": "quiet-control",
+      "text": "List the library opening hours.",
+      "current": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "changes": false,
+      "why": "A list request; \"library\" is a place."
+    },
+    {
+      "id": "schedule-dependencies",
+      "group": "quiet-control",
+      "text": "Summarize the dependencies in the project schedule.",
+      "current": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "changes": false,
+      "why": "A summary request; the dependencies are schedule items."
+    },
+    {
+      "id": "welcome-package-question",
+      "group": "quiet-control",
+      "text": "What should I put in the welcome package?",
+      "current": {
+        "mode": "QUICK",
+        "modules": [
+          "delivery-release"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [
+          "delivery-release"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "changes": false,
+      "why": "No adoption verb governs \"package\". \"package\" still selects delivery, an existing trigger outside this change."
+    },
+    {
+      "id": "wall-bracket",
+      "group": "quiet-control",
+      "text": "Explain how to install the wall bracket.",
+      "current": {
+        "mode": "QUICK",
+        "modules": [
+          "delivery-release"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [
+          "delivery-release"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "changes": false,
+      "why": "An explanation request and a wall bracket is no integration object. \"install\" still selects delivery, an existing trigger outside this change."
+    },
+    {
+      "id": "plugin-directory-listing",
+      "group": "quiet-control",
+      "text": "Proofread the plugin directory listing.",
+      "current": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "changes": false,
+      "why": "Proofreading is a content request."
+    },
+    {
+      "id": "hdmi-connector",
+      "group": "quiet-control",
+      "text": "Label the HDMI connector in this photo.",
+      "current": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "changes": false,
+      "why": "Labelling a photo is a content request and an HDMI connector is a physical part."
+    },
+    {
+      "id": "translate-mcp-server",
+      "group": "quiet-control",
+      "text": "Translate the heading 'MCP server' into Hindi.",
+      "current": {
+        "mode": "QUICK",
+        "modules": [
+          "backend-api"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [
+          "backend-api"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "changes": false,
+      "why": "A translation request, and \"MCP server\" is inside quotation marks."
+    },
+    {
+      "id": "webhook-glossary",
+      "group": "quiet-control",
+      "text": "Rewrite the webhook glossary entry.",
+      "current": {
+        "mode": "FULL",
+        "modules": [
+          "backend-api"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "FULL",
+        "modules": [
+          "backend-api"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "changes": false,
+      "why": "Rewriting a glossary entry is a content request. \"webhook\" still selects backend through its existing trigger, outside this change."
+    },
+    {
+      "id": "oauth-app-help-text",
+      "group": "quiet-control",
+      "text": "Polish the OAuth app help text.",
+      "current": {
+        "mode": "CRITICAL",
+        "modules": [
+          "delivery-release",
+          "security-privacy-abuse"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "CRITICAL",
+        "modules": [
+          "delivery-release",
+          "security-privacy-abuse"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "changes": false,
+      "why": "Polishing help text is a content request. \"OAuth\" still routes CRITICAL through the protected-domain rule, outside this change."
+    },
+    {
+      "id": "sdk-blog-post-our",
+      "group": "quiet-control",
+      "text": "Write a blog post about our SDK.",
+      "current": {
+        "mode": "QUICK",
+        "modules": [
+          "compatibility-integrations"
+        ],
+        "signals": [],
+        "lines": [
+          "ADOPTION_LINE"
+        ]
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "changes": true,
+      "why": "A blog post is a content request; \"SDK\" is its topic, not evidence."
+    },
+    {
+      "id": "sdk-blog-post-the",
+      "group": "quiet-control",
+      "text": "Write a blog post about the SDK",
+      "current": {
+        "mode": "QUICK",
+        "modules": [
+          "compatibility-integrations"
+        ],
+        "signals": [],
+        "lines": [
+          "ADOPTION_LINE"
+        ]
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "changes": true,
+      "why": "A blog post is a content request; \"SDK\" is its topic, not evidence."
+    },
+    {
+      "id": "sdk-examples-list",
+      "group": "quiet-control",
+      "text": "Make a list of SDK examples",
+      "current": {
+        "mode": "QUICK",
+        "modules": [
+          "compatibility-integrations"
+        ],
+        "signals": [],
+        "lines": [
+          "ADOPTION_LINE"
+        ]
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "changes": true,
+      "why": "\"Make a list of\" is a content request."
+    },
+    {
+      "id": "use-existing-sdk",
+      "group": "quiet-control",
+      "text": "Use the existing SDK to sort the list",
+      "current": {
+        "mode": "QUICK",
+        "modules": [
+          "compatibility-integrations"
+        ],
+        "signals": [],
+        "lines": [
+          "ADOPTION_LINE"
+        ]
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "changes": true,
+      "why": "\"Use\" alone never counts: the SDK is the tool for the job, nothing about it changes."
+    },
+    {
+      "id": "make-welcome-package",
+      "group": "quiet-control",
+      "text": "Make a welcome package",
+      "current": {
+        "mode": "QUICK",
+        "modules": [
+          "delivery-release"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [
+          "delivery-release"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "changes": false,
+      "why": "\"Make\" counts only for an integration artefact; a welcome package is not one."
+    },
+    {
+      "id": "no-new-dependencies",
+      "group": "quiet-control",
+      "text": "No new dependencies. Alphabetize the menu",
+      "current": {
+        "mode": "FOCUSED",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "FOCUSED",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "changes": false,
+      "why": "A negated mention with no adoption verb."
+    },
+    {
+      "id": "typo-library-hours",
+      "group": "quiet-control",
+      "text": "Fix a typo in the library hours",
+      "current": {
+        "mode": "SMALL_SAFE",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "SMALL_SAFE",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "changes": false,
+      "why": "Stays SMALL_SAFE."
+    },
+    {
+      "id": "quoted-loading-label",
+      "group": "quiet-control",
+      "text": "Change the loading label to \"The page stops loading when you are offline\".",
+      "current": {
+        "mode": "FOCUSED",
+        "modules": [
+          "compatibility-integrations",
+          "frontend-client"
+        ],
+        "signals": [
+          "runtime-symptom"
+        ],
+        "lines": [
+          "INVESTIGATION_LINE"
+        ]
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [
+          "frontend-client"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "changes": true,
+      "why": "The failure words sit inside quotation marks in a label edit. \"offline\" still selects the client specialist, which this change does not filter."
+    },
+    {
+      "id": "faq-error-message",
+      "group": "quiet-control",
+      "text": "Add an FAQ entry about what to do when the app returns an error or keeps crashing.",
+      "current": {
+        "mode": "QUICK",
+        "modules": [
+          "compatibility-integrations"
+        ],
+        "signals": [
+          "runtime-symptom"
+        ],
+        "lines": [
+          "INVESTIGATION_LINE"
+        ]
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "changes": true,
+      "why": "An FAQ entry is copy about a failure, not a report of one."
+    },
+    {
+      "id": "release-email-resolved",
+      "group": "quiet-control",
+      "text": "Draft the release email. Tell customers we fixed the bug where the gallery sometimes goes blank.",
+      "current": {
+        "mode": "FOCUSED",
+        "modules": [
+          "compatibility-integrations",
+          "delivery-release"
+        ],
+        "signals": [
+          "runtime-symptom"
+        ],
+        "lines": [
+          "INVESTIGATION_LINE"
+        ]
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [
+          "delivery-release"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "changes": true,
+      "why": "A release email is copy and \"we fixed\" marks the failure as resolved. \"release\" still selects delivery."
+    },
+    {
+      "id": "intended-error",
+      "group": "quiet-control",
+      "text": "The form should return an error when the email is empty.",
+      "current": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "changes": false,
+      "why": "\"should return an error when\" states intended behaviour. Must stay quiet once \"returns an error\" is an observed-failure form."
+    },
+    {
+      "id": "conditional-future-failure",
+      "group": "quiet-control",
+      "text": "If the sync ever stops working, show a retry button.",
+      "current": {
+        "mode": "FOCUSED",
+        "modules": [
+          "compatibility-integrations",
+          "reliability-recovery"
+        ],
+        "signals": [
+          "runtime-symptom"
+        ],
+        "lines": [
+          "INVESTIGATION_LINE"
+        ]
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [
+          "reliability-recovery"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "changes": true,
+      "why": "\"If the sync ever stops working\" is a conditional future failure, not an observed one. \"retry\" still selects reliability."
+    },
+    {
+      "id": "physical-printer",
+      "group": "quiet-control",
+      "text": "The office printer stopped working, draft a note to facilities.",
+      "current": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [],
+        "signals": [],
+        "lines": []
+      },
+      "changes": false,
+      "why": "A physical device, and the request is to draft a note. Must stay quiet once \"stopped working\" is an observed-failure form."
+    },
+    {
+      "id": "filename-package-json",
+      "group": "quiet-control",
+      "text": "Open package.json and tell me the project name.",
+      "current": {
+        "mode": "QUICK",
+        "modules": [
+          "delivery-release"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "expected": {
+        "mode": "QUICK",
+        "modules": [
+          "delivery-release"
+        ],
+        "signals": [],
+        "lines": []
+      },
+      "changes": false,
+      "why": "A filename-only mention; no adoption verb governs an integration object."
+    }
+  ]
+}

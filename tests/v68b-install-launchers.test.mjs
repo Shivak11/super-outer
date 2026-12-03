@@ -59,8 +59,9 @@ const installCases = [
 ];
 for (const [exit, message] of installCases) {
   test(`the install launcher, when the installer exits ${exit}, prints its own outcome line and exits ${exit}`, { skip }, () => {
-    const result = run("Install Super-outer.command", { answers: "3\nYES\nx", exit });
-    assert.match(result.text, /stub ran: --from-bundle .* --components skills,mod/, result.text);
+    // The public release offers one optional part: 1 is the learning skills.
+    const result = run("Install Super-outer.command", { answers: "1\nYES\nx", exit });
+    assert.match(result.text, /stub ran: --from-bundle .* --components skills\b/, result.text);
     assert.doesNotMatch(result.text, /read-only variable/, "the launcher itself must not fail after the work is done");
     assert.match(result.text, message, result.text);
     assert.equal(result.status, exit, result.text);

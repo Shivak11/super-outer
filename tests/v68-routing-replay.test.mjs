@@ -1,5 +1,5 @@
 // 6.8, C3: the routing fixtures replayed against the differences frozen in
-// docs/plans/super-outer-v6.8-route-diff-expected.json before the router
+// tests/fixtures/routing/route-diff-expected-6.8.json before the router
 // changed. A row may differ from the last release only where that file says so.
 import assert from "node:assert/strict";
 import fs from "node:fs";
