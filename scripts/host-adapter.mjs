@@ -9,7 +9,7 @@ import { digestPackageTree } from "./build-package.mjs";
 
 const CLAUDE_MARKETPLACE = "super-outer";
 const CODEX_MARKETPLACE = "personal";
-const SUPER_OUTER_VERSION = "6.9.0";
+const SUPER_OUTER_VERSION = "6.11.0";
 const CODEX_AGENT_FILES = Object.freeze([
   "benchmark-researcher.toml",
   "design-prototyper.toml",

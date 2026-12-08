@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Evals</title>
+<style>
+:root{color-scheme:light;--bg:#f5f6f8;--surf:#fff;--ink:#14181f;--mute:#5e6b7a;--line:#e3e6eb;--track:#eef0f3;--blue:#2f6fd0;--bluebg:#e8f0fc;--warm:#c2410c;--warmbg:#fdeee5;--shadow:0 1px 2px rgba(20,24,31,.05)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1200px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,16px)}
+h1{font-size:clamp(30px,4.4vw,52px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px;font-weight:700;max-width:24ch}
+h1+p{margin:0;max-width:64ch;font-size:18px;color:var(--mute)}
+h2{font-size:clamp(20px,2.2vw,26px);line-height:1.25;margin:0 0 6px;font-weight:700}
+h2+p{margin:0 0 16px;color:var(--mute)}
+section{margin-top:28px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:20px 22px;box-shadow:var(--shadow)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px;margin-top:24px}
+.fig{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.fig b{display:block;font-size:32px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.15}
+.fig span{font-size:14px;color:var(--mute)}
+.fig.problem{border-color:var(--warm)}
+.fig.problem b{color:var(--warm)}
+.features{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.feature h3{margin:0 0 2px;font-size:19px}
+.feature>p{margin:0 0 12px;color:var(--mute);font-size:15px}
+ul.plain{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ul.plain li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:15px;border-top:1px solid var(--line);padding-top:8px}
+ul.plain li small{grid-column:1/-1;color:var(--mute);font-size:14px}
+.ok{color:var(--blue);font-weight:600;white-space:nowrap}
+.gap{color:var(--warm);font-weight:600;white-space:nowrap}
+ol.next{margin:0;padding-left:1.4em;display:grid;gap:6px}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:15px;align-items:baseline}
+.bar i{grid-column:1/-1;height:10px;background:var(--track);border-radius:0 4px 4px 0;overflow:hidden;display:block}
+.bar i b{display:block;height:100%;background:var(--blue);border-radius:0 4px 4px 0}
+.bar.problem i b{background:var(--warm)}
+.bar em{font-style:normal;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:14px}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.samples{display:grid;gap:10px}
+.sample{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
+.sample small{display:block;color:var(--mute);font-size:13px;margin-bottom:4px}
+@media (max-width:640px){.features{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main class="wrap" id="page"></main>
+<!--
+  Replace the JSON below with the real data. Every "<" inside it must be
+  written as <, which scripts/fill-dashboard.mjs does. The page builds
+  everything with textContent, so text from a trace is shown as text and can
+  never run as code.
+-->
+<script type="application/json" id="data">
+{
+  "headline": "Two of three features have no eval for their costliest failure",
+  "meaning": "Voice notes and nudges can fail in ways nobody would see. Build the two evals at the top of the list first.",
+  "figures": [
+    {"value": "4", "label": "evals live"},
+    {"value": "2 of 3", "label": "judges calibrated"},
+    {"value": "2", "label": "costly failures with no eval", "problem": true},
+    {"value": "$3.10", "label": "judge spend this week, of $4.00 estimated"}
+  ],
+  "features": [
+    {
+      "name": "Chat replies",
+      "purpose": "Answers a learner's question from the course material.",
+      "items": [
+        {"name": "Question left unanswered", "covered": true, "detail": "Judge caught 41 of 45 failures (likely range 79 to 96%) and passed 88 of 92 successes (likely range 89 to 99%)."},
+        {"name": "Shows another learner's record", "covered": true, "detail": "Code check before each release, with a look-alike legitimate request."}
+      ]
+    },
+    {
+      "name": "Voice notes",
+      "purpose": "Turns a recording into a transcript the learner can read back.",
+      "items": [
+        {"name": "Transcript drops names and course terms", "covered": false, "detail": "Seen in 9 of 60 sampled notes. No eval yet."}
+      ]
+    },
+    {
+      "name": "Nudges",
+      "purpose": "Invites a learner back with a message built from their own notes.",
+      "items": [
+        {"name": "Nudge quotes words the learner never said", "covered": false, "detail": "Seen in 3 of 40 sampled nudges. No eval yet."}
+      ]
+    }
+  ],
+  "next": [
+    "voice-notes.transcript-keeps-names: code check against a hand-corrected set of 50 recordings",
+    "nudges.quotes-are-real: code check that every quoted phrase appears in the learner's notes"
+  ],
+  "failures": [
+    {"name": "Question left unanswered", "count": 21, "of": 110},
+    {"name": "Transcript drops names and course terms", "count": 9, "of": 60, "problem": true},
+    {"name": "Nudge quotes words the learner never said", "count": 3, "of": 40, "problem": true}
+  ],
+  "judges": [
+    {"judge": "chat.question-answered", "failure": "Question left unanswered", "caught": "41 of 45, 91% (79 to 96%)", "passed": "88 of 92, 96% (89 to 99%)", "unknown": 3, "unreadable": 0, "status": "calibrated"},
+    {"judge": "nudges.tone-follows-rules", "failure": "Nudge reads as pressure", "caught": "6 of 7, 86% (49 to 97%)", "passed": "70 of 73, 96% (89 to 99%)", "unknown": 1, "unreadable": 2, "status": "not yet calibrated: needs 13 more labelled failures"}
+  ],
+  "trend": [
+    {"eval": "chat.question-answered", "measure": "passed every time", "weeks": ["74%", "77%", "81%"]}
+  ],
+  "cost": [
+    {"label": "Cost per successful task", "value": "$0.004"},
+    {"label": "Median wait", "value": "2.1 s"},
+    {"label": "Slowest one in twenty", "value": "7.8 s"},
+    {"label": "Retries per 100 tasks", "value": "6"}
+  ],
+  "gaps": ["App-opens per user per week live in the analytics database, so this page cannot show them yet."],
+  "samples": [
+    {"label": "Example of an unanswered question (masked)", "text": "Learner asks when the next quiz opens. \u003cscript\u003ealert('this stays text')\u003c/script\u003e Reply talks about the previous quiz."}
+  ]
+}
+</script>
+<script>
+(() => {
+  const data = JSON.parse(document.getElementById("data").textContent);
+  const page = document.getElementById("page");
+  // Every piece of text goes in through textContent. esc() is for any place a
+  // later edit needs HTML: never insert trace text without it.
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+  const el = (tag, props = {}, children = []) => {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+      if (key === "text") node.textContent = String(value ?? "");
+      else if (key === "class") node.className = value;
+      else node.setAttribute(key, String(value));
+    }
+    for (const child of children) if (child) node.append(child);
+    return node;
+  };
+  const section = (title, meaning, body) => el("section", {}, [el("h2", { text: title }), meaning ? el("p", { text: meaning }) : null, body]);
+
+  page.append(el("h1", { text: data.headline }), el("p", { text: data.meaning }));
+  page.append(el("div", { class: "figs" }, (data.figures ?? []).map((fig) => el("div", { class: `fig${fig.problem ? " problem" : ""}` }, [el("b", { text: fig.value }), el("span", { text: fig.label })]))));
+
+  const uncovered = (data.features ?? []).flatMap((feature) => feature.items.filter((item) => !item.covered));
+  page.append(section(
+    uncovered.length ? `${uncovered.length} costly failures have no eval yet` : "Every costly failure has an eval",
+    "Each feature, what it is for, and whether its costly failures and obligations are covered.",
+    el("div", { class: "features" }, (data.features ?? []).map((feature) => el("div", { class: "card feature" }, [
+      el("h3", { text: feature.name }), el("p", { text: feature.purpose }),
+      el("ul", { class: "plain" }, feature.items.map((item) => el("li", {}, [
+        el("span", { text: item.name }), el("span", { class: item.covered ? "ok" : "gap", text: item.covered ? "Covered" : "No eval" }), el("small", { text: item.detail }),
+      ]))),
+    ]))),
+  ));
+
+  if ((data.next ?? []).length) page.append(section(`Build these ${data.next.length} evals next`, "Ranked across the whole product by harm, then how often, then the scoreboard.", el("div", { class: "card" }, [el("ol", { class: "next" }, data.next.map((item) => el("li", { text: item })))])));
+
+  const failures = data.failures ?? [];
+  if (failures.length) {
+    const top = failures[0];
+    page.append(section(`${top.name} is the most common failure, in ${top.count} of ${top.of} traces`, "Failure types in the owner's words, counted in the labelled sample.", el("div", { class: "card bars" }, failures.map((row) => {
+      const bar = el("i", {}, [el("b")]);
+      bar.firstChild.style.width = `${Math.round((row.count / Math.max(1, row.of)) * 100)}%`;
+      return el("div", { class: `bar${row.problem ? " problem" : ""}` }, [el("span", { text: row.name }), el("em", { text: `${row.count} of ${row.of}` }), bar]);
+    }))));
+  }
+
+  const table = (headers, rows) => el("div", { class: "card scroll" }, [el("table", {}, [
+    el("thead", {}, [el("tr", {}, headers.map((header) => el("th", { text: header })))]),
+    el("tbody", {}, rows.map((cells) => el("tr", {}, cells.map((cell) => el("td", { text: cell, class: /^[\d$]/.test(String(cell)) ? "num" : "" }))))),
+  ])]);
+
+  const judges = data.judges ?? [];
+  if (judges.length) {
+    const waiting = judges.filter((judge) => judge.status !== "calibrated").length;
+    page.append(section(waiting ? `${waiting} of ${judges.length} judges ${waiting === 1 ? "is" : "are"} not yet calibrated` : `All ${judges.length} judges agree with the owner's labels`,
+      "Unreadable and \"not enough information\" replies are counted apart from the two rates.",
+      table(["Judge", "Failure type", "Failures caught", "Successes passed", "Not enough information", "Unreadable", "Status"], judges.map((judge) => [judge.judge, judge.failure, judge.caught, judge.passed, String(judge.unknown), String(judge.unreadable), judge.status]))));
+  }
+
+  const trend = data.trend ?? [];
+  if (trend.length) page.append(section("Results by week", null, table(["Eval", "Measure", ...trend[0].weeks.map((_, index) => `Week ${index + 1}`)], trend.map((row) => [row.eval, row.measure, ...row.weeks]))));
+  if ((data.cost ?? []).length) page.append(section("Cost and speed", null, table(["Measure", "Value"], data.cost.map((row) => [row.label, row.value]))));
+  if ((data.gaps ?? []).length) page.append(section("What this page cannot show yet", null, el("div", { class: "card" }, [el("ul", {}, data.gaps.map((gap) => el("li", { text: gap })))])));
+  if ((data.samples ?? []).length) page.append(section("Examples from the masked sample", null, el("div", { class: "card samples" }, data.samples.map((sample) => el("div", { class: "sample" }, [el("small", { text: sample.label }), document.createTextNode(String(sample.text ?? ""))])))));
+})();
+</script>
+</body>
+</html>

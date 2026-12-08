@@ -1,5 +1,40 @@
 # Changelog
 
+## 6.11.0 public release - 2026-12-08
+
+This repository now holds Super-outer 6.11.0. It brings the 6.10.0 and 6.11.0 changes below to the public release.
+
+- Install from this repository with `npm run install:github -- --ref main`. The installer takes only a version whose checks passed on this repository's own CI.
+- The optional status strip for Claude Code is still not part of the public release. `--components` takes `skills` or `none`.
+
+## 6.11.0 - 2026-12-08
+
+`jev-opportunities` now also finds decisions an agent loop lacks or has switched off, and its findings say who waits on a call, what to send, how to calibrate and what the saving is once fallbacks are counted. Shiva asked for it on 8 December 2026 after a LangChain talk on where decision models fit in an agent harness; the plan is `docs/plans/super-outer-v6.11-jev-harness-decisions.md`.
+
+- **A second pass, "decisions worth adding".** The skill walks the agent loop (the input, before a tool call, tool output, before the final answer, across the loop) and reports a missing router, risk check, guardrail, rubric check or watchdog. It reports one only on evidence in the code, such as a risk check that was switched off for being slow, an approval step that asks a person on every call, or a step limit that comments or logs show the agent reaching. A step limit alone, a documented owner setting and a decision plain code could make are not evidence. At most 3 additions, inside the existing cap of 7, numbered A1 to A3 and never dropped to make room for a swap. This widens Shiva's 22 October decision that the scope was swaps only.
+- **A safety decision fails closed.** The action runs only on a clear "safe" answer; anything else, a timeout or an outage asks the person or blocks. Every such finding says that a wrong "safe" answer runs the action and names what stands behind the check. A decision model alone is never proposed in front of an action that cannot be undone; a tool that deletes, pays or sends with no approval goes to the security review.
+- **Who waits on the call.** The findings table says whether a person or an agent loop waits on each call, and between findings of similar saving the one someone waits on ranks first. Gate 2 now passes a call that blocks every step even when its volume is modest.
+- **A fuzzy judge is split before it is rejected.** A grader that writes reasoning but whose reply code reduces to a verdict becomes a finding when it splits into a few closed questions that code combines. It stays rejected when a person reads the explanation.
+- **State to send, and a fifth gate.** Every proposed shape names the fields to send and says whether they fit the engine's limit, read from the live docs in that run. Input that fits no allowed engine's default limit, and cannot be trimmed to fields code already has, fails the new gate 5. Credentials, keys, tokens and unpublished file contents now count as private.
+- **Calibration and honest savings.** Every finding names the labelled cases it needs and a side-by-side run before the swap, and hands the running of it to `eval-design`. The saving is a range at two assumed fallback rates, and a finding says that a case which falls back makes two calls.
+- **Long lists are "test first".** A choice over a long list, such as a skill picker, is proposed as two steps with a way to answer that nothing fits.
+- **Evals.** Four new should-find cases and four new should-stay-quiet cases, with two new fixtures. No figure quoted in the talk is fixed in the skill, and a test checks that.
+
+## 6.10.0 - 2026-12-08
+
+A new skill, `eval-design`, works out with the owner what an AI product should evaluate, sets the evals up in the product's own Langfuse project switched off, and checks each judge against the owner's labels before it runs on live traffic. Super-outer never starts or suggests it; it runs when the owner asks, as `/super-outer:eval-design` in Claude Code and `$eval-design` in Codex.
+
+- **Nine steps, each with a "Done when" line.** Read the product, name the number it serves and its obligations, look at a masked sample of real traces, research how similar products are evaluated, choose what to evaluate per feature, choose a grader and a place to run each eval, set it up, calibrate, and build a one-page dashboard. A run can stop after step 5 with a ranked table and load nothing about setup, calibration or the dashboard.
+- **Rare failures still get an eval.** Besides the failure types found in the sample, each obligation, such as one user reading another user's data, gets an eval that tests both the attack and a legitimate request that looks like it.
+- **Keys never pass through the chat.** `connect-langfuse.mjs` reads the keys from the clipboard, checks them against Langfuse cloud (or a self-hosted address the owner confirms) over https with no redirects, and saves a profile only after the check passes, by an atomic rename that never follows a symlink. It never prints a key. A key pasted into the chat is not saved, and the owner is told to replace it.
+- **Every Langfuse call names the project first.** The scripts load only the profile the plan file names, ignore any Langfuse keys in the shell, and refuse to read or write when the keys open a different project.
+- **Masked, capped samples.** `sample-traces.mjs` reads traces through Langfuse's Observations API v2, pulls at most 1,000 traces spread across features and days, masks emails, phone numbers and tokens, replaces every user and session id with a pseudonym, and refuses to write a file when data with an email field came back unchanged. `count-traces.mjs` counts a week of traces through Metrics API v2 for the judge cost estimate.
+- **Judges are calibrated per failure type.** `judge-agreement.mjs` reports how many failures each judge caught and how many passes it let through, each with its count and a likely range, and says "not yet calibrated" until there are at least 100 labels, 20 failures and 20 passes. Tuning and held-back labels are split by user so no user is in both.
+- **Calibration runs inside Langfuse when it can.** Stored outputs are sent as an experiment in a separate environment, and the rule is created switched off, read back, and switched on only if its stored filters match. When that route is unavailable, a local runner needs a model key, which is the owner's decision; until then judges stay off.
+- **Live judges score each trace once.** A live rule filters to the top observation of each trace (`isRootObservation`) as well as to production, which is the same set `count-traces.mjs` counts for the cost estimate, and every rule switch is written `--enabled=false`, the only form the Langfuse CLI reads as off.
+- **The dashboard shows trace text as text.** The page builds everything with `textContent`, its data block escapes every `<`, and a content security policy blocks loading anything from the network.
+- **Both hosts must list the skill.** `npm run ci:hosts` now checks that Claude Code and Codex list `super-outer:eval-design` from the installed copy, beside the existing check of the five Codex hook events.
+
 ## 6.9.0 public release - 2026-12-03
 
 This repository now holds Super-outer 6.9.0. It brings the 6.7.0, 6.7.1, 6.8.0 and 6.9.0 changes below to the public release.

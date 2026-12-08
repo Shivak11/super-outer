@@ -1,0 +1,6 @@
+interface:
+  display_name: "Set up evals"
+  short_description: "Plans and calibrates evals for an AI product"
+  default_prompt: "Use $eval-design to work out what this product should evaluate and set it up."
+policy:
+  allow_implicit_invocation: true

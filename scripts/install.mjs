@@ -20,7 +20,7 @@ import { isMainModule } from "../src/is-main.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_SOURCE_ROOT = path.dirname(SCRIPT_DIR);
-export const SUPER_OUTER_VERSION = "6.9.0";
+export const SUPER_OUTER_VERSION = "6.11.0";
 const OUTER_ALIAS_RELATIVE = ".claude/commands/outer.md";
 const HOST_COMMAND_IDS = new Set([
   "claude-marketplace",

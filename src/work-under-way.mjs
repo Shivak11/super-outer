@@ -269,7 +269,7 @@ const GENERAL_MOMENTS = Object.freeze([
 const CODE_ONLY = Object.freeze([
   ":(exclude,glob)**/skills/super-outer/**", ":(exclude,glob)**/skills/draw-system-diagram/**", ":(exclude,glob)**/skills/team-technical-diagram/**",
   ":(exclude,glob)**/skills/jev-opportunities/**", ":(exclude,glob)**/skills/caveman-opportunities/**",
-  ":(exclude,glob)**/skills/edge-cases/**", ":(exclude,glob)**/skills/agent-tool-review/**",
+  ":(exclude,glob)**/skills/edge-cases/**", ":(exclude,glob)**/skills/agent-tool-review/**", ":(exclude,glob)**/skills/eval-design/**",
   ":(exclude,glob).engineering/**", ":(exclude,glob)docs/**",
   ":(exclude,glob)**/*.md", ":(exclude,glob)**/*.mdx", ":(exclude,glob)**/package.json",
   ":(exclude,glob)**/package-lock.json", ":(exclude,glob)**/pnpm-lock.yaml", ":(exclude,glob)**/yarn.lock", ":(exclude,glob)**/bun.lock*",

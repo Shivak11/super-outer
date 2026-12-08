@@ -22,6 +22,14 @@ const NAMED_CASES = {
     "private-input-already-at-anthropic",
     "free-text-output-stays",
     "ordinary-code-not-run",
+    "disabled-risk-check",
+    "fuzzy-judge-decomposed",
+    "blocking-call-ranks-first",
+    "loop-without-progress-check",
+    "no-evidence-no-addition",
+    "irreversible-action-needs-more-than-a-model",
+    "input-too-large-to-send",
+    "owner-switch-is-not-evidence",
   ],
   "caveman-opportunities": [
     "subagent-brief",
@@ -47,6 +55,10 @@ const NAMED_CASES = {
     "ordinary-code-not-run",
   ],
 };
+
+// 6.11.0 adds a second pass to jev-opportunities (decisions a loop lacks), so
+// it carries more cases than the other finders.
+const MOST_CASES = { "jev-opportunities": 14 };
 
 for (const name of FINDERS) {
   const dir = path.resolve("skills", name);
@@ -110,8 +122,9 @@ for (const name of FINDERS) {
     }
     const find = evals.evals.filter((item) => item.expect === "find").length;
     const quiet = evals.evals.filter((item) => item.expect === "quiet").length;
-    assert.ok(find >= 8 && find <= 12, `${find} should-find cases`);
-    assert.ok(quiet >= 8 && quiet <= 12, `${quiet} should-stay-quiet cases`);
+    const most = MOST_CASES[name] ?? 12;
+    assert.ok(find >= 8 && find <= most, `${find} should-find cases`);
+    assert.ok(quiet >= 8 && quiet <= most, `${quiet} should-stay-quiet cases`);
     const names = new Set(evals.evals.map((item) => item.name));
     for (const required of NAMED_CASES[name]) assert.ok(names.has(required), `eval ${required} exists`);
   });
@@ -153,6 +166,55 @@ test("jev-opportunities reads live docs and names all four outcomes", () => {
   assert.match(text, /claude-api/);
   assert.match(text, /output_config/);
   assert.ok(!/gpt-6-luna/.test(read("skills/jev-opportunities/SKILL.md")), "the model name is read from the live docs, not fixed in the skill");
+});
+
+test("jev-opportunities looks for missing decisions only on evidence, and safety decisions fail closed", () => {
+  const skill = read("skills/jev-opportunities/SKILL.md");
+  const reference = read("skills/jev-opportunities/references/engines.md");
+  assert.match(skill, /## 5\. Look for decisions worth adding/);
+  assert.match(skill, /### Decisions worth adding/);
+  assert.match(skill, /at most 3 of them additions/);
+  assert.match(skill, /never dropped to fit a swap/);
+  assert.match(skill, /a\s+call a person waits on is first/);
+  assert.match(skill, /only on evidence in the code/);
+  assert.match(skill, /general advice is not a finding/);
+  assert.match(skill, /A call that\s+runs today belongs in Findings/);
+  assert.match(skill, /a decision plain code could make is no\s+addition/);
+  assert.match(skill, /Gates 2 to 5 and hard rule 7 apply to every addition/);
+  assert.match(skill, /fails closed/);
+  assert.match(skill, /runs only on a clear "safe"\s+answer/);
+  assert.match(skill, /asks the person or blocks/);
+  assert.match(skill, /never the only control/);
+  assert.match(skill, /5\. \*\*Fits\.\*\*/);
+  assert.match(skill, /who waits on/);
+  assert.match(skill, /two assumed fallback rates/);
+  assert.match(skill, /"test first"/);
+  assert.match(reference, /Say which answer means safe/);
+  assert.match(reference, /A wrong "safe" answer runs the action/);
+  assert.match(reference, /new data flow/);
+  assert.match(reference, /new LLM call, so it is never proposed/);
+  assert.match(reference, /documented setting/);
+  assert.match(reference, /evidence for the security review, not for an addition/);
+  assert.match(reference, /companion Noul/);
+  const evals = JSON.parse(read("skills/jev-opportunities/evals/evals.json")).evals;
+  const expect = Object.fromEntries(evals.map((item) => [item.name, item.expect]));
+  for (const name of ["no-evidence-no-addition", "irreversible-action-needs-more-than-a-model", "input-too-large-to-send", "owner-switch-is-not-evidence"]) {
+    assert.equal(expect[name], "quiet", `${name} stays quiet`);
+  }
+  for (const name of ["disabled-risk-check", "fuzzy-judge-decomposed", "blocking-call-ranks-first", "loop-without-progress-check"]) {
+    assert.equal(expect[name], "find", `${name} is a find`);
+  }
+  const named = new Set(evals.flatMap((item) => item.files));
+  for (const fixture of ["tool-gate.ts", "answer-grader.py"]) assert.ok(named.has(`evals/files/${fixture}`), `an eval uses ${fixture}`);
+  for (const heading of ["State to send", "Splitting a fuzzy judge", "Long lists of options", "Calibration", "Decisions worth adding"]) {
+    assert.ok(reference.includes(`\n## ${heading}\n`), `the reference has a section on ${heading}`);
+    assert.ok(reference.includes(`\n- ${heading}\n`), `the contents list ${heading}`);
+  }
+  assert.match(reference, /`eval-design`/, "calibration is handed to eval-design, not repeated");
+  assert.match(reference, /never lets the action through/);
+  assert.match(reference, /security review/);
+  // Figures a speaker quoted in a talk are not facts about an engine.
+  assert.ok(!/\b4x\b|200 times|400 times/.test(skill + reference), "no speed or price multiple is fixed in the skill");
 });
 
 test("caveman-opportunities names both levels and the internal register", () => {

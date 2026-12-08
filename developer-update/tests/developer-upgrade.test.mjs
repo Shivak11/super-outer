@@ -39,7 +39,7 @@ const extractPackage = (packageFile) => {
   const destination = temp("super-outer-developer-unzip");
   const extracted = spawnSync("unzip", ["-q", packageFile, "-d", destination], { encoding: "utf8" });
   assert.equal(extracted.status, 0, extracted.stderr);
-  return path.join(destination, "Super-outer-Developer-Update-6.9.0");
+  return path.join(destination, "Super-outer-Developer-Update-6.11.0");
 };
 
 const fakeHostSource = `#!/usr/bin/env node
@@ -179,7 +179,7 @@ const assertSnapshot = (home, values) => {
   }
 };
 
-test("developer ZIP builds byte-identically and carries the exact repository-native v6.9.0 payload", async () => {
+test("developer ZIP builds byte-identically and carries the exact repository-native v6.11.0 payload", async () => {
   const first = buildDeveloperPackage({ root, outputDir: temp("super-outer-package-one") });
   const second = buildDeveloperPackage({ root, outputDir: temp("super-outer-package-two") });
   assert.equal(first.sha256, second.sha256);

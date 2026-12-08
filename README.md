@@ -4,7 +4,7 @@
 
 <p align="center">MIT licence · Claude Code, Codex and Cursor</p>
 
-Version: `6.9.0`. Platform support is macOS and Linux. Windows is unsupported.
+Version: `6.11.0`. Platform support is macOS and Linux. Windows is unsupported.
 
 > **About this text.** This README follows the writing rules of ASD-STE100
 > Simplified Technical English. Sentences are short and use the active voice.
@@ -140,16 +140,17 @@ question at most and uses made-up data in a scratch folder.
 
 ## Companion skills
 
-Six skills ship with Super-outer.
+Seven skills ship with Super-outer.
 
 | Skill | What it does |
 |---|---|
 | `draw-system-diagram` | Draws architecture, pipeline and code-flow diagrams, and keeps them true to the code. |
 | `edge-cases` | Lists the common ways a change can break, ranked by how often each breaks real software. |
-| `jev-opportunities` | Finds AI calls that only pick from fixed answers and can run cheaper. |
+| `jev-opportunities` | Finds AI calls that only pick from fixed answers and can run cheaper. It also finds decisions that an agent lacks or has switched off. |
 | `caveman-opportunities` | Finds text that only machines read and can be shorter. |
 | `agent-tool-review` | Checks an MCP server, or the tools of an app's own agent, as an agent meets them. |
 | `gearbox` | Notices when the agent keeps hitting the same failing test, and gets a second view from the other agent. |
+| `eval-design` | Finds what an AI product must evaluate. It sets up the evals in Langfuse and checks each judge against your labels. It runs only when you ask. |
 
 The first five are read-only. They change nothing until you approve an item.
 
@@ -216,7 +217,7 @@ Views 1 and 2 show release 6.9.0. Views 3, 4 and 5 show release 6.6.0; the
 parts that they show did not change after that release, and view 5 lists what
 the 6.6.0 release proved. Each view has an SVG source and a PNG copy. The
 picture in [docs/diagrams/](docs/diagrams/super-outer-architecture.png) shows
-every part at release 6.9.0.
+every part at release 6.11.0.
 
 | View | Shows |
 |---|---|

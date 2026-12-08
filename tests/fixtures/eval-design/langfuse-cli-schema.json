@@ -1,0 +1,2038 @@
+{
+ "note": "Trimmed from `npx -y @langfuse/cli@1 api __schema --json` (CLI 1.4.0) on 8 December 2026: names, methods, paths, deprecation and option names only.",
+ "schemaVersion": 1,
+ "apiVersion": "4.83.0",
+ "sourceSha256": "cdaac03b07396353ffb7e5870285014f7aa3c35d342295987ebd7d81a2e36b19",
+ "resources": [
+  {
+   "name": "annotation-queues",
+   "actions": [
+    {
+     "name": "create",
+     "aliases": [],
+     "method": "POST",
+     "path": "/api/public/annotation-queues",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": true
+    },
+    {
+     "name": "create-assignment",
+     "aliases": [],
+     "method": "POST",
+     "path": "/api/public/annotation-queues/{queueId}/assignments",
+     "deprecated": false,
+     "parameters": [
+      "queue-id"
+     ],
+     "bodyFields": [
+      "user-id"
+     ],
+     "body": true
+    },
+    {
+     "name": "create-item",
+     "aliases": [],
+     "method": "POST",
+     "path": "/api/public/annotation-queues/{queueId}/items",
+     "deprecated": false,
+     "parameters": [
+      "queue-id"
+     ],
+     "bodyFields": [
+      "object-id",
+      "object-type",
+      "status"
+     ],
+     "body": true
+    },
+    {
+     "name": "delete-assignment",
+     "aliases": [],
+     "method": "DELETE",
+     "path": "/api/public/annotation-queues/{queueId}/assignments",
+     "deprecated": false,
+     "parameters": [
+      "queue-id"
+     ],
+     "bodyFields": [
+      "user-id"
+     ],
+     "body": true
+    },
+    {
+     "name": "delete-item",
+     "aliases": [],
+     "method": "DELETE",
+     "path": "/api/public/annotation-queues/{queueId}/items/{itemId}",
+     "deprecated": false,
+     "parameters": [
+      "item-id",
+      "queue-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "get",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/annotation-queues/{queueId}",
+     "deprecated": false,
+     "parameters": [
+      "queue-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "get-item",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/annotation-queues/{queueId}/items/{itemId}",
+     "deprecated": false,
+     "parameters": [
+      "item-id",
+      "queue-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/annotation-queues",
+     "deprecated": false,
+     "parameters": [
+      "limit",
+      "page"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list-items",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/annotation-queues/{queueId}/items",
+     "deprecated": false,
+     "parameters": [
+      "queue-id",
+      "limit",
+      "page",
+      "status"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "update-item",
+     "aliases": [],
+     "method": "PATCH",
+     "path": "/api/public/annotation-queues/{queueId}/items/{itemId}",
+     "deprecated": false,
+     "parameters": [
+      "item-id",
+      "queue-id"
+     ],
+     "bodyFields": [
+      "status"
+     ],
+     "body": true
+    }
+   ]
+  },
+  {
+   "name": "comments",
+   "actions": [
+    {
+     "name": "create",
+     "aliases": [],
+     "method": "POST",
+     "path": "/api/public/comments",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [
+      "author-user-id",
+      "content",
+      "object-id",
+      "object-type",
+      "project-id"
+     ],
+     "body": true
+    },
+    {
+     "name": "get",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/comments/{commentId}",
+     "deprecated": false,
+     "parameters": [
+      "comment-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/comments",
+     "deprecated": false,
+     "parameters": [
+      "author-user-id",
+      "limit",
+      "object-id",
+      "object-type",
+      "page"
+     ],
+     "bodyFields": [],
+     "body": false
+    }
+   ]
+  },
+  {
+   "name": "dataset-items",
+   "actions": [
+    {
+     "name": "create",
+     "aliases": [],
+     "method": "POST",
+     "path": "/api/public/dataset-items",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": true
+    },
+    {
+     "name": "delete",
+     "aliases": [],
+     "method": "DELETE",
+     "path": "/api/public/dataset-items/{id}",
+     "deprecated": false,
+     "parameters": [
+      "id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "get",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/dataset-items/{id}",
+     "deprecated": false,
+     "parameters": [
+      "id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/dataset-items",
+     "deprecated": false,
+     "parameters": [
+      "dataset-name",
+      "limit",
+      "page",
+      "source-observation-id",
+      "source-trace-id",
+      "version"
+     ],
+     "bodyFields": [],
+     "body": false
+    }
+   ]
+  },
+  {
+   "name": "experiment-items",
+   "actions": [
+    {
+     "name": "list",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/experiment-items",
+     "deprecated": false,
+     "parameters": [
+      "cursor",
+      "dataset-id",
+      "experiment-id",
+      "experiment-item-id",
+      "experiment-name",
+      "fields",
+      "filter",
+      "from-start-time",
+      "limit",
+      "score-limit",
+      "to-start-time"
+     ],
+     "bodyFields": [],
+     "body": false
+    }
+   ]
+  },
+  {
+   "name": "experiments",
+   "actions": [
+    {
+     "name": "list",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/experiments",
+     "deprecated": false,
+     "parameters": [
+      "cursor",
+      "dataset-id",
+      "fields",
+      "filter",
+      "from-start-time",
+      "id",
+      "limit",
+      "name",
+      "score-limit",
+      "to-start-time"
+     ],
+     "bodyFields": [],
+     "body": false
+    }
+   ]
+  },
+  {
+   "name": "feedback",
+   "actions": [
+    {
+     "name": "submit",
+     "aliases": [],
+     "method": "POST",
+     "path": "/api/public/feedback",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [
+      "feedback",
+      "goal",
+      "reference-url",
+      "target",
+      "target-type"
+     ],
+     "body": true
+    }
+   ]
+  },
+  {
+   "name": "health",
+   "actions": [
+    {
+     "name": "get",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/health",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": false
+    }
+   ]
+  },
+  {
+   "name": "integrations",
+   "actions": [
+    {
+     "name": "delete-blob-storage",
+     "aliases": [
+      {
+       "resource": "blob-storage-integrations",
+       "action": "delete-blob-storage",
+       "source": "tag"
+      }
+     ],
+     "method": "DELETE",
+     "path": "/api/public/integrations/blob-storage/{id}",
+     "deprecated": false,
+     "parameters": [
+      "id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "get-blob-storage-integration-status",
+     "aliases": [
+      {
+       "resource": "blob-storage-integrations",
+       "action": "get-blob-storage-integration-status",
+       "source": "tag"
+      }
+     ],
+     "method": "GET",
+     "path": "/api/public/integrations/blob-storage/{id}",
+     "deprecated": false,
+     "parameters": [
+      "id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list-blob-storage",
+     "aliases": [
+      {
+       "resource": "blob-storage-integrations",
+       "action": "list-blob-storage",
+       "source": "tag"
+      }
+     ],
+     "method": "GET",
+     "path": "/api/public/integrations/blob-storage",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "upsert-blob-storage",
+     "aliases": [
+      {
+       "resource": "blob-storage-integrations",
+       "action": "upsert-blob-storage",
+       "source": "tag"
+      }
+     ],
+     "method": "PUT",
+     "path": "/api/public/integrations/blob-storage",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [
+      "access-key-id",
+      "auth-type",
+      "bucket-name",
+      "compressed",
+      "enabled",
+      "endpoint",
+      "export-field-groups",
+      "export-frequency",
+      "export-mode",
+      "export-source",
+      "export-start-date",
+      "file-type",
+      "force-path-style",
+      "prefix",
+      "project-id",
+      "region",
+      "role-arn",
+      "secret-access-key",
+      "type"
+     ],
+     "body": true
+    }
+   ]
+  },
+  {
+   "name": "llm-connections",
+   "actions": [
+    {
+     "name": "delete",
+     "aliases": [],
+     "method": "DELETE",
+     "path": "/api/public/llm-connections/{id}",
+     "deprecated": false,
+     "parameters": [
+      "id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/llm-connections",
+     "deprecated": false,
+     "parameters": [
+      "limit",
+      "page"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "upsert",
+     "aliases": [],
+     "method": "PUT",
+     "path": "/api/public/llm-connections",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [
+      "adapter",
+      "base-url",
+      "config",
+      "custom-models",
+      "extra-headers",
+      "provider",
+      "provider-secret-key",
+      "with-default-models"
+     ],
+     "body": true
+    }
+   ]
+  },
+  {
+   "name": "media",
+   "actions": [
+    {
+     "name": "get",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/media/{mediaId}",
+     "deprecated": false,
+     "parameters": [
+      "media-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "get-upload-url",
+     "aliases": [],
+     "method": "POST",
+     "path": "/api/public/media",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [
+      "content-length",
+      "content-type",
+      "dataset-id",
+      "dataset-item-id",
+      "field",
+      "observation-id",
+      "sha256-hash",
+      "trace-id"
+     ],
+     "body": true
+    },
+    {
+     "name": "update",
+     "aliases": [],
+     "method": "PATCH",
+     "path": "/api/public/media/{mediaId}",
+     "deprecated": false,
+     "parameters": [
+      "media-id"
+     ],
+     "bodyFields": [
+      "uploaded-at",
+      "upload-http-error",
+      "upload-http-status",
+      "upload-time-ms"
+     ],
+     "body": true
+    }
+   ]
+  },
+  {
+   "name": "models",
+   "actions": [
+    {
+     "name": "create",
+     "aliases": [],
+     "method": "POST",
+     "path": "/api/public/models",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": true
+    },
+    {
+     "name": "delete",
+     "aliases": [],
+     "method": "DELETE",
+     "path": "/api/public/models/{id}",
+     "deprecated": false,
+     "parameters": [
+      "id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "get",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/models/{id}",
+     "deprecated": false,
+     "parameters": [
+      "id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/models",
+     "deprecated": false,
+     "parameters": [
+      "limit",
+      "page"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "upsert",
+     "aliases": [],
+     "method": "PUT",
+     "path": "/api/public/models/{id}",
+     "deprecated": false,
+     "parameters": [
+      "id"
+     ],
+     "bodyFields": [
+      "input-price",
+      "match-pattern",
+      "model-name",
+      "output-price",
+      "pricing-tiers",
+      "start-date",
+      "tokenizer-config",
+      "tokenizer-id",
+      "total-price",
+      "unit"
+     ],
+     "body": true
+    }
+   ]
+  },
+  {
+   "name": "organizations",
+   "actions": [
+    {
+     "name": "delete-llm-connection",
+     "aliases": [
+      {
+       "resource": "llm-connections",
+       "action": "delete-llm-connection",
+       "source": "tag"
+      }
+     ],
+     "method": "DELETE",
+     "path": "/api/public/organizations/llm-connections/{id}",
+     "deprecated": false,
+     "parameters": [
+      "id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "delete-membership",
+     "aliases": [],
+     "method": "DELETE",
+     "path": "/api/public/organizations/memberships",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [
+      "user-id"
+     ],
+     "body": true
+    },
+    {
+     "name": "list-api-keys",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/organizations/apiKeys",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list-llm-connections",
+     "aliases": [
+      {
+       "resource": "llm-connections",
+       "action": "list-llm-connections",
+       "source": "tag"
+      }
+     ],
+     "method": "GET",
+     "path": "/api/public/organizations/llm-connections",
+     "deprecated": false,
+     "parameters": [
+      "limit",
+      "page"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list-memberships",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/organizations/memberships",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list-projects",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/organizations/projects",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "update-membership",
+     "aliases": [],
+     "method": "PUT",
+     "path": "/api/public/organizations/memberships",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [
+      "role",
+      "user-id"
+     ],
+     "body": true
+    },
+    {
+     "name": "upsert-llm-connection",
+     "aliases": [
+      {
+       "resource": "llm-connections",
+       "action": "upsert-llm-connection",
+       "source": "tag"
+      }
+     ],
+     "method": "PUT",
+     "path": "/api/public/organizations/llm-connections",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [
+      "adapter",
+      "base-url",
+      "config",
+      "custom-models",
+      "extra-headers",
+      "provider",
+      "provider-secret-key",
+      "with-default-models"
+     ],
+     "body": true
+    }
+   ]
+  },
+  {
+   "name": "otel",
+   "actions": [
+    {
+     "name": "export-traces",
+     "aliases": [
+      {
+       "resource": "otel-v1",
+       "action": "export-traces",
+       "source": "version"
+      },
+      {
+       "resource": "opentelemetry",
+       "action": "export-traces",
+       "source": "tag"
+      }
+     ],
+     "method": "POST",
+     "path": "/api/public/otel/v1/traces",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": true
+    }
+   ]
+  },
+  {
+   "name": "projects",
+   "actions": [
+    {
+     "name": "create",
+     "aliases": [],
+     "method": "POST",
+     "path": "/api/public/projects",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [
+      "metadata",
+      "name",
+      "retention"
+     ],
+     "body": true
+    },
+    {
+     "name": "create-api-key",
+     "aliases": [],
+     "method": "POST",
+     "path": "/api/public/projects/{projectId}/apiKeys",
+     "deprecated": false,
+     "parameters": [
+      "project-id"
+     ],
+     "bodyFields": [
+      "expires-at",
+      "name",
+      "note",
+      "predefined-public-key",
+      "predefined-secret-key"
+     ],
+     "body": true
+    },
+    {
+     "name": "delete",
+     "aliases": [],
+     "method": "DELETE",
+     "path": "/api/public/projects/{projectId}",
+     "deprecated": false,
+     "parameters": [
+      "project-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "delete-api-key",
+     "aliases": [],
+     "method": "DELETE",
+     "path": "/api/public/projects/{projectId}/apiKeys/{apiKeyId}",
+     "deprecated": false,
+     "parameters": [
+      "api-key-id",
+      "project-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "delete-membership",
+     "aliases": [],
+     "method": "DELETE",
+     "path": "/api/public/projects/{projectId}/memberships",
+     "deprecated": false,
+     "parameters": [
+      "project-id"
+     ],
+     "bodyFields": [
+      "user-id"
+     ],
+     "body": true
+    },
+    {
+     "name": "list",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/projects",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list-api-keys",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/projects/{projectId}/apiKeys",
+     "deprecated": false,
+     "parameters": [
+      "project-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list-memberships",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/projects/{projectId}/memberships",
+     "deprecated": false,
+     "parameters": [
+      "project-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "update",
+     "aliases": [],
+     "method": "PUT",
+     "path": "/api/public/projects/{projectId}",
+     "deprecated": false,
+     "parameters": [
+      "project-id"
+     ],
+     "bodyFields": [
+      "metadata",
+      "name",
+      "retention"
+     ],
+     "body": true
+    },
+    {
+     "name": "update-membership",
+     "aliases": [],
+     "method": "PUT",
+     "path": "/api/public/projects/{projectId}/memberships",
+     "deprecated": false,
+     "parameters": [
+      "project-id"
+     ],
+     "bodyFields": [
+      "role",
+      "user-id"
+     ],
+     "body": true
+    }
+   ]
+  },
+  {
+   "name": "scim",
+   "actions": [
+    {
+     "name": "create-user",
+     "aliases": [],
+     "method": "POST",
+     "path": "/api/public/scim/Users",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": true
+    },
+    {
+     "name": "delete-user",
+     "aliases": [],
+     "method": "DELETE",
+     "path": "/api/public/scim/Users/{userId}",
+     "deprecated": false,
+     "parameters": [
+      "user-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "get-service-provider-config",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/scim/ServiceProviderConfig",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "get-user",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/scim/Users/{userId}",
+     "deprecated": false,
+     "parameters": [
+      "user-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list-resource-types",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/scim/ResourceTypes",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list-schemas",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/scim/Schemas",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list-users",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/scim/Users",
+     "deprecated": false,
+     "parameters": [
+      "count",
+      "filter",
+      "start-index"
+     ],
+     "bodyFields": [],
+     "body": false
+    }
+   ]
+  },
+  {
+   "name": "score-configs",
+   "actions": [
+    {
+     "name": "create",
+     "aliases": [],
+     "method": "POST",
+     "path": "/api/public/score-configs",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [
+      "categories",
+      "data-type",
+      "description",
+      "max-value",
+      "min-value",
+      "name"
+     ],
+     "body": true
+    },
+    {
+     "name": "get",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/score-configs/{configId}",
+     "deprecated": false,
+     "parameters": [
+      "config-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/score-configs",
+     "deprecated": false,
+     "parameters": [
+      "limit",
+      "page"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "update",
+     "aliases": [],
+     "method": "PATCH",
+     "path": "/api/public/score-configs/{configId}",
+     "deprecated": false,
+     "parameters": [
+      "config-id"
+     ],
+     "bodyFields": [
+      "categories",
+      "description",
+      "is-archived",
+      "max-value",
+      "min-value",
+      "name"
+     ],
+     "body": true
+    }
+   ]
+  },
+  {
+   "name": "scores",
+   "actions": [
+    {
+     "name": "create",
+     "aliases": [],
+     "method": "POST",
+     "path": "/api/public/scores",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": true
+    },
+    {
+     "name": "delete",
+     "aliases": [],
+     "method": "DELETE",
+     "path": "/api/public/scores/{scoreId}",
+     "deprecated": false,
+     "parameters": [
+      "score-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list",
+     "aliases": [
+      {
+       "resource": "scores-v3",
+       "action": "list",
+       "source": "version"
+      }
+     ],
+     "method": "GET",
+     "path": "/api/public/v3/scores",
+     "deprecated": false,
+     "parameters": [
+      "author-user-id",
+      "config-id",
+      "cursor",
+      "data-type",
+      "environment",
+      "experiment-id",
+      "fields",
+      "from-timestamp",
+      "id",
+      "limit",
+      "name",
+      "observation-id",
+      "queue-id",
+      "session-id",
+      "source",
+      "to-timestamp",
+      "trace-id",
+      "value",
+      "value-max",
+      "value-min"
+     ],
+     "bodyFields": [],
+     "body": false
+    }
+   ]
+  },
+  {
+   "name": "skills",
+   "actions": [
+    {
+     "name": "create",
+     "aliases": [],
+     "method": "POST",
+     "path": "/api/public/skills",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [
+      "commit-message",
+      "files"
+     ],
+     "body": true
+    },
+    {
+     "name": "delete-version",
+     "aliases": [],
+     "method": "DELETE",
+     "path": "/api/public/skills/{skillName}/versions/{skillVersion}",
+     "deprecated": false,
+     "parameters": [
+      "skill-name",
+      "skill-version"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "get",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/skills/{skillName}",
+     "deprecated": false,
+     "parameters": [
+      "skill-name",
+      "include-content",
+      "label",
+      "version"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/skills",
+     "deprecated": false,
+     "parameters": [
+      "from-updated-at",
+      "limit",
+      "name",
+      "page",
+      "search",
+      "tag",
+      "to-updated-at"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list-content",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/skills/files/content",
+     "deprecated": false,
+     "parameters": [
+      "sha256-hashes"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "update",
+     "aliases": [],
+     "method": "PATCH",
+     "path": "/api/public/skills/{skillName}",
+     "deprecated": false,
+     "parameters": [
+      "skill-name"
+     ],
+     "bodyFields": [
+      "tags"
+     ],
+     "body": true
+    },
+    {
+     "name": "update-version",
+     "aliases": [],
+     "method": "PATCH",
+     "path": "/api/public/skills/{skillName}/versions/{skillVersion}",
+     "deprecated": false,
+     "parameters": [
+      "skill-name",
+      "skill-version"
+     ],
+     "bodyFields": [
+      "labels"
+     ],
+     "body": true
+    }
+   ]
+  },
+  {
+   "name": "traces",
+   "actions": [
+    {
+     "name": "delete",
+     "aliases": [
+      {
+       "resource": "trace",
+       "action": "delete",
+       "source": "tag"
+      }
+     ],
+     "method": "DELETE",
+     "path": "/api/public/traces/{traceId}",
+     "deprecated": false,
+     "parameters": [
+      "trace-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "delete-many",
+     "aliases": [
+      {
+       "resource": "trace",
+       "action": "delete-many",
+       "source": "tag"
+      }
+     ],
+     "method": "DELETE",
+     "path": "/api/public/traces",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": true
+    }
+   ]
+  },
+  {
+   "name": "unstable-dashboard-widgets",
+   "actions": [
+    {
+     "name": "create",
+     "aliases": [],
+     "method": "POST",
+     "path": "/api/public/unstable/dashboard-widgets",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": true
+    },
+    {
+     "name": "delete",
+     "aliases": [],
+     "method": "DELETE",
+     "path": "/api/public/unstable/dashboard-widgets/{widgetId}",
+     "deprecated": false,
+     "parameters": [
+      "widget-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "get",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/unstable/dashboard-widgets/{widgetId}",
+     "deprecated": false,
+     "parameters": [
+      "widget-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/unstable/dashboard-widgets",
+     "deprecated": false,
+     "parameters": [
+      "limit",
+      "page"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "update",
+     "aliases": [],
+     "method": "PATCH",
+     "path": "/api/public/unstable/dashboard-widgets/{widgetId}",
+     "deprecated": false,
+     "parameters": [
+      "widget-id"
+     ],
+     "bodyFields": [
+      "chart-config",
+      "chart-type",
+      "description",
+      "dimensions",
+      "filters",
+      "metrics",
+      "name",
+      "view"
+     ],
+     "body": true
+    }
+   ]
+  },
+  {
+   "name": "unstable-dashboards",
+   "actions": [
+    {
+     "name": "add-placement",
+     "aliases": [],
+     "method": "POST",
+     "path": "/api/public/unstable/dashboards/{dashboardId}/placements",
+     "deprecated": false,
+     "parameters": [
+      "dashboard-id"
+     ],
+     "bodyFields": [],
+     "body": true
+    },
+    {
+     "name": "create",
+     "aliases": [],
+     "method": "POST",
+     "path": "/api/public/unstable/dashboards",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": true
+    },
+    {
+     "name": "delete",
+     "aliases": [],
+     "method": "DELETE",
+     "path": "/api/public/unstable/dashboards/{dashboardId}",
+     "deprecated": false,
+     "parameters": [
+      "dashboard-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "delete-placement",
+     "aliases": [],
+     "method": "DELETE",
+     "path": "/api/public/unstable/dashboards/{dashboardId}/placements/{placementId}",
+     "deprecated": false,
+     "parameters": [
+      "dashboard-id",
+      "placement-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "get",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/unstable/dashboards/{dashboardId}",
+     "deprecated": false,
+     "parameters": [
+      "dashboard-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/unstable/dashboards",
+     "deprecated": false,
+     "parameters": [
+      "limit",
+      "page"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "update",
+     "aliases": [],
+     "method": "PATCH",
+     "path": "/api/public/unstable/dashboards/{dashboardId}",
+     "deprecated": false,
+     "parameters": [
+      "dashboard-id"
+     ],
+     "bodyFields": [
+      "definition",
+      "description",
+      "filters",
+      "name"
+     ],
+     "body": true
+    },
+    {
+     "name": "update-placement",
+     "aliases": [],
+     "method": "PATCH",
+     "path": "/api/public/unstable/dashboards/{dashboardId}/placements/{placementId}",
+     "deprecated": false,
+     "parameters": [
+      "dashboard-id",
+      "placement-id"
+     ],
+     "bodyFields": [
+      "height",
+      "width",
+      "x",
+      "y"
+     ],
+     "body": true
+    }
+   ]
+  },
+  {
+   "name": "unstable-topic-assignments",
+   "actions": [
+    {
+     "name": "list",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/unstable/topic-assignments",
+     "deprecated": false,
+     "parameters": [
+      "cursor",
+      "filter",
+      "from-timestamp",
+      "limit",
+      "order-by",
+      "to-timestamp"
+     ],
+     "bodyFields": [],
+     "body": false
+    }
+   ]
+  },
+  {
+   "name": "unstable-topic-facets",
+   "actions": [
+    {
+     "name": "get",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/unstable/topic-facets/{facetId}",
+     "deprecated": false,
+     "parameters": [
+      "facet-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/unstable/topic-facets",
+     "deprecated": false,
+     "parameters": [
+      "filter",
+      "limit",
+      "page"
+     ],
+     "bodyFields": [],
+     "body": false
+    }
+   ]
+  },
+  {
+   "name": "unstable-topic-rules",
+   "actions": [
+    {
+     "name": "get",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/unstable/topic-rules/{ruleId}",
+     "deprecated": false,
+     "parameters": [
+      "rule-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/unstable/topic-rules",
+     "deprecated": false,
+     "parameters": [
+      "filter",
+      "limit",
+      "page"
+     ],
+     "bodyFields": [],
+     "body": false
+    }
+   ]
+  },
+  {
+   "name": "unstable-topic-summaries",
+   "actions": [
+    {
+     "name": "list",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/unstable/topic-summaries",
+     "deprecated": false,
+     "parameters": [
+      "cursor",
+      "filter",
+      "from-timestamp",
+      "limit",
+      "order-by",
+      "to-timestamp",
+      "truncate-summaries"
+     ],
+     "bodyFields": [],
+     "body": false
+    }
+   ]
+  },
+  {
+   "name": "unstable-topics",
+   "actions": [
+    {
+     "name": "get",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/unstable/topics/{topicId}",
+     "deprecated": false,
+     "parameters": [
+      "topic-id",
+      "from-timestamp",
+      "to-timestamp"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list",
+     "aliases": [],
+     "method": "GET",
+     "path": "/api/public/unstable/topics",
+     "deprecated": false,
+     "parameters": [
+      "filter",
+      "from-timestamp",
+      "limit",
+      "order-by",
+      "page",
+      "to-timestamp"
+     ],
+     "bodyFields": [],
+     "body": false
+    }
+   ]
+  },
+  {
+   "name": "datasets",
+   "actions": [
+    {
+     "name": "create",
+     "aliases": [
+      {
+       "resource": "datasets-v2",
+       "action": "create",
+       "source": "version"
+      }
+     ],
+     "method": "POST",
+     "path": "/api/public/v2/datasets",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": true
+    },
+    {
+     "name": "get",
+     "aliases": [
+      {
+       "resource": "datasets-v2",
+       "action": "get",
+       "source": "version"
+      }
+     ],
+     "method": "GET",
+     "path": "/api/public/v2/datasets/{datasetName}",
+     "deprecated": false,
+     "parameters": [
+      "dataset-name"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list",
+     "aliases": [
+      {
+       "resource": "datasets-v2",
+       "action": "list",
+       "source": "version"
+      }
+     ],
+     "method": "GET",
+     "path": "/api/public/v2/datasets",
+     "deprecated": false,
+     "parameters": [
+      "limit",
+      "page"
+     ],
+     "bodyFields": [],
+     "body": false
+    }
+   ]
+  },
+  {
+   "name": "evaluation-rules",
+   "actions": [
+    {
+     "name": "create",
+     "aliases": [
+      {
+       "resource": "evaluation-rules-v2",
+       "action": "create",
+       "source": "version"
+      }
+     ],
+     "method": "POST",
+     "path": "/api/public/v2/evaluation-rules",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [
+      "enabled",
+      "evaluator-assignments",
+      "filter",
+      "name",
+      "sampling"
+     ],
+     "body": true
+    },
+    {
+     "name": "delete",
+     "aliases": [
+      {
+       "resource": "evaluation-rules-v2",
+       "action": "delete",
+       "source": "version"
+      }
+     ],
+     "method": "DELETE",
+     "path": "/api/public/v2/evaluation-rules/{evaluationRuleId}",
+     "deprecated": false,
+     "parameters": [
+      "evaluation-rule-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "get",
+     "aliases": [
+      {
+       "resource": "evaluation-rules-v2",
+       "action": "get",
+       "source": "version"
+      }
+     ],
+     "method": "GET",
+     "path": "/api/public/v2/evaluation-rules/{evaluationRuleId}",
+     "deprecated": false,
+     "parameters": [
+      "evaluation-rule-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list",
+     "aliases": [
+      {
+       "resource": "evaluation-rules-v2",
+       "action": "list",
+       "source": "version"
+      }
+     ],
+     "method": "GET",
+     "path": "/api/public/v2/evaluation-rules",
+     "deprecated": false,
+     "parameters": [
+      "cursor",
+      "limit"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "update",
+     "aliases": [
+      {
+       "resource": "evaluation-rules-v2",
+       "action": "update",
+       "source": "version"
+      }
+     ],
+     "method": "PATCH",
+     "path": "/api/public/v2/evaluation-rules/{evaluationRuleId}",
+     "deprecated": false,
+     "parameters": [
+      "evaluation-rule-id"
+     ],
+     "bodyFields": [
+      "enabled",
+      "evaluator-assignments",
+      "filter",
+      "name",
+      "sampling"
+     ],
+     "body": true
+    }
+   ]
+  },
+  {
+   "name": "evaluators",
+   "actions": [
+    {
+     "name": "create",
+     "aliases": [
+      {
+       "resource": "evaluators-v2",
+       "action": "create",
+       "source": "version"
+      }
+     ],
+     "method": "POST",
+     "path": "/api/public/v2/evaluators",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": true
+    },
+    {
+     "name": "delete",
+     "aliases": [
+      {
+       "resource": "evaluators-v2",
+       "action": "delete",
+       "source": "version"
+      }
+     ],
+     "method": "DELETE",
+     "path": "/api/public/v2/evaluators/{evaluatorId}",
+     "deprecated": false,
+     "parameters": [
+      "evaluator-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "get",
+     "aliases": [
+      {
+       "resource": "evaluators-v2",
+       "action": "get",
+       "source": "version"
+      }
+     ],
+     "method": "GET",
+     "path": "/api/public/v2/evaluators/{evaluatorId}",
+     "deprecated": false,
+     "parameters": [
+      "evaluator-id"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list",
+     "aliases": [
+      {
+       "resource": "evaluators-v2",
+       "action": "list",
+       "source": "version"
+      }
+     ],
+     "method": "GET",
+     "path": "/api/public/v2/evaluators",
+     "deprecated": false,
+     "parameters": [
+      "cursor",
+      "limit"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list-versions",
+     "aliases": [
+      {
+       "resource": "evaluators-v2",
+       "action": "list-versions",
+       "source": "version"
+      }
+     ],
+     "method": "GET",
+     "path": "/api/public/v2/evaluators/{evaluatorId}/versions",
+     "deprecated": false,
+     "parameters": [
+      "evaluator-id",
+      "cursor",
+      "limit"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "update",
+     "aliases": [
+      {
+       "resource": "evaluators-v2",
+       "action": "update",
+       "source": "version"
+      }
+     ],
+     "method": "PATCH",
+     "path": "/api/public/v2/evaluators/{evaluatorId}",
+     "deprecated": false,
+     "parameters": [
+      "evaluator-id"
+     ],
+     "bodyFields": [],
+     "body": true
+    }
+   ]
+  },
+  {
+   "name": "metrics",
+   "actions": [
+    {
+     "name": "get",
+     "aliases": [
+      {
+       "resource": "metrics-v2",
+       "action": "get",
+       "source": "version"
+      }
+     ],
+     "method": "GET",
+     "path": "/api/public/v2/metrics",
+     "deprecated": false,
+     "parameters": [
+      "query"
+     ],
+     "bodyFields": [],
+     "body": false
+    }
+   ]
+  },
+  {
+   "name": "observations",
+   "actions": [
+    {
+     "name": "list",
+     "aliases": [
+      {
+       "resource": "observations-v2",
+       "action": "list",
+       "source": "version"
+      }
+     ],
+     "method": "GET",
+     "path": "/api/public/v2/observations",
+     "deprecated": false,
+     "parameters": [
+      "cursor",
+      "environment",
+      "expand-metadata",
+      "fields",
+      "filter",
+      "from-start-time",
+      "is-root-observation",
+      "level",
+      "limit",
+      "name",
+      "parent-observation-id",
+      "parse-io-as-json",
+      "session-id",
+      "to-start-time",
+      "trace-id",
+      "type",
+      "user-id",
+      "version"
+     ],
+     "bodyFields": [],
+     "body": false
+    }
+   ]
+  },
+  {
+   "name": "prompts",
+   "actions": [
+    {
+     "name": "create",
+     "aliases": [
+      {
+       "resource": "prompts-v2",
+       "action": "create",
+       "source": "version"
+      }
+     ],
+     "method": "POST",
+     "path": "/api/public/v2/prompts",
+     "deprecated": false,
+     "parameters": [],
+     "bodyFields": [],
+     "body": true
+    },
+    {
+     "name": "delete",
+     "aliases": [
+      {
+       "resource": "prompts-v2",
+       "action": "delete",
+       "source": "version"
+      }
+     ],
+     "method": "DELETE",
+     "path": "/api/public/v2/prompts/{promptName}",
+     "deprecated": false,
+     "parameters": [
+      "prompt-name",
+      "label",
+      "version"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "get",
+     "aliases": [
+      {
+       "resource": "prompts-v2",
+       "action": "get",
+       "source": "version"
+      }
+     ],
+     "method": "GET",
+     "path": "/api/public/v2/prompts/{promptName}",
+     "deprecated": false,
+     "parameters": [
+      "prompt-name",
+      "label",
+      "resolve",
+      "version"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "list",
+     "aliases": [
+      {
+       "resource": "prompts-v2",
+       "action": "list",
+       "source": "version"
+      }
+     ],
+     "method": "GET",
+     "path": "/api/public/v2/prompts",
+     "deprecated": false,
+     "parameters": [
+      "filter",
+      "from-updated-at",
+      "label",
+      "limit",
+      "name",
+      "page",
+      "tag",
+      "to-updated-at"
+     ],
+     "bodyFields": [],
+     "body": false
+    },
+    {
+     "name": "update-version",
+     "aliases": [
+      {
+       "resource": "prompts-v2",
+       "action": "update-version",
+       "source": "version"
+      },
+      {
+       "resource": "prompt-version",
+       "action": "update-version",
+       "source": "tag"
+      }
+     ],
+     "method": "PATCH",
+     "path": "/api/public/v2/prompts/{name}/versions/{version}",
+     "deprecated": false,
+     "parameters": [
+      "name",
+      "version"
+     ],
+     "bodyFields": [],
+     "body": true
+    }
+   ]
+  }
+ ]
+}

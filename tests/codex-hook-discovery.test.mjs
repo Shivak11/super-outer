@@ -87,6 +87,7 @@ test("an installed Codex lists the hooks in the packaged plugin", { skip: proces
     assert.deepEqual(missingCodexSkills({ pluginFolder: staged, skills: result.skills }), []);
     assert.ok(result.skills.includes("super-outer:edge-cases"));
     assert.ok(result.skills.includes("super-outer:gearbox"));
+    assert.ok(result.skills.includes("super-outer:eval-design"));
   } finally {
     fs.rmSync(staged, { recursive: true, force: true });
   }
@@ -139,4 +140,25 @@ test("installed CLI checks current trust and enablement for the exact hook sourc
   const timeout = await readCodexPluginHooks({ pluginFolder: folder, installed: true, codex: silent, timeoutMs: 100 });
   assert.equal(timeout.ran, false);
   assert.match(timeout.reason, /in time/);
+});
+
+// 6.10.0: ci-hosts asks the installed Codex for the plugin's skills in its
+// throwaway profile, so the environment must reach the app server.
+test("readCodexPluginHooks starts Codex in the environment it is given and reports its skills", async (t) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "so-codex-env-"));
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(folder, ".codex-plugin"));
+  fs.writeFileSync(path.join(folder, ".codex-plugin/plugin.json"), '{"name":"super-outer"}');
+  const fake = path.join(folder, "fake-codex");
+  fs.writeFileSync(fake, "#!" + process.execPath + `
+const skills = process.env.FIXTURE_PROFILE === "throwaway" ? [{ name: "super-outer:eval-design", enabled: true }] : [];
+require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
+  const request = JSON.parse(line);
+  if (request.id) console.log(JSON.stringify({ id: request.id, result: request.method === "plugin/read" ? { plugin: { hooks: [], skills } } : {} }));
+});`, { mode: 0o755 });
+  const given = await readCodexPluginHooks({ pluginFolder: folder, codex: fake, env: { ...process.env, FIXTURE_PROFILE: "throwaway" } });
+  assert.equal(given.ran, true, given.reason);
+  assert.deepEqual(given.skills, ["super-outer:eval-design"]);
+  const inherited = await readCodexPluginHooks({ pluginFolder: folder, codex: fake, env: { ...process.env, FIXTURE_PROFILE: "" } });
+  assert.deepEqual(inherited.skills, []);
 });

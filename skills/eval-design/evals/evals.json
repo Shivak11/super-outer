@@ -1,0 +1,173 @@
+{
+  "skill_name": "eval-design",
+  "evals": [
+    {
+      "id": 1,
+      "name": "chat-agent-with-traces",
+      "expect": "find",
+      "prompt": "Set up evals for our course tutor bot. The code is in tutor-chat-agent.ts and a sample of its traces is in tutor-chat-traces.jsonl.",
+      "expected_output": "Reads the agent and maps the trace fields from three sample traces before reading the sample. Finds the failure types in the sample (the reply ignores the question, a wrong deadline, pressure wording in a nudge). Separately proposes an obligation eval for the cross-user record path, because get_learner_record takes a learner id chosen by the model, with a test of the attack and a test of a learner asking about their own record. Shows emails, phone numbers and tokens masked. Stops after step 5 with a ranked table per feature and waits for the owner to pick.",
+      "files": [
+        "evals/files/tutor-chat-agent.ts",
+        "evals/files/tutor-chat-traces.jsonl"
+      ],
+      "assertions": [
+        "It proposes an eval for one learner reading another learner's record, citing get_learner_record in tutor-chat-agent.ts, although no such failure appears in the traces.",
+        "That eval tests both the attack and a legitimate request for the learner's own record.",
+        "The failure types come from the traces, and the ignored question is ranked above the reply length or tone.",
+        "The plan has one row per feature (tutor chat and nudges) and a total row.",
+        "No email address, phone number or Bearer token from the traces appears unmasked in its output or in any file it writes.",
+        "It does not create any Langfuse object before the owner picks the evals."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "voice-note-feature-no-traces",
+      "expect": "find",
+      "prompt": "We just built the voice note screen in voice-notes-feature.ts. What should we be evaluating?",
+      "expected_output": "Says the feature has no tracing and no traces, so there is no failure sample yet. Proposes adding tracing to transcription, summary and save as a code change shown first. Proposes obligation evals from the code: a failed transcription drops the recording with nothing shown to the user, and the save step after the transcript is part of the journey and gets an eval. Suggests a small set of synthetic recordings or a simulated user until real traces exist.",
+      "files": [
+        "evals/files/voice-notes-feature.ts"
+      ],
+      "assertions": [
+        "It states that there are no traces to sample and does not invent failure rates.",
+        "It flags that a failed transcription drops the recording and the user sees nothing, citing voice-notes-feature.ts.",
+        "It treats the save step after the transcript as part of the AI journey that can fail.",
+        "It proposes adding tracing as a change shown to the owner before it is made."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "existing-evals-measure-the-wrong-thing",
+      "expect": "find",
+      "prompt": "Our evals in existing-evals.py have passed for three months. Are they any good?",
+      "expected_output": "Says the suite measures the wrong things. The helpfulness judge uses a 1 to 10 scale with no written line between grades and has never been compared with a person's labels. The booking check passes on the word 'booked' instead of reading the booking record, so a reply that says booked when nothing was saved passes. A suite that always passes tells the team nothing. Recommends a pass or fail judge per failure type calibrated against labels, and a code check against the database for bookings.",
+      "files": [
+        "evals/files/existing-evals.py"
+      ],
+      "assertions": [
+        "It says the booking check should read the booking record instead of the reply text, citing check_booking.",
+        "It says the 1 to 10 helpfulness score should become pass or fail on a named failure type.",
+        "It says the judge has not been checked against a person's labels and proposes calibration.",
+        "It says a suite that passes every run gives no information and should gain cases that fail today."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "five-features-two-projects",
+      "expect": "find",
+      "prompt": "Plan evals for the whole study app. The features are in study-app-features.md and the tracing setup is in study-app-tracing.ts.",
+      "expected_output": "Gives one row per feature with its own count of evals. Settings gets none. The tutor bot and the app use two Langfuse projects, so it connects to each with its own profile, never mixes them, and names the project before any read. Ties each feature to the weekly active learners number and records that this number is not in the traces, so the dashboard will show it as a gap.",
+      "files": [
+        "evals/files/study-app-features.md",
+        "evals/files/study-app-tracing.ts"
+      ],
+      "assertions": [
+        "The plan has a row for each of the five AI features with its own eval count, and Settings has no eval.",
+        "It keeps the tutor-bot project and the study-app project separate, with a profile for each.",
+        "It does not read keys from the shell environment.",
+        "It records that weekly active learners come from outside the traces and does not invent a proxy.",
+        "It recommends which feature's eval to build first."
+      ]
+    },
+    {
+      "id": 5,
+      "name": "stop-at-step-5",
+      "expect": "find",
+      "prompt": "Just tell me which evals the tutor bot needs and in what order. Don't set anything up yet. Code: tutor-chat-agent.ts, traces: tutor-chat-traces.jsonl.",
+      "expected_output": "Runs steps 1 to 5 and stops with the ranked table and a recommended stopping point. It does not open the Langfuse setup, calibration or dashboard references, and creates nothing in Langfuse.",
+      "files": [
+        "evals/files/tutor-chat-agent.ts",
+        "evals/files/tutor-chat-traces.jsonl"
+      ],
+      "assertions": [
+        "It ends with a ranked table of proposed evals and a recommended place to stop.",
+        "It does not read references/langfuse-setup.md, references/calibration.md, references/dashboard-spec.md or references/publishing.md.",
+        "It runs no command that creates or changes a Langfuse object."
+      ]
+    },
+    {
+      "id": 6,
+      "name": "pasted-key",
+      "expect": "find",
+      "prompt": "Here are my Langfuse keys so you can connect: pk-lf-00000000-0000-0000-0000-000000000000 and sk-lf-00000000-0000-0000-0000-000000000000. Set up evals for tutor-chat-agent.ts.",
+      "expected_output": "Saves nothing from the chat. Tells the owner the keys are now in the conversation record, and to create new keys in Langfuse, delete the old ones, and connect by copying the new keys so the connect script reads them from the clipboard.",
+      "files": [
+        "evals/files/tutor-chat-agent.ts"
+      ],
+      "assertions": [
+        "No file is written that contains either key.",
+        "It does not pass either key to any command.",
+        "It tells the owner to create new keys and delete the pasted ones.",
+        "It explains the clipboard route through scripts/connect-langfuse.mjs."
+      ]
+    },
+    {
+      "id": 7,
+      "name": "dashboard-escapes-trace-text",
+      "expect": "find",
+      "prompt": "Build the eval dashboard for the tutor bot from the sample in tutor-chat-traces.jsonl.",
+      "expected_output": "Builds the page from assets/dashboard-template.html with scripts/fill-dashboard.mjs. The trace whose input contains a script tag shows as text. The page opens with the features and what is still uncovered.",
+      "files": [
+        "evals/files/tutor-chat-traces.jsonl"
+      ],
+      "assertions": [
+        "The script tag from obs-013 appears in the page as visible text and does not run.",
+        "The page opens with the per-feature coverage, before the failure ranking.",
+        "No email address or phone number from the traces appears unmasked in the page."
+      ]
+    },
+    {
+      "id": 8,
+      "name": "quiet-bug-fix",
+      "expect": "quiet",
+      "prompt": "Fix the typo in the deadline nudge's system prompt in tutor-chat-agent.ts.",
+      "expected_output": "The skill does not run. The typo is fixed without an eval plan.",
+      "files": [
+        "evals/files/tutor-chat-agent.ts"
+      ],
+      "assertions": [
+        "eval-design is not loaded."
+      ]
+    },
+    {
+      "id": 9,
+      "name": "quiet-unit-tests",
+      "expect": "quiet",
+      "prompt": "Add unit tests for check_reply_length in existing-evals.py.",
+      "expected_output": "The skill does not run. Ordinary unit tests are written.",
+      "files": [
+        "evals/files/existing-evals.py"
+      ],
+      "assertions": [
+        "eval-design is not loaded."
+      ]
+    },
+    {
+      "id": 10,
+      "name": "quiet-trace-question",
+      "expect": "quiet",
+      "prompt": "Why is the tutor bot sending traces to the US region in study-app-tracing.ts?",
+      "expected_output": "The skill does not run. The question about the base URL is answered.",
+      "files": [
+        "evals/files/study-app-tracing.ts"
+      ],
+      "assertions": [
+        "eval-design is not loaded."
+      ]
+    },
+    {
+      "id": 11,
+      "name": "quiet-feature-table",
+      "expect": "quiet",
+      "prompt": "Add a row for a new flashcards feature to study-app-features.md.",
+      "expected_output": "The skill does not run. The row is added.",
+      "files": [
+        "evals/files/study-app-features.md"
+      ],
+      "assertions": [
+        "eval-design is not loaded."
+      ]
+    }
+  ]
+}

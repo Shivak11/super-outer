@@ -257,7 +257,8 @@ use each.
   test that keeps each one in step with the code.
 - Opportunity finders: `jev-opportunities` finds LLM calls that only make a
   closed decision and recommends Jev, the OpenAI Decisions API, Claude
-  structured output on a small model or keeping the call;
+  structured output on a small model or keeping the call, and reports a
+  decision an agent loop lacks or has switched off when the code shows it;
   `caveman-opportunities` finds text that only machines read and shows a
   shorter register for it. Both are read-only and change nothing until the owner
   approves an item. Super-outer runs them when a plan builds or changes an
@@ -280,6 +281,15 @@ use each.
   test that would prove it handled. It is read-only. Super-outer runs it on
   `FOCUSED` and deeper plans, at the milestone sweep and inside the failure
   scout.
+- Eval design: `eval-design` works out with the owner what an AI product
+  should evaluate. It reads the code and a masked, capped sample of the
+  product's own Langfuse traces, ranks failure types per feature, adds an eval
+  for each obligation such as one user reading another's data, and chooses a
+  grader and a place to run each eval. It sets the evals up in Langfuse
+  switched off, checks each judge against the owner's labels on a held-back set
+  before switching it on, and builds a one-page dashboard. Keys are read from
+  the clipboard into a local profile and never printed. Super-outer never
+  starts or suggests it; it runs only when the owner asks.
 - Compatibility: `/outer <task>` continues to route to Super-outer after
   promotion.
 

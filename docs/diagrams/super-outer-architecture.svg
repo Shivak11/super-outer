@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1460" width="1440" height="1460" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
 <title id="title">Super-outer: how the parts connect</title>
 <desc id="desc">The owner types to Claude Code, Codex or Cursor. Super-outer's prompt hook routes the typed words, the router skill reads the project's rules, loads only the specialists the route names and turns their findings into plain decisions, and the command layer keeps records in the owner's project and runs the tool check against public registries. Jev, an optional routing model reached through OpenRouter, is off until the owner adds a key.</desc>
-<metadata id="diagram-facts">{"version":"6.9.0","hosts":["Claude Code","Codex","Cursor"],"hookEvents":["UserPromptSubmit","SessionStart","PreToolUse","Stop"],"cursorEvents":["beforeSubmitPrompt","preToolUse","stop"],"cursorSessionStart":false,"moduleCount":12,"reviewAgentCount":6,"shippedSkills":["draw-system-diagram","jev-opportunities","caveman-opportunities","agent-tool-review","edge-cases","gearbox"],"optionalParts":["brief-me","meditate"],"jevHost":"openrouter.ai","jevCharacters":1500,"jevWithoutKey":"no_key","registries":["npm","PyPI","skills.sh","the MCP Registry","GitHub","unpkg"],"records":[".engineering/super-outer/current-task.json",".engineering/super-outer/ledger.json",".engineering/super-outer/tool-check.json",".engineering/super-outer/proof-obligations.json"],"installCommands":["npm run setup","npm run install:cursor"],"ciCommand":"npm run verify","example":{"request":"Add Google sign-in to my app","depth":"CRITICAL","questions":12,"specialists":["backend-api","delivery-release","frontend-client","security-privacy-abuse"]},"otherPath":{"request":"Fix the typo on the pricing page","depth":"SMALL_SAFE"}}</metadata>
+<metadata id="diagram-facts">{"version":"6.11.0","hosts":["Claude Code","Codex","Cursor"],"hookEvents":["UserPromptSubmit","SessionStart","PreToolUse","Stop"],"cursorEvents":["beforeSubmitPrompt","preToolUse","stop"],"cursorSessionStart":false,"moduleCount":12,"reviewAgentCount":6,"shippedSkills":["draw-system-diagram","jev-opportunities","caveman-opportunities","agent-tool-review","edge-cases","gearbox","eval-design"],"optionalParts":["brief-me","meditate","shva-status"],"jevHost":"openrouter.ai","jevCharacters":1500,"jevWithoutKey":"no_key","registries":["npm","PyPI","skills.sh","the MCP Registry","GitHub","unpkg"],"records":[".engineering/super-outer/current-task.json",".engineering/super-outer/ledger.json",".engineering/super-outer/tool-check.json",".engineering/super-outer/proof-obligations.json"],"installCommands":["npm run setup","npm run install:cursor"],"ciCommand":"npm run verify","example":{"request":"Add Google sign-in to my app","depth":"CRITICAL","questions":12,"specialists":["backend-api","delivery-release","frontend-client","security-privacy-abuse"]},"otherPath":{"request":"Fix the typo on the pricing page","depth":"SMALL_SAFE"}}</metadata>
 <defs>
 <marker id="a-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1971C2"/></marker>
 <marker id="a-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#E8590C"/></marker>
@@ -13,7 +13,7 @@
 </defs>
 <rect width="1440" height="1460" fill="#FFFFFF"/>
 <text x="40" y="62" font-size="42" font-weight="800" fill="#13294B">Super-outer</text>
-<text x="40" y="100" font-size="20" fill="#344054">How the parts connect in version 6.9.0, as built on 3 December 2026</text>
+<text x="40" y="100" font-size="20" fill="#344054">How the parts connect in version 6.11.0, as built on 8 December 2026</text>
 <rect x="1060" y="26" width="350" height="78" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
 <rect x="1078" y="40" width="42" height="20" rx="5" fill="#FFFFFF" stroke="#334155" stroke-width="2"/>
 <text x="1132" y="56" font-size="17" fill="#1F2937">Live</text>
@@ -62,27 +62,29 @@
 <text x="754" y="770" font-size="21" font-weight="700" fill="#D9480F">Command layer</text>
 <text x="754" y="796" font-size="16" fill="#344054">Keeps the records, runs</text>
 <text x="754" y="818" font-size="16" fill="#344054">tests, asks the other agent.</text>
-<rect x="1050" y="140" width="360" height="256" rx="16" fill="#FFF4E6" stroke="#E8590C" stroke-width="2.5"/>
+<rect x="1050" y="140" width="360" height="282" rx="16" fill="#FFF4E6" stroke="#E8590C" stroke-width="2.5"/>
 <text x="1070" y="172" font-size="25" font-weight="800" fill="#D9480F">Skills that ship with it</text>
-<text x="1070" y="194" font-size="17" font-weight="700" fill="#1F2937">Draw system diagram</text>
-<text x="1070" y="212" font-size="16" fill="#344054">Draws diagrams like this one.</text>
-<text x="1070" y="229" font-size="17" font-weight="700" fill="#1F2937">Jev opportunities</text>
-<text x="1070" y="247" font-size="16" fill="#344054">Finds model calls with fixed answers.</text>
-<text x="1070" y="264" font-size="17" font-weight="700" fill="#1F2937">Caveman opportunities</text>
-<text x="1070" y="282" font-size="16" fill="#344054">Finds text that only machines read.</text>
-<text x="1070" y="299" font-size="17" font-weight="700" fill="#1F2937">Agent tool review</text>
-<text x="1070" y="317" font-size="16" fill="#344054">Checks tools as an agent meets them.</text>
-<text x="1070" y="334" font-size="17" font-weight="700" fill="#1F2937">Edge cases</text>
-<text x="1070" y="352" font-size="16" fill="#344054">Ranks the common ways a change breaks.</text>
-<text x="1070" y="369" font-size="17" font-weight="700" fill="#1F2937">Gearbox</text>
-<text x="1070" y="387" font-size="16" fill="#344054">Asks the other agent when stuck.</text>
-<rect x="1050" y="410" width="360" height="450" rx="16" fill="#EBFBEE" stroke="#0B8A5F" stroke-width="2.5"/>
-<text x="1070" y="444" font-size="25" font-weight="800" fill="#087F5B">Outside services</text>
-<rect x="1070" y="462" width="320" height="150" rx="10" fill="#FFFFFF" stroke="#0B8A5F" stroke-width="2" stroke-dasharray="8 6"/>
-<text x="1084" y="492" font-size="21" font-weight="700" fill="#087F5B">Jev, through OpenRouter</text>
-<text x="1084" y="518" font-size="16" fill="#344054">Reads up to 1,500 characters</text>
-<text x="1084" y="540" font-size="16" fill="#344054">of the typed request. Off</text>
-<text x="1084" y="562" font-size="16" fill="#344054">until the owner adds a key.</text>
+<text x="1070" y="191" font-size="17" font-weight="700" fill="#1F2937">Draw system diagram</text>
+<text x="1070" y="208" font-size="16" fill="#344054">Draws diagrams like this one.</text>
+<text x="1070" y="224" font-size="17" font-weight="700" fill="#1F2937">Jev opportunities</text>
+<text x="1070" y="241" font-size="16" fill="#344054">Finds model calls with fixed answers.</text>
+<text x="1070" y="257" font-size="17" font-weight="700" fill="#1F2937">Caveman opportunities</text>
+<text x="1070" y="274" font-size="16" fill="#344054">Finds text that only machines read.</text>
+<text x="1070" y="290" font-size="17" font-weight="700" fill="#1F2937">Agent tool review</text>
+<text x="1070" y="307" font-size="16" fill="#344054">Checks tools as an agent meets them.</text>
+<text x="1070" y="323" font-size="17" font-weight="700" fill="#1F2937">Edge cases</text>
+<text x="1070" y="340" font-size="16" fill="#344054">Ranks the common ways a change breaks.</text>
+<text x="1070" y="356" font-size="17" font-weight="700" fill="#1F2937">Gearbox</text>
+<text x="1070" y="373" font-size="16" fill="#344054">Asks the other agent when stuck.</text>
+<text x="1070" y="389" font-size="17" font-weight="700" fill="#1F2937">Eval design</text>
+<text x="1070" y="406" font-size="16" fill="#344054">Plans and calibrates evals, on request.</text>
+<rect x="1050" y="436" width="360" height="424" rx="16" fill="#EBFBEE" stroke="#0B8A5F" stroke-width="2.5"/>
+<text x="1070" y="468" font-size="25" font-weight="800" fill="#087F5B">Outside services</text>
+<rect x="1070" y="480" width="320" height="132" rx="10" fill="#FFFFFF" stroke="#0B8A5F" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="1084" y="508" font-size="21" font-weight="700" fill="#087F5B">Jev, through OpenRouter</text>
+<text x="1084" y="534" font-size="16" fill="#344054">Reads up to 1,500 characters</text>
+<text x="1084" y="556" font-size="16" fill="#344054">of the typed request. Off</text>
+<text x="1084" y="578" font-size="16" fill="#344054">until the owner adds a key.</text>
 <rect x="1190" y="630" width="200" height="160" rx="10" fill="#FFFFFF" stroke="#0B8A5F" stroke-width="2"/>
 <text x="1204" y="660" font-size="21" font-weight="700" fill="#087F5B">Public registries</text>
 <text x="1204" y="686" font-size="16" fill="#344054">npm, PyPI, skills.sh,</text>

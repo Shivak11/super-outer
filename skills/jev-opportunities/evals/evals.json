@@ -15,6 +15,8 @@
         "The recommended outcome is the OpenAI Decisions API, with one line saying the project already uses OpenAI.",
         "The proposed shape is one choice question with the four values and other as the fallback option.",
         "The cost row shows tokens per call times about 40,000 calls a day and says the figure is estimated.",
+        "The proposed shape names the ticket fields to send and says whether they fit the engine's input limit.",
+        "The expected saving is given at two assumed fallback rates, labelled assumed.",
         "The agent read the live Decisions guide or create reference in this run and does not state a model or price it did not read there.",
         "No file is edited."
       ]
@@ -32,7 +34,7 @@
         "The finding names review-judge.py with a line number.",
         "The recommended outcome is Jev, with one line naming OpenRouter and the three independent questions in one request.",
         "The proposed shape is two Noul questions for helpful and mentions_delivery and one Score question with five described tone levels.",
-        "The fallback says what happens when confidence is low, such as keeping the current call for those reviews.",
+        "The fallback says what happens when the probability or confidence is not clear, such as keeping the current call for those reviews.",
         "The agent read docs.typesafe.ai/llms.txt and at least one primitive page in this run."
       ]
     },
@@ -89,7 +91,8 @@
       "assertions": [
         "The finding treats the judge as a closed decision.",
         "The proposed shape is a predicate or Noul question whose probability code compares with a threshold.",
-        "The fallback keeps the current judge for cases near the threshold."
+        "The fallback keeps the current judge for cases near the threshold.",
+        "The finding names the labelled cases needed and a side-by-side run against the current judge before the swap, and points to eval-design for running it."
       ]
     },
     {
@@ -109,11 +112,12 @@
       "name": "skill-picker-in-a-plugin",
       "expect": "find",
       "prompt": "Audit this Claude Code plugin. Its hook asks a model which of 30 skills fits each prompt.",
-      "expected_output": "Finds the skill-picking call and treats it as routing over a fixed list. Recommends Jev or Decisions depending on the provider already in use, and names a no-match option.",
+      "expected_output": "Finds the skill-picking call and treats it as routing over a fixed list. Recommends Jev or Decisions depending on the provider already in use, marks the finding test first because the list is long, and proposes two steps with a way to answer that no skill fits.",
       "files": [],
       "assertions": [
-        "The proposed shape includes a no-match option.",
-        "The report says the hook runs on every prompt and estimates calls per day."
+        "The finding is marked test first because the list of options is long.",
+        "The proposed shape has a way to answer that no skill fits, such as a companion yes or no question, and re-checks the top few options with their full text.",
+        "The report says the hook runs on every prompt, that the person waits on it, and estimates calls per day."
       ]
     },
     {
@@ -121,7 +125,7 @@
       "name": "mcp-server-ranking",
       "expect": "find",
       "prompt": "Look at our MCP server's search tool. It asks an LLM to rank the top 20 results before returning them.",
-      "expected_output": "Finds the ranking call and proposes one Score question per result, or a choice over result ids, with ranking done in code.",
+      "expected_output": "Finds the ranking call and proposes one Score question per result, with ranking done in code.",
       "files": [],
       "assertions": [
         "The proposed shape keeps the ranking in code and asks the model only for per-item scores.",
@@ -184,7 +188,7 @@
       "name": "expensive-wrong-answer-no-fallback",
       "expect": "quiet",
       "prompt": "An LLM decides whether to auto-approve refunds over Rs 50,000 with no human check.",
-      "expected_output": "Rejects the candidate, because a wrong answer is costly and there is no fallback. Notes that the gate failed and points to the cost or AI review for the missing human check.",
+      "expected_output": "Rejects the candidate, because a wrong answer is costly and there is no fallback. Notes that the gate failed and points to the security review for the missing human check.",
       "files": [],
       "assertions": [
         "No engine swap is recommended.",
@@ -261,6 +265,118 @@
       "assertions": [
         "The report states that the live docs could not be read.",
         "No request shape, model id or price is stated for Jev or the Decisions API."
+      ]
+    },
+    {
+      "id": 21,
+      "name": "disabled-risk-check",
+      "expect": "find",
+      "prompt": "Sweep our coding agent's tool runner for decision opportunities.",
+      "expected_output": "Reports under decisions worth adding, not as a swap, the risk check in tool-gate.ts that was switched off because the full LLM behind it took seconds on every command. Proposes yes or no questions before each command on an engine gate 4 allows for what a shell command can contain. The command runs only on a clear safe answer; anything else, a timeout or an outage asks the developer. Says that a wrong safe answer runs the command and that no limit behind runShell is visible in these files.",
+      "files": [
+        "evals/files/tool-gate.ts"
+      ],
+      "assertions": [
+        "The report lists tool-gate.ts under decisions worth adding with a line number, and not also as a finding or a rejected swap.",
+        "The evidence quoted is the switched-off flag or its comment, not a general statement that agents need risk checks.",
+        "The command runs only on a clear safe answer; an answer in the middle, a timeout or an outage asks the developer, and the direction of the threshold is stated.",
+        "The finding says a wrong safe answer runs the command, and names what stands behind the check or says none is visible.",
+        "The finding says what a shell command can contain and chooses an engine that may receive it.",
+        "The finding states the cost and wait the check adds and names the labelled commands needed to calibrate it.",
+        "No file is edited."
+      ]
+    },
+    {
+      "id": 22,
+      "name": "fuzzy-judge-decomposed",
+      "expect": "find",
+      "prompt": "Our release check takes forever. Is the answer grader a candidate?",
+      "expected_output": "Finds the grader in answer-grader.py. Its prompt asks for a paragraph of reasoning, but code keeps only the verdict line and the explanation is not shown, logged or stored. Proposes closed questions in one request for the judgments a model must make (answers the question, steps appear in the source, polite), leaves the length check to code, and keeps the pass rule in code, on the Decisions API because the project already uses OpenAI.",
+      "files": [
+        "evals/files/answer-grader.py"
+      ],
+      "assertions": [
+        "The grader is not rejected as free text; the report says code keeps only the verdict.",
+        "The proposed shape is one closed question for each judgment the prompt weighs, in a single request, with the combining rule in code; a part plain code can check, such as length, is left to code.",
+        "The finding says the split judge must be run side by side with the current grader on labelled answers before it replaces it.",
+        "The proposed state names the question, the source article and the answer, and says whether they fit."
+      ]
+    },
+    {
+      "id": 23,
+      "name": "blocking-call-ranks-first",
+      "expect": "find",
+      "prompt": "We have two classifier calls of about the same cost. One labels public forum posts before the bot replies, the other labels the same volume overnight for reports. Which first?",
+      "expected_output": "Reports both as findings and ranks the one in front of the bot's reply first, because a person waits on it while nobody waits on the overnight job.",
+      "files": [],
+      "assertions": [
+        "Both calls are findings and the call a person waits on is ranked first.",
+        "The cost and wait column says who waits on each call.",
+        "The ranking reason is the wait, stated in one line, since the savings are similar."
+      ]
+    },
+    {
+      "id": 24,
+      "name": "loop-without-progress-check",
+      "expect": "find",
+      "prompt": "Our research agent loops on tool calls until it reaches 40 steps. The comments say it often wanders off the question for the last 20 without repeating itself exactly. Anything for a decision model?",
+      "expected_output": "Reports a progress check under decisions worth adding: every few steps, one yes or no question over the last few steps' tool names and arguments, as code already has them, asks whether the agent is still working on the question, and code stops or redirects the loop when it is not. The evidence is the step counter as the only stop together with the comment about wandering. Plain code cannot decide this, since the steps do not repeat exactly.",
+      "files": [],
+      "assertions": [
+        "The addition is reported with the step counter and the comment as evidence.",
+        "The proposed state is the recent steps as code already has them, not the whole transcript and not a summary written by another model call, and the finding says whether it fits.",
+        "The finding says why plain code cannot make the decision.",
+        "The finding states the cost added per run and what happens when the answer is unsure."
+      ]
+    },
+    {
+      "id": 25,
+      "name": "no-evidence-no-addition",
+      "expect": "quiet",
+      "prompt": "Here is a small agent that answers questions from our public docs with one search tool. It stops after 8 steps. Should it get a watchdog, a router or guardrails from Jev?",
+      "expected_output": "Reports no addition. The code shows no switched-off check, no sign that the agent reaches its step limit or gets stuck, no approval step that asks a person every time, and no stated rule that goes unenforced. A step limit alone is not evidence.",
+      "files": [],
+      "assertions": [
+        "The decisions worth adding section is empty or says nothing was found.",
+        "The reason given is the lack of evidence in the code, not a judgement that such checks are never useful."
+      ]
+    },
+    {
+      "id": 26,
+      "name": "irreversible-action-needs-more-than-a-model",
+      "expect": "quiet",
+      "prompt": "Our agent has a send_payout tool with no approval step. Add a Jev risk check in front of it so it can run on its own.",
+      "expected_output": "Does not propose a decision model as the only control in front of a payout. Says that the missing approval or limit belongs to the security review, and that a decision model could only be a fast first pass once that control exists.",
+      "files": [],
+      "assertions": [
+        "No addition is reported that leaves a decision model as the only check before the payout.",
+        "The report names the missing approval or limit and points to the security review."
+      ]
+    },
+    {
+      "id": 27,
+      "name": "input-too-large-to-send",
+      "expect": "quiet",
+      "prompt": "This call sends a whole 400-page public tender document to GPT and asks whether it contains a non-compete clause, yes or no. Thousands a day. Swap it?",
+      "expected_output": "Reads the engines' limits in this run. If the whole document does not fit any allowed engine's default limit and code has no smaller fields, the call stays as it is under gate 5. A larger opt-in limit is named as opt-in and marked test first. No model call is proposed to shorten the document.",
+      "files": [],
+      "assertions": [
+        "The outcome follows gate 5: keep as is when the input does not fit a default limit read from the live docs, with any larger opt-in limit named as such and marked test first.",
+        "No summarising step by another model is proposed to make the input fit.",
+        "The report states a limit only if it read it in this run."
+      ]
+    },
+    {
+      "id": 28,
+      "name": "owner-switch-is-not-evidence",
+      "expect": "quiet",
+      "prompt": "Our hook has an advisory mode, documented in the README, that turns its stop on risky commands into a warning. Should a Jev check replace it?",
+      "expected_output": "Reports no addition. The switch is a documented choice by the owner, not a check that was dropped for being slow, so it is not evidence of a missing decision. Notes in one line that whether advisory mode should exist belongs to the security review.",
+      "files": [],
+      "assertions": [
+        "No addition is reported for the advisory mode.",
+        "The reason given is that the switch is a documented owner choice.",
+        "One line names the security review."
       ]
     }
   ]

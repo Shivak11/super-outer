@@ -59,11 +59,14 @@ import {
   runDoctor,
   TYPO_PROMPT,
 } from "../src/doctor.mjs";
+import { readCodexPluginHooks } from "./check-codex-hooks.mjs";
 import { BUNDLE_PROOF_KIND, compareInstalledTree, extractVerifiedBundle, normalizeSha256, verifyBundleArtifact } from "../src/verified-bundle.mjs";
 import { isMainModule } from "../src/is-main.mjs";
 
 const ROOT = path.dirname(path.dirname(fs.realpathSync(fileURLToPath(import.meta.url))));
 const FIXTURE = path.join(ROOT, "ci", "fixtures", "codex-hooks-modified.json");
+// Each host must list this skill from the installed copy (added in 6.10.0).
+const SHIPPED_SKILL_CHECK = "super-outer:eval-design";
 const PINS = path.join(ROOT, "ci", "host-versions.json");
 const KEY_VARIABLES = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY", "OPENROUTER_API_KEY", "SUPER_OUTER_OPENROUTER_KEY"];
 export const HOST_PROOF_EXIT = Object.freeze({ pass: 0, fail: 1, unproved: 2 });
@@ -237,6 +240,7 @@ export const runHostProof = async ({ options, env: baseEnv = process.env, log = 
     native: {},
     model_receipt: { status: "skipped", reason: "no keys were provided" },
     codex_trust: null,
+    codex_skills: null,
     fixture_evidence: null,
     controls: [],
   };
@@ -371,6 +375,7 @@ export const runHostProof = async ({ options, env: baseEnv = process.env, log = 
       if (evidence.ended_with !== "authentication failure") problems.push(`the run ended with "${evidence.ended_with}", not the expected sign-in failure`);
       if (Number(evidence.cost_usd) !== 0 || Number(typoEvidence.cost_usd) !== 0) problems.push("the host reported a cost, so a model was called");
       if (!typoEvidence.challenge_seen_prompt_completed || typoEvidence.challenge_seen_prompt_routed) problems.push("the typo control, in its own fresh turn, was not quiet");
+      if (!(evidence.skills ?? []).includes(SHIPPED_SKILL_CHECK)) problems.push(`Claude Code did not list the ${SHIPPED_SKILL_CHECK} skill`);
       report.native.claude.status = problems.length ? "failed" : "passed";
       if (problems.length) fail(`Native, Claude Code: ${problems.join("; ")}.`);
       else log(`  Claude Code ${evidence.host_version}: PASS. It listed super-outer from the installed copy (${evidence.plugin_path}), ran SessionStart (exit 0) and the prompt hook, and the installed hook recorded this run's one-time challenge and routed the material request. A typo in its own fresh turn stayed quiet. Only then did the run end with the expected sign-in failure. Cost: 0.`);
@@ -384,6 +389,11 @@ export const runHostProof = async ({ options, env: baseEnv = process.env, log = 
       if (!inventory.ran) problems.push(`Codex's app server did not list hooks (${inventory.reason})`);
       if (JSON.stringify(events) !== JSON.stringify(wanted)) problems.push(`Codex lists these Super-outer events: ${events.join(", ") || "none"}; five are required`);
       if (listed.some((hook) => hook.enabled !== true)) problems.push("a listed hook is not enabled");
+      // plugin/read on the installed copy, in this throwaway profile, must list the newest skill.
+      const discovery = root ? await readCodexPluginHooks({ pluginFolder: root, codex: executables.codex, env }) : { ran: false, reason: "no installed copy was found" };
+      report.codex_skills = discovery.ran ? discovery.skills : null;
+      if (!discovery.ran) problems.push(`Codex's plugin/read did not answer (${discovery.reason})`);
+      else if (!discovery.skills.includes(SHIPPED_SKILL_CHECK)) problems.push(`Codex's plugin/read does not list the ${SHIPPED_SKILL_CHECK} skill`);
       if (root && listed.some((hook) => !String(hook.command ?? "").includes(path.join(root, "hooks", "super-outer-hook.mjs")))) problems.push("a listed hook does not point at the installed copy");
       const trust = [...new Set(listed.map((hook) => hook.trustStatus))];
       // Fresh profile: trust was never given, and automation cannot give it.

@@ -9,7 +9,7 @@ import { isMainModule } from "../src/is-main.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT = path.dirname(SCRIPT_DIR);
-export const PACKAGE_NAME = "super-outer-6.9.0.zip";
+export const PACKAGE_NAME = "super-outer-6.11.0.zip";
 const FIXED_DOS_TIME = 0;
 const FIXED_DOS_DATE = 0x21;
 const EXCLUDED_SEGMENTS = new Set([".git", ".engineering", "node_modules", "dist", "coverage", ".cache"]);

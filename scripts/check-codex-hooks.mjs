@@ -65,7 +65,7 @@ export const codexHookBlockersInFolder = (folder) => {
  * folder is copied into a temporary marketplace first, so the person's own
  * Codex settings and plugin cache are read but never changed.
  */
-export const readCodexPluginHooks = ({ pluginFolder, codex = "codex", timeoutMs = 30_000, installed = false } = {}) => new Promise((resolve) => {
+export const readCodexPluginHooks = ({ pluginFolder, codex = "codex", timeoutMs = 30_000, installed = false, env = process.env } = {}) => new Promise((resolve) => {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "so-codex-hooks-"));
   const finish = (result) => {
     fs.rmSync(scratch, { recursive: true, force: true });
@@ -81,7 +81,7 @@ export const readCodexPluginHooks = ({ pluginFolder, codex = "codex", timeoutMs 
       plugins: [{ name, source: { source: "local", path: `./plugins/${name}` }, policy: { installation: "AVAILABLE", authentication: "ON_INSTALL" } }],
     }));
     let child;
-    try { child = spawn(codex, ["--no-daemon", "app-server"], { stdio: ["pipe", "pipe", "ignore"] }); } catch (error) { finish({ ran: false, reason: error.message }); return; }
+    try { child = spawn(codex, ["--no-daemon", "app-server"], { stdio: ["pipe", "pipe", "ignore"], env }); } catch (error) { finish({ ran: false, reason: error.message }); return; }
     let discovery;
     let buffer = "";
     let settled = false;

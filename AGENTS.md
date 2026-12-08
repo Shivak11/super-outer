@@ -22,9 +22,10 @@ holds routing, the work record, Jev and the table of commands the hook stops
 its references, modules and failure-mode libraries; `skills/draw-system-diagram/`
 is the diagram skill that ships beside it; `skills/jev-opportunities/` and
 `skills/caveman-opportunities/` are the read-only finders for closed-decision
-LLM calls and machine-only text; `skills/agent-tool-review/` reviews the design
+LLM calls, decisions an agent loop lacks, and machine-only text; `skills/agent-tool-review/` reviews the design
 of MCP servers and agent tools as the agent meets them; `skills/edge-cases/`
-ranks the common ways a change can break; `adapters/cursor/` bridges
+ranks the common ways a change can break; `skills/eval-design/` plans, sets up
+and calibrates evals for an AI product when the owner asks; `adapters/cursor/` bridges
 Cursor; `developer-update/` is the installer package; `optional/` holds the
 learning plugin.
 

@@ -79,6 +79,24 @@ for (const entry of readdirSync(resolve(root, "skills"), { withFileTypes: true }
   if (text.split("\n").length > 500) failures.push(`skill ${entry.name}: SKILL.md exceeds 500 lines`);
 }
 
+// eval-design's references: a model reads a nested reference only in part, so
+// each one is linked from SKILL.md only, and a long one opens with contents.
+const evalReferences = resolve(root, "skills/eval-design/references");
+if (existsSync(evalReferences)) {
+  const names = readdirSync(evalReferences).filter((name) => name.endsWith(".md"));
+  for (const name of names) {
+    const text = readFileSync(resolve(evalReferences, name), "utf8");
+    if (text.split("\n").length > 100 && !/^# [^\n]+\n+## Contents\n/.test(text)) {
+      failures.push(`skill eval-design: references/${name} is over 100 lines and does not open with "## Contents"`);
+    }
+    for (const other of names) {
+      if (text.includes(`references/${other}`) || text.includes(`(${other})`) || text.includes(`(./${other})`)) {
+        failures.push(`skill eval-design: references/${name} links to ${other}; link references from SKILL.md only`);
+      }
+    }
+  }
+}
+
 // Optional plugins ship beside the core in the developer marketplace. Each needs
 // a Claude Code manifest; the learning skills also need a Codex one.
 const optionalPlugins = {

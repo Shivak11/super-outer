@@ -14,7 +14,7 @@ description: >-
 
 # Super-outer
 
-Version: `6.9.0`
+Version: `6.11.0`
 
 ## Product law
 
@@ -348,15 +348,16 @@ and the owner's acceptance are recorded; nothing is blocked meanwhile.
 
 ## Keep the system diagram true
 
-The `draw-system-diagram` skill draws architecture,
+`draw-system-diagram` draws architecture,
 pipeline, code-flow and one-problem diagrams. When a plan is written and at the
 milestone sweep, decide which kinds the work needs and draw them without asking,
 as [diagrams](references/diagrams.md) describes: changed files and project facts
 first, then Jev's `diagram-kinds` answer, then one question to the owner. When the
 repository already has a diagram (an SVG with `<metadata id="diagram-facts">` or
-`architecture-facts`), update it in the same commit as the change without asking.
-When a plan builds or changes an agent, LLM chain, skill, agent tools or MCP server, and at the milestone sweep, run the read-only
+`architecture-facts`), update it in the same commit without asking.
+When a plan builds or changes an agent, LLM chain, skill, agent tools or MCP server, and at the milestone sweep, run
 `jev-opportunities`, `caveman-opportunities` and `agent-tool-review` skills; nothing changes until the owner approves.
+`eval-design` runs only on the owner's request.
 
 ## The working method, in short
 

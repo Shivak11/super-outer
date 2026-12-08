@@ -384,6 +384,8 @@ export const claudeNativeStart = async ({ executable = "claude", profile, projec
       plugin_listed: Boolean(listed),
       plugin_path: listed?.path ?? null,
       plugin_path_is_installed_copy: Boolean(listed?.path) && (expected.length === 0 || expected.includes(realOr(listed.path))),
+      // Skills Claude Code listed at session start; plugin skills appear as "super-outer:<name>".
+      skills: [...new Set([...(Array.isArray(init?.skills) ? init.skills : []), ...(Array.isArray(init?.slash_commands) ? init.slash_commands : [])].map(String))],
       session_start_exit_code: sessionStart?.exit_code ?? null,
       challenge_seen_session_start: probeSaw(lines, "SessionStart", "completed"),
       challenge_seen_prompt_completed: probeSaw(lines, "UserPromptSubmit", "completed"),

@@ -209,7 +209,7 @@ const callSharedHook = (runtimeRoot, sharedEvent, sharedInput, waitMs) => {
       ...process.env,
       SUPER_OUTER_CLIENT: "cursor",
       SUPER_OUTER_SESSION_ID: firstString(sharedInput.session_id, process.env.SUPER_OUTER_SESSION_ID),
-      SUPER_OUTER_VERSION: process.env.SUPER_OUTER_VERSION || "6.9.0"
+      SUPER_OUTER_VERSION: process.env.SUPER_OUTER_VERSION || "6.11.0"
     },
     timeout: waitMs
   });
@@ -252,7 +252,7 @@ const isDenied = (shared) => {
 // Until 5.17.2 an allowed tool call returned a bare allow, so no tool warning,
 // including the 5.17.0 plan notice, reached Cursor. Cursor's documentation
 // gives user_message and agent_message only for a denied call. The Cursor
-// agent CLI (2026.09.10 to 2026.10.01) and the desktop app (3.24.18) read
+// agent CLI (2026.09.10 to 2026.11.01) and the desktop app (3.24.18) read
 // `additional_context` on an allowed preToolUse and give it to the agent; they
 // show the person nothing. So the person's warning goes to the agent with a
 // request to pass it on. The plan notice comes both as a warning and as
@@ -282,7 +282,7 @@ const translateForCursor = (cursorEvent, shared) => {
     // Until 5.10.1 the route travelled as `agent_message`, which Cursor reads
     // only when a tool call is denied, so this copy of the route never reached
     // the agent. Cursor's documentation lists no context field for this event,
-    // but the Cursor agent CLI (2026.09.10 to 2026.10.01) and the desktop app
+    // but the Cursor agent CLI (2026.09.10 to 2026.11.01) and the desktop app
     // (3.23.12) both read `additional_context` here and add it to the prompt.
     // The CLI discards the whole text above 10,000 characters, so it is cut to
     // fit. The shared hook leaves this empty when the imported Claude Code
