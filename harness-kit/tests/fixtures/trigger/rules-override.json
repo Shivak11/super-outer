@@ -1,0 +1,7 @@
+{
+  "note": "Invented override for the kit's tests.",
+  "rules": [
+    { "id": "software-not-to-shva-or-super-writer", "when": { "expect_plugin": "super-outer" }, "forbid": [{ "plugin": "shva" }] },
+    { "id": "no-retired-plugin", "forbid": [{ "plugin": "retired-example" }] }
+  ]
+}

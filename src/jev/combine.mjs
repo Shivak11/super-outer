@@ -23,7 +23,7 @@
  */
 
 import { ACTIVATION_SHAPES, applyDepthFloor, isRoutineRebuildOnly } from "../change-shape.mjs";
-import { ARCHETYPE_QUESTION_BUDGET, QUESTION_BUDGETS } from "../constants.mjs";
+import { QUESTION_BUDGETS } from "../constants.mjs";
 import { DEPTHS } from "./questions.mjs";
 
 export const DESIGN_SHAPES = Object.freeze(["new_feature", "major_overhaul", "replacement", "coordinated_cross_system_change"]);
@@ -90,10 +90,30 @@ export function wordsDesign(route) {
   );
 }
 
-const budgetFor = (mode, archetypes) =>
-  archetypes.length > 0 && mode !== "SMALL_SAFE"
-    ? Math.max(QUESTION_BUDGETS[mode], ARCHETYPE_QUESTION_BUDGET)
-    : QUESTION_BUDGETS[mode];
+// From 7.0 an archetype no longer raises the allowance; the depth's own stands.
+const budgetFor = (mode) => QUESTION_BUDGETS[mode];
+
+const LADDER = ["T0", "T1", "T2", "T3"];
+/**
+ * Jev's "yes" to the design line raises the depth to FOCUSED, which the
+ * review ladder reads as new behaviour: the tier rises to T2 with it. It
+ * never falls; a protected floor stays T3.
+ */
+function raisedTier(reviewTier, mode) {
+  if (!reviewTier || typeof reviewTier !== "object") return reviewTier;
+  const wanted = ["FOCUSED", "FULL"].includes(mode) ? "T2" : null;
+  if (!wanted || LADDER.indexOf(reviewTier.tier) >= LADDER.indexOf(wanted)) return reviewTier;
+  return {
+    ...reviewTier,
+    tier: wanted,
+    name: "new behaviour",
+    reading: wanted,
+    kind: reviewTier.kind === "fix" || reviewTier.kind === "tidy" || !reviewTier.kind ? "new_behaviour" : reviewTier.kind,
+    from_depth: false,
+    walk: reviewTier.walk === "hold" ? "hold" : "short",
+    reasons: [...(reviewTier.reasons ?? []), "raised by Jev's design reading"],
+  };
+}
 
 /** What the word router gives a new feature, added to a copy of the route. */
 function withDesign(route) {
@@ -115,7 +135,8 @@ function withDesign(route) {
   }
   next.mode = applyDepthFloor(route.mode, DESIGN_FLOOR);
   next.material = next.mode !== "SMALL_SAFE";
-  next.question_budget = budgetFor(next.mode, next.archetypes ?? []);
+  next.question_budget = budgetFor(next.mode);
+  if (next.review_tier) next.review_tier = raisedTier(next.review_tier, next.mode);
   return next;
 }
 

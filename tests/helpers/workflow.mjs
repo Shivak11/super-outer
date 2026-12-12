@@ -11,9 +11,15 @@ export const jobBlocks = (text) => {
   return blocks;
 };
 
-/** The names GitHub shows for a job: one per matrix leg. */
+/** The names GitHub shows for a job: one per matrix leg, over the os and shard axes, in GitHub's order. */
 export const jobNames = (block) => {
   const name = block.match(/^ {4}name: (.+)$/m)?.[1]?.trim() ?? "";
-  const legs = block.match(/^ {8}os: \[(.+)\]$/m)?.[1]?.split(",").map((value) => value.trim());
-  return legs && name.includes("${{ matrix.os }}") ? legs.map((leg) => name.replace("${{ matrix.os }}", leg)) : [name];
+  const axis = (key) => block.match(new RegExp(`^ {8}${key}: \\[(.+)\\]$`, "m"))?.[1]?.split(",").map((value) => value.trim());
+  let names = [name];
+  for (const key of ["os", "shard"]) {
+    const legs = axis(key);
+    const placeholder = `\${{ matrix.${key} }}`;
+    if (legs && name.includes(placeholder)) names = names.flatMap((partial) => legs.map((leg) => partial.replace(placeholder, leg)));
+  }
+  return names;
 };

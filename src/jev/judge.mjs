@@ -89,7 +89,7 @@ export function holdsJsonObject(text) {
 
 /**
  * A host command such as /model or /super-outer:outer. A typed path such as
- * /Users/someone/app has a second slash in its first word, so it is a request
+ * /Users/owner/app has a second slash in its first word, so it is a request
  * and may be sent.
  */
 export function isSlashCommand(text) {

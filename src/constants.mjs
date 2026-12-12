@@ -1,4 +1,4 @@
-export const SUPER_OUTER_VERSION = "6.11.0";
+export const SUPER_OUTER_VERSION = "7.0.0";
 export const CONTRACT_VERSION = "1.0.0";
 
 export const REPOSITORY_PROFILE_PATH =
@@ -84,14 +84,11 @@ export const QUESTION_BUDGETS = Object.freeze({
   CRITICAL: 7,
 });
 
-/**
- * A greenfield archetype route raises the ceiling instead of truncating. This
- * is the one moment when asking is cheapest and a wrong assumption is most
- * expensive; cutting to seven here would drop exactly the questions worth
- * asking. The floor, the budget's binding behaviour, and the mechanical audit
- * are all unchanged.
- */
-export const ARCHETYPE_QUESTION_BUDGET = 12;
+// Until 7.0 a matched archetype raised the question ceiling to twelve
+// (ARCHETYPE_QUESTION_BUDGET). It landed twelve on a button-size change and on
+// every FULL feature that named a library. The owner decided on 11 December
+// 2026 that an archetype adds failure modes to check against the repository,
+// not questions, so the depth's own allowance stands.
 
 /**
  * Archetypes fill an empty room rather than crowding a full one. At or above
@@ -428,10 +425,12 @@ export const PROTECTED_DOMAIN_PATTERNS = Object.freeze([
     pattern:
       /\b(?:sensitive data|personal data|private data|health data|financial data|secrets?|credentials?|pii|encryption keys?|signing keys?|private keys?|dependency tokens?)\b/i,
   }),
+  // 7.0: "drop the legacy_orders table" names the table between the verb and
+  // the noun, and routed QUICK; a name of up to two words may sit there now.
   Object.freeze({
     id: "destructive_migration",
     pattern:
-      /\b(?:destructive migration|drop (?:a )?(?:table|column)|delete all|irreversible migration|truncate)\b/i,
+      /\b(?:destructive migration|drop(?:s|ping)? (?:a |an |the )?(?:[\w-]+ ){0,2}?(?:tables?|columns?|databases?|schemas?|collections?)|(?:delete|remove|wipe|purge)(?:s|d)? (?:the |a |an )?(?:[\w-]+ ){0,2}?(?:database|db) (?:tables?|columns?)|delete all|irreversible migration|truncate)\b/i,
   }),
   Object.freeze({
     id: "production_infrastructure",
@@ -447,5 +446,25 @@ export const PROTECTED_DOMAIN_PATTERNS = Object.freeze([
     id: "credential_rotation",
     pattern:
       /\b(?:(?:certificate|cert|tls certificate|credential|secret|encryption key|signing key) (?:rotation|renewal)|rotat(?:e|ing) (?:a |the )?(?:tls )?(?:certificate|cert|credential|secret|encryption key|signing key))\b/i,
+  }),
+  // 7.0 (review ladder, plan §3): the protected paths the word lists missed.
+  // "Relax the PreToolUse safety hook", "change the CI workflow and the install
+  // script" and "a notification overlay on the phone lock screen" all routed
+  // QUICK or FULL. Each names the thing acted on, so the words themselves are
+  // the protected action.
+  Object.freeze({
+    id: "safety_hook",
+    pattern:
+      /\b(?:safety (?:hooks?|stops?|checks?|gates?|rules?|nets?)|pre-?tool-?use(?: hooks?)?|post-?tool-?use(?: hooks?)?|user-?prompt-?submit(?: hooks?)?|(?:prompt|session[- ]?start|stop|pre-?commit|pre-?push|git|agent|claude|codex|safety) hooks?|guardrails?|approval (?:phrases?|gates?|rules?|checks?)|critical (?:shell )?commands?|(?:destructive|dangerous) commands?|(?:until|unless) (?:the )?owner (?:has )?approv\w*)\b/i,
+  }),
+  Object.freeze({
+    id: "install_ci",
+    pattern:
+      /\b(?:ci (?:workflows?|pipelines?|config(?:uration)?s?|jobs?|steps?|lanes?)|continuous integration|github actions?(?: workflows?)?|workflow files?|\.github\/workflows|gitlab-ci|circleci|jenkinsfile|build pipelines?|release (?:pipelines?|workflows?|scripts?)|deploy(?:ment)? (?:pipelines?|workflows?|scripts?)|install(?:ation)? (?:scripts?|steps?|paths?|flow|process)|installers?|setup scripts?|post-?install(?: scripts?)?|self-?update|plugin\.json|plugin manifests?|marketplace\.json|package manifests?)\b/i,
+  }),
+  Object.freeze({
+    id: "device_lock_screen",
+    pattern:
+      /\b(?:lock ?screens?|keyguard|(?:phone|device|screen) (?:is |was )?locked|(?:lock|unlock)s? the (?:phone|device|screen)|(?:system|screen|floating|full-?screen) overlays?|overlays? (?:on|over) (?:the )?(?:phone|device|home screen|lock ?screen|other apps?|another app)|draw(?:s|ing)? over (?:other )?apps|system_alert_window|full-?screen intents?|accessibility services?|another app'?s (?:screen|buttons?)|(?:side|hardware|physical|power|action) (?:keys?|buttons?)|volume (?:keys?|rocker)|cover(?:s|ing)? the (?:whole )?screen)\b/i,
   }),
 ]);

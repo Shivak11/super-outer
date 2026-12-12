@@ -1,0 +1,6 @@
+interface:
+  display_name: "Clean up Mac"
+  short_description: "Free space and memory on a Mac without losing work"
+  default_prompt: "Use $clean-up-mac to scan this Mac and show what can be cleaned up safely."
+policy:
+  allow_implicit_invocation: true

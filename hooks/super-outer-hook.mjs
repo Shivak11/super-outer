@@ -8,9 +8,12 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { approvalAllows, consumeApproval, issueApproval, recordUserTurn } from "../src/approval.mjs";
 import { collectGitEvidence, describeDeliveryFailures, verifyDeliveryEvidence } from "../src/git-evidence.mjs";
+import { stagingWorkerRequest } from "../src/wrangler-staging.mjs";
 import { typedText } from "../src/host-blocks.mjs";
 import { namesNewKindOfSystem, readsAsFixOrTask, routeTask, startsNewWork } from "../src/router.mjs";
 import { namesNewProduct } from "../src/change-shape.mjs";
+import { ownerPointerLine } from "../src/request-owner.mjs";
+import { namedRouteLine, tierRouteLine } from "../src/review-ladder.mjs";
 import { taskCompletionReport } from "../src/completion-report.mjs";
 import { completionContractDigest } from "../src/completion.mjs";
 import { LEDGER_PATH, ledgerRouteLines, routeLedgerCheck } from "../src/sequencing.mjs";
@@ -26,7 +29,7 @@ import {
 } from "../src/critical-commands.mjs";
 import { loadArchetypes, SEARCH_TERMS_BUDGET_MS, searchTerms } from "../src/archetypes.mjs";
 import {
-  AFTER_JEV_RESERVE_MS, AFTER_SEARCH_RESERVE_MS, JEV_FLOOR_MS, SEARCH_FLOOR_MS, stepBudget,
+  AFTER_JEV_RESERVE_MS, AFTER_SEARCH_RESERVE_MS, JEV_FLOOR_MS, promptDeadlineMs, SEARCH_FLOOR_MS, stepBudget,
 } from "../src/hook-deadline.mjs";
 import {
   asksToPlanOrBuild, buildsAgentProduct, checkMoments, detectAgentProduct, isPlanFile, journeyMapRecorded, MOMENT_SEARCH_LIMIT_MS, momentList,
@@ -803,10 +806,35 @@ const ORDINARY_GIT_SUBCOMMANDS = new Set([
   "fetch", "pull", "mv", "status", "log", "diff", "show"
 ]);
 const ORDINARY_GH_GROUPS = new Set(["pr", "issue", "run"]);
+// Super-outer's own `task approve` (SO-OWN-1) records a critical step's scope
+// and prints the phrase line; the step still needs the owner's phrase in the
+// next turn. Its words name the action it records ("deploy", "production"), so
+// it was stopped as that action. Only the installed launcher, a bare
+// `super-outer`, or `node .../bin/super-outer.mjs` counts, with `task approve`
+// and its own options and nothing else.
+const APPROVE_OPTIONS = new Set(["action", "destination", "destinations", "environment", "paths", "id", "root", "base", "modules"]);
+const superOuterApproveStep = (words) => {
+  const plain = words.filter((word) => !word.redirect);
+  if (plain.some((word) => word.dynamic)) return false;
+  const launcher = (word) => word && !word.quoted && /^(?:(?:~|\$HOME|\/\S*)\/\.super-outer\/bin\/)?super-outer$/.test(word.value);
+  const start = launcher(plain[0]) ? 1
+    : commandName(plain) === "node" && /(?:^|\/)bin\/super-outer\.mjs$/.test(plain[1]?.value || "") ? 2 : 0;
+  if (!start) return false;
+  const positionals = [];
+  for (let index = start; index < plain.length; index += 1) {
+    const { value } = plain[index];
+    if (!value.startsWith("--")) { positionals.push(value); continue; }
+    const equal = value.indexOf("=");
+    if (!APPROVE_OPTIONS.has(equal >= 0 ? value.slice(2, equal) : value.slice(2))) return false;
+    if (equal < 0 && plain[index + 1] && !plain[index + 1].value.startsWith("--")) index += 1;
+  }
+  return positionals.join(" ") === "task approve";
+};
 const textOnlyInvocation = (invocation) => {
   const words = commandWords(invocation);
   const name = commandName(words);
   if (TEXT_ONLY_COMMANDS.has(name)) return true;
+  if (superOuterApproveStep(words)) return true;
   // What the hook already treats as read-only on its own: find, sed -n, rg, git log.
   if (readOnlyShell(invocation.text)) return true;
   if (name === "git") {
@@ -2130,6 +2158,40 @@ const ordinaryScopeReason = (failures = []) => {
   return [...new Set(failures)].map((failure) => messages[failure] || "This operation falls outside the approved scope.").join(" ");
 };
 
+// SO-OWN-1: the approval phrase binds only as a bare line in capitals. These
+// say how to ask for it, and name a phrase written any other way at once, so a
+// plain ask to put something live never dead-ends. The binding rules (one use,
+// fifteen minutes, this session and branch) are unchanged.
+const APPROVAL_PHRASE_LINE = /(?:^|\n)APPROVE SUPER-OUTER ([A-Z0-9]{6,16})(?:$|\n)/;
+const PHRASE_RECIPE = "Show the owner a short plain confirmation, then end the reply with the phrase alone on its own line, in capitals, with no backticks, quotes or bold; the owner types it back as the whole next message. `super-outer task approve` records the scope and prints the line.";
+const mentionsApprovalPhrase = (message) => /APPROVE[\s*_`'"]+SUPER[-\s]?OUTER\b/i.test(String(message || ""));
+const exampleToken = (message) => {
+  const token = /SUPER[-\s]?OUTER[\s*_`'"]+([A-Za-z0-9]{6,16})\b/i.exec(String(message || ""))?.[1]?.toUpperCase();
+  return token || "K7Q2M9XA";
+};
+const unboundPhraseNotice = (message, { recorded }) => recorded
+  ? `The approval phrase in that reply is not bound, so typing it back will not let the action run. Super-outer accepts it only as a line of its own, in capitals, with nothing else on it (no backticks, quotes or bold), like this:\nAPPROVE SUPER-OUTER ${exampleToken(message)}\nAsk for it again written that way; \`super-outer task approve\` prints the exact line.`
+  : "The approval phrase in that reply is not bound: no Super-outer task record names the critical action it is for, so typing it back changes nothing. Record the scope with `super-outer task approve --action <what it does> --destination <where> --environment <which>`, which prints the exact line to ask with.";
+// The command that records a stopped action's scope, with its words filled in
+// where the command says them. Under an open task it names that task's id, so
+// the step is added to the task in hand.
+const approveCommandHint = (request, taskId = "") => {
+  const args = toolInput(input);
+  const command = LOCAL_SHELL_TOOLS.has(String(toolName(input) || "").toLowerCase()) ? firstString(args.command, args.cmd, args.script) : "";
+  const approve = `super-outer task approve${taskId ? ` --id ${taskId}` : ""}`;
+  if (command && request.criticalReason === DELIVERY_REASON) {
+    const operation = criticalShellOperation(command, DELIVERY_REASON);
+    if (operation.length) return `\`${approve} --action ${operation.join("-")} --destination production --environment production\``;
+  }
+  return `\`${approve} --action <what it does> --destination <where> --environment <which>\``;
+};
+// A finished task (the statuses `task approve --id` refuses) is not widened: the step becomes a task of its own.
+const FINISHED_TASK_STATUSES = new Set(["PROVED", "SKIPPED", "CANCELLED", "BLOCKED", "BUDGET_EXCEEDED", "ROLLED_BACK"]);
+const recordScopeHint = (request) => {
+  const open = task && !FINISHED_TASK_STATUSES.has(String(task.status)) && /^[A-Za-z0-9._-]+$/.test(String(task.task_id || ""));
+  return ` ${approveCommandHint(request, open ? task.task_id : "")} records it and prints the phrase line.`;
+};
+
 const ordinaryApprovalReason = (error) => {
   const message = String(error?.message || error || "");
   if (/already been used/i.test(message)) return "That approval has already authorised one operation. Review the remaining work and approve it again.";
@@ -2137,9 +2199,28 @@ const ordinaryApprovalReason = (error) => {
   if (/expired/i.test(message)) return "The approval expired. Review the current scope and approve it again.";
   if (/invalidated|scope drifted|scope changed/i.test(message)) return "The earlier approval is no longer valid because the task scope or conversation changed. Review the current scope and approve it again.";
   if (/not pending/i.test(message)) return "This phrase is not confirming the currently pending approval. Review the current scope and request a fresh phrase.";
-  if (/not confirmed|No approval envelope|MISSING_OR_INVALID/i.test(message)) return "This operation needs a confirmed approval phrase before it can run.";
+  if (/not confirmed|No approval envelope|MISSING_OR_INVALID/i.test(message)) return `This operation needs a confirmed approval phrase before it can run. ${PHRASE_RECIPE}`;
   if (/did not match/i.test(message)) return "The phrase did not match the pending approval. Review the current scope and request a fresh phrase.";
   return "The approval could not be verified safely. Review the current scope and approve it again.";
+};
+
+// Claude Code and Codex send a shell call as a command and nothing else, so a
+// `super_outer_scope` field can never arrive with it. Without that field, each
+// action the task record allows is read with the record's paths, destinations
+// and environment, and is kept only when it matches what the command does,
+// using the same check an explicit scope must pass. The approval phrase is
+// still required after this, and is still used up by one operation.
+const recordedShellScope = (finding) => {
+  if (!task) return null;
+  const paths = stringsFrom(task.allowed_paths);
+  const destinations = stringsFrom(task.allowed_destinations);
+  const [environment] = stringsFrom(task.environment);
+  if (!paths.length || !destinations.length || !environment) return null;
+  for (const action of stringsFrom(task.allowed_actions)) {
+    const candidate = { mutating: true, unknown: false, action, paths, destinations, environment };
+    if (criticalShellAnnotationCompatible(candidate, finding)) return candidate;
+  }
+  return null;
 };
 
 // Where the command runs: the tool's own directory when the host sends one.
@@ -2173,7 +2254,11 @@ const buildMutationRequest = (input) => {
     const findings = criticalShellFindings(command, commandDirectory(input, args));
     if (findings.length) {
       const [{ reason: criticalReason, scopeHint }] = findings;
-      const annotated = annotatedShellRequest(annotation);
+      if (!annotation && findings.length === 1 && criticalReason === DELIVERY_REASON) {
+        const staging = stagingWorkerRequest(command, commandDirectory(input, args), root, task);
+        if (staging) return staging;
+      }
+      const annotated = annotatedShellRequest(annotation) || (findings.length === 1 ? recordedShellScope(findings[0]) : null);
       // One approval covers one critical operation, so a line holding two is never exact.
       const exactCriticalAnnotation = findings.length === 1 && criticalShellAnnotationCompatible(annotated, findings[0]);
       const hint = scopeHint ? { scopeHint } : {};
@@ -2236,10 +2321,13 @@ const recordProbe = (phase, details = {}) => {
       version: process.env.SUPER_OUTER_VERSION || "unknown",
       phase,
       // When the line was written, and how long after the process launched,
-      // so a probe can tell a slow start from slow work.
+      // so a probe can tell a slow start from slow work. cpu_ms is the
+      // computing the process has done so far, which a loaded machine does
+      // not inflate the way it does the wall clock.
       at: Date.now(),
       launched_at: Math.round(performance.timeOrigin),
       since_launch_ms: Math.round(performance.now()),
+      cpu_ms: (({ user, system }) => Math.round((user + system) / 1000))(process.cpuUsage()),
       ...details
     })}\n`, { mode: 0o600 });
   } catch {}
@@ -2253,57 +2341,10 @@ const event = eventName(input);
 activeProbeEvent = event || "unknown";
 recordProbe("started");
 
-/**
- * One owner per Cursor event.
- *
- * Cursor runs the hooks of Claude Code's enabled plugins by default, so with
- * Super-outer in both hosts this hook ran twice for every Cursor prompt, tool
- * call and stop: once through the Cursor bridge and once as the Claude Code
- * plugin. Cursor lets a refusal from either copy win. The Claude Code copy
- * keeps its approvals under another client name and, without the bridge's
- * help, never sees the assistant's text, so it refused every extremely
- * critical action the person had approved through the bridge.
- *
- * The bridge owns every Cursor event, because only it has the assistant's
- * text, the project folder and the Cursor client name. The Claude Code copy
- * returns nothing when Cursor's own settings run the bridge for the same
- * event. A bridge from before 5.10.1 sent the route in a field Cursor ignores
- * on a prompt, so with such a bridge the Claude Code copy still routes prompts
- * and leaves tool calls and stops to the bridge. Without the bridge, the
- * Claude Code copy is the only copy and keeps every event. Only the user-level
- * Cursor settings, where `npm run install:cursor` puts the bridge, are read.
- */
-const CURSOR_EVENTS = { UserPromptSubmit: "beforeSubmitPrompt", PreToolUse: "preToolUse", Stop: "stop" };
-const cursorBridgeOwnsEvent = () => {
-  const cursorEvent = CURSOR_EVENTS[event];
-  if (!cursorEvent || !firstString(input.cursor_version)) return false;
-  if ([process.env.SUPER_OUTER_CLIENT, input.client, input.client_name].some((name) => String(name || "").toLowerCase() === "cursor")) return false;
-  try {
-    const cursorDir = path.join(firstString(process.env.SUPER_OUTER_INSTALL_HOME) || os.homedir(), ".cursor");
-    const entries = JSON.parse(fs.readFileSync(path.join(cursorDir, "hooks.json"), "utf8"))?.hooks?.[cursorEvent];
-    if (!Array.isArray(entries) || !entries.some((entry) => String(entry?.command || "").includes("super-outer-bridge.mjs"))) return false;
-    const bridge = fs.readFileSync(path.join(cursorDir, "hooks", "super-outer-bridge.mjs"), "utf8");
-    return event !== "UserPromptSubmit" || bridge.includes("additional_context");
-  } catch {
-    return false;
-  }
-};
-if (cursorBridgeOwnsEvent()) {
-  recordProbe("left_to_cursor_bridge");
-  output({});
-  process.exit(0);
-}
-
-// Cursor sends no cwd with a prompt or a stop, and starts a Claude Code
-// plugin's hook in the plugin's own folder, so on a prompt its workspace root
-// names the project. Stop keeps the old folder: there, a failed evidence check
-// returns a block, Cursor turns a block into a follow-up message, and it sets
-// no limit on follow-ups from Claude Code hooks.
 const cwd = firstString(
   input.cwd,
   input.working_directory,
   input.project_dir,
-  event === "UserPromptSubmit" && Array.isArray(input.workspace_roots) ? input.workspace_roots[0] : "",
   process.cwd()
 );
 const root = findRoot(cwd);
@@ -2379,15 +2420,52 @@ const ref = (name) => path.join(SKILL_DIR, "references", name);
 // it outright: a bare "super-outer" on the path can be an older installed copy
 // that does not know the newer commands.
 const OWN_CLI = path.join(path.dirname(path.dirname(fileURLToPath(import.meta.url))), "bin", "super-outer.mjs");
-// Cursor installs the skill on its own, outside a plugin, so it has no
-// plugin prefix there.
-const SKILL_NAME = process.env.SUPER_OUTER_CLIENT === "cursor" ? "super-outer" : "super-outer:super-outer";
+const SKILL_NAME = "super-outer:super-outer";
 
-const DESIGN_PATH_LINE = `This may be a user-facing new feature or redesign. For those, Super-outer records the product intent, asks only the design questions that change the outcome, and renders the main working screen for the owner before any screen is built: ${ref("product-intent.md")} and ${ref("design-package.md")}. A small visual correction needs only a before and after render.`;
+// From 7.0 the screens are drawn with super-design's skills when they are
+// listed, even when the owner says to go straight to drawing: with that
+// request the session drew a mockup itself and never loaded design-package.md
+// (cross-plugin test C2). The product intent is named by the assumption line
+// that comes with this one, and design-package.md links it first.
+const DESIGN_PATH_LINE = `This may be a user-facing new feature or redesign. For those, Super-outer records the product intent, asks only the design questions that change the outcome, and renders the main working screen for the owner before any screen is built: ${ref("design-package.md")}. Draw it with super-design's design-product-screens or restyle-product-screens when listed, even if told to skip ahead. A small visual correction needs only a before and after render.`;
 // A build the owner authorised in the same request is not held for a rendered
 // screen first. The render is still made and shown; accepting it stays the
 // owner's act afterwards.
-const GRANTED_DESIGN_PATH_LINE = `This may be a user-facing new feature or redesign. The owner authorised the build, so record the product intent, render the main working screen and build it this turn within the owner's limits, then show the rendered screen with the result. Accepting that design stays the owner's decision afterwards: ${ref("product-intent.md")} and ${ref("design-package.md")}.`;
+const GRANTED_DESIGN_PATH_LINE = `This may be a user-facing new feature or redesign. The owner authorised the build, so record the product intent, render the main working screen and build it this turn within the owner's limits, then show the rendered screen with the result. Draw it with super-design's design-product-screens or restyle-product-screens when listed. Accepting that design stays the owner's decision afterwards: ${ref("design-package.md")}.`;
+// The skills that moved into Super-outer (plan §1, src/request-owner.mjs). A
+// glasses build keeps the whole route, with the glasses skill named; the
+// other four hold their own steps, so the route only names the skill.
+const GLASSES_SKILL = "super-outer:build-even-glasses-app";
+// A route that also names something that is not software (plan §1) says
+// which part Super-outer covers, so the plugin that owns the rest can lead it.
+const ALSO_NOT_SOFTWARE = Object.freeze({
+  prose: "a piece of writing",
+  visual: "something people look at that is not a product screen",
+  teaching: "teaching",
+  decision: "a decision",
+  housekeeping: "Mac housekeeping",
+});
+// The part of the work each of the other four moved-in skills covers. When
+// the whole route is said (a protected action, or other T2 or T3 work asked
+// beside the skill), the main skill leads and names that skill for its part.
+const SKILL_PARTS = Object.freeze({
+  "super-outer:break-the-service": "the breaker run",
+  "super-outer:test-with-a-user-cabinet": "the user cabinet run",
+  "super-outer:manage-jira-work": "the Jira work",
+  "super-outer:clean-up-mac": "the Mac clean-up",
+});
+const skillRouteLine = (skill, signals = []) => {
+  if (skill === GLASSES_SKILL) return `Its skill is ${GLASSES_SKILL}, which holds the lessons for Even G2 glasses; the rest of this route still applies.`;
+  if (SKILL_PARTS[skill]) return `Its skill is ${SKILL_NAME}, which leads this request; ${skill} holds the steps for ${SKILL_PARTS[skill]} within it.`;
+  const other = signals.find((signal) => signal.startsWith("also-not-software:"))?.slice("also-not-software:".length);
+  return other && ALSO_NOT_SOFTWARE[other]
+    ? `Its skill is ${skill} for the software part. The request also asks for ${ALSO_NOT_SOFTWARE[other]}, which is not software: the plugin that owns it leads that part (super-writer for prose, super-design for what people look at, shva for teaching and decisions).`
+    : `Its skill is ${skill}.`;
+};
+const ownStepsLines = (skill, mode) => [
+  routeLine("route", `Super-outer routed this request as ${mode}.`),
+  routeLine("skill", `Its skill is ${skill}. That skill holds its own steps and safety rule: follow it rather than the main engineering procedure.`),
+];
 const namesDesignPath = (route) => route.selected_modules.includes("product-ui-ux-motion")
   && DESIGN_PATH_SHAPES.has(route.change_shape?.shape);
 
@@ -2525,6 +2603,10 @@ const ASKS_ONLY = /\b(?:no\s+edits|read[- ]only|don'?t\s+(?:change|edit|touch)|d
 // product, a new kind of system, an overhaul, or work Jev reads as new) waits
 // for the owner's look at the plan. A plain new feature in a repository with no
 // brief gets a drafted brief and an offer, and is never held up.
+//
+// From 7.0 the review ladder's reading counts too (owner decision 11): a new
+// product or an overhaul holds for the brief, journey map and walk, however
+// it is worded.
 const reshapesSystem = (wordRoute, description, jevNewWork) =>
   wordRoute.mode !== "SMALL_SAFE" && wordRoute.change_shape?.shape !== "maintenance"
   && !readsAsFixOrTask(description) && (
@@ -2532,8 +2614,19 @@ const reshapesSystem = (wordRoute, description, jevNewWork) =>
     || namesNewProduct(description)
     || WALK_SHAPES.has(wordRoute.change_shape?.shape)
     || wordRoute.archetypes.some((archetype) => archetype.id === "new-product-setup")
+    || wordRoute.review_tier?.walk === "hold"
     || jevNewWork
   );
+
+// From 7.0 (owner decision 11) new behaviour gets a short walk, said in the
+// tier line: the one journey the change touches, including coming back later,
+// walked before the build and shown with the plan. It never holds the build.
+// A brief or walk line said for this request already covers it.
+const WALK_REFERENCE = `${ref("story-walk.md")}, "A short walk for new behaviour"`;
+const routeTier = (route, briefs) =>
+  ["hold", "granted"].includes(briefs.shown) && route.review_tier?.walk === "short"
+    ? { ...route.review_tier, walk: "none" }
+    : route.review_tier;
 
 // From 5.17 the brief and walk lines are said once per session. Said on every
 // prompt they became noise: 31 times across one project's sessions, with the
@@ -2615,7 +2708,7 @@ const ledgerLines = () => {
     const noticeScope = sessionOnlyScope();
     // A search given no time finds nothing and marks nothing due, so a part
     // that came due is said on a later prompt instead.
-    const budgetMs = stepBudget({ elapsedMs: performance.now(), limitMs: SEARCH_TERMS_BUDGET_MS, reserveMs: AFTER_SEARCH_RESERVE_MS, floorMs: SEARCH_FLOOR_MS });
+    const budgetMs = stepBudget({ elapsedMs: performance.now(), deadlineMs: promptDeadlineMs(), limitMs: SEARCH_TERMS_BUDGET_MS, reserveMs: AFTER_SEARCH_RESERVE_MS, floorMs: SEARCH_FLOOR_MS });
     const check = routeLedgerCheck(root, { searchAll: (terms, searchRoot) => searchTerms(terms, searchRoot, { budgetMs }) });
     const due = check.due.filter((item) => oncePerSessionWarning("due", noticeScope, "ledger-due", item.id));
     return ledgerRouteLines({ ...check, due })
@@ -2684,6 +2777,7 @@ const readSessionRoute = () => {
     if (!file) return null;
     const saved = JSON.parse(fs.readFileSync(file, "utf8"));
     if (!DEPTH.includes(saved.mode) || !Array.isArray(saved.libraries) || !Array.isArray(saved.protected)) return null;
+    if (saved.tier !== undefined && saved.tier !== null && !TIERS.includes(saved.tier)) return null;
     if (!(Date.now() - Number(saved.at) < FOLLOW_UP_WINDOW_MS)) return null;
     return saved;
   } catch {
@@ -2693,14 +2787,18 @@ const readSessionRoute = () => {
 
 const requestHash = (text) => createHash("sha256").update(String(text)).digest("hex").slice(0, 32);
 
-const writeSessionRoute = ({ mode, libraries, protected: protectedIds, request }) => {
+const writeSessionRoute = ({ mode, tier = null, libraries, protected: protectedIds, request }) => {
   try {
     const file = sessionRouteFile();
     if (!file) return;
     fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-    fs.writeFileSync(file, JSON.stringify({ mode, libraries, protected: protectedIds, request, at: Date.now() }), { mode: 0o600 });
+    fs.writeFileSync(file, JSON.stringify({ mode, tier, libraries, protected: protectedIds, request, at: Date.now() }), { mode: 0o600 });
   } catch {}
 };
+// The review tiers in order. A follow-up whose own tier is above the task's
+// (a release word, an overhaul, new behaviour in a fix) is routed afresh, so
+// continuing a task never lowers the checks a change pays for.
+const TIERS = ["T0", "T1", "T2", "T3"];
 
 const continuesTask = (previous, route, wordRoute, description, ambiguous, jevLines, designShown) => {
   if (!previous || !["FOCUSED", "FULL", "CRITICAL"].includes(previous.mode)) return false;
@@ -2709,6 +2807,7 @@ const continuesTask = (previous, route, wordRoute, description, ambiguous, jevLi
   if (previous.request === requestHash(description)) return false;
   if (description.split(/\s+/).filter(Boolean).length > FOLLOW_UP_WORDS) return false;
   if (DEPTH.indexOf(route.mode) > DEPTH.indexOf(previous.mode)) return false;
+  if (TIERS.indexOf(route.review_tier?.tier ?? null) > TIERS.indexOf(previous.tier ?? null) && previous.tier !== undefined) return false;
   if (ambiguous.length > 0 || jevLines.length > 0 || designShown) return false;
   const protectedIds = route.signals.filter((signal) => signal.startsWith("protected:")).map((signal) => signal.slice(10));
   if (protectedIds.some((id) => !previous.protected.includes(id))) return false;
@@ -2789,7 +2888,7 @@ const workLines = (wordRoute, fullDescription, newWorkHere) => {
   const isAgent = work.kinds.includes("ai-agent") || ((planning || newWorkHere) && recordsDescribeAgent(root));
   const lines = [];
   if (planning && (work.newWork || records.length > 0) && !walkRecorded(root)) {
-    const budgetMs = stepBudget({ elapsedMs: performance.now(), limitMs: MOMENT_SEARCH_LIMIT_MS, reserveMs: AFTER_SEARCH_RESERVE_MS, floorMs: SEARCH_FLOOR_MS });
+    const budgetMs = stepBudget({ elapsedMs: performance.now(), deadlineMs: promptDeadlineMs(), limitMs: MOMENT_SEARCH_LIMIT_MS, reserveMs: AFTER_SEARCH_RESERVE_MS, floorMs: SEARCH_FLOOR_MS });
     const { moments, checked } = checkMoments({ isAgent, root, library: loadArchetypes(), budgetMs });
     // A search that ran out of time leaves the once-a-session notice unused,
     // so a later prompt can say which moments the code really leaves open.
@@ -2869,8 +2968,7 @@ const recordMidBuildReadings = async (description, budgetMs) => {
  * From 6.8 the route text is kept within a budget (src/context-budget.mjs).
  *
  * Claude Code replaces a prompt hook's added context with a file path and a
- * 2,000-character preview once it passes 10,000 characters, and the Cursor
- * bridge cuts it at the same length. Each line is handed to the budget with
+ * 2,000-character preview once it passes 10,000 characters. Each line is handed to the budget with
  * its kind, which sets the order lines are kept in when the text is too long.
  * Text within the budget is the lines joined exactly as before.
  */
@@ -2911,11 +3009,31 @@ const routeContext = async () => {
     const wordRoute = routeTask({ description, facts: readProjectFacts(root) });
     const approvalLines = waivesApproval(description) ? [routeLine("approval", APPROVAL_WAIVER_LINE)] : [];
     // A small, safe request gets no route, but this one line is still said.
-    if (wordRoute.mode === "SMALL_SAFE") return approvalLines.length ? withinBudget(approvalLines) : null;
+    // A request that is not software (plan §1) gets no route either. From 7.0
+    // one line names the plugin that owns its kind, so the session opens that
+    // skill rather than answering or asking first; Mac housekeeping has no
+    // owner and stays quiet.
+    if (wordRoute.mode === "SMALL_SAFE") {
+      const owner = wordRoute.signals.includes("not-software")
+        ? ownerPointerLine(wordRoute.signals.find((signal) => signal.startsWith("owner:"))?.slice("owner:".length))
+        : null;
+      const lines = [...(owner ? [routeLine("route", owner)] : []), ...approvalLines];
+      return lines.length ? withinBudget(lines) : null;
+    }
+    // A breaker, cabinet, Jira or clean-up request names its skill and stops
+    // there, unless a protected action or other T2 or T3 work asked beside it
+    // (a backfill, a release, a deploy to production) keeps the whole route
+    // (SO-R2).
+    const skillAndMore = wordRoute.signals.some((signal) => signal.startsWith("skill-and-more:"));
+    if (wordRoute.skill && wordRoute.skill !== GLASSES_SKILL && wordRoute.mode !== "CRITICAL" && !skillAndMore) {
+      recordProbe("routed", { route_reader: "words", mode: wordRoute.mode, skill: wordRoute.skill });
+      return withinBudget([...ownStepsLines(wordRoute.skill, wordRoute.mode), ...approvalLines]);
+    }
     // A failure to load or run the Jev modules leaves the word route in place.
     // Jev gets what is left before the hook's deadline, up to its own 2.5
     // seconds; when too little is left, its modules are not even loaded.
-    const jevBudgetMs = stepBudget({ elapsedMs: performance.now(), limitMs: Infinity, reserveMs: AFTER_JEV_RESERVE_MS, floorMs: JEV_FLOOR_MS });
+    const jevDecidedAtMs = performance.now();
+    const jevBudgetMs = stepBudget({ elapsedMs: jevDecidedAtMs, deadlineMs: promptDeadlineMs(), limitMs: Infinity, reserveMs: AFTER_JEV_RESERVE_MS, floorMs: JEV_FLOOR_MS });
     let judged = null;
     const recorded = jevBudgetMs > 0 && workIsUnderWay() ? recordMidBuildReadings(description, jevBudgetMs) : null;
     if (jevBudgetMs > 0) {
@@ -2939,7 +3057,9 @@ const routeContext = async () => {
       jev_status: judged?.status ?? "unavailable",
       jev_reason: judged?.reason ?? null,
       jev_model: judged?.model ?? null,
-      jev_timeout_ms: judged?.timeoutMs ?? null
+      jev_timeout_ms: judged?.timeoutMs ?? null,
+      jev_decided_at_ms: Math.round(jevDecidedAtMs),
+      jev_budget_ms: jevBudgetMs
     });
     const libraries = route.archetypes.map((archetype) => archetype.id);
     const ambiguous = route.signals.filter((signal) => signal.startsWith("ambiguous:")).map((signal) => signal.slice(10));
@@ -2993,6 +3113,7 @@ const routeContext = async () => {
     }
     writeSessionRoute({
       mode: route.mode,
+      tier: route.review_tier?.tier ?? null,
       libraries,
       protected: route.signals.filter((signal) => signal.startsWith("protected:")).map((signal) => signal.slice(10)),
       request: requestHash(description),
@@ -3004,15 +3125,23 @@ const routeContext = async () => {
     }
     // The lines in the order they are said. Each carries its kind for the
     // budget, which leaves the text as it is unless it is too long.
+    const tierLine = tierRouteLine(routeTier(route, briefs), { walkReference: WALK_REFERENCE });
+    const namedLine = namedRouteLine(route.review_tier?.named);
     return withinBudget([
       routeLine("route", `Super-outer routed this request as ${route.mode}.`),
-      routeLine("skill", `Its skill is ${SKILL_NAME}.`),
+      routeLine("skill", skillRouteLine(wordRoute.skill ?? SKILL_NAME, route.mode === "CRITICAL" ? [] : wordRoute.signals)),
+      // The review ladder (7.0): the tier from what the request touches, and
+      // the protected words it only names.
+      ...(tierLine ? [routeLine("tier", tierLine)] : []),
+      ...(namedLine ? [routeLine("named", namedLine)] : []),
       ...approvalLines,
       ...(ambiguous.length ? [routeLine("ambiguity", ambiguityLine(ambiguous, route.mode, routeTask({ description }, { readAsEveryday: ambiguous }).mode))] : []),
       routeLine("allowance", `Question allowance: up to ${route.question_budget} (a ceiling, not a quota; the floor is one).`),
       routeLine("specialists", `Specialists: ${route.selected_modules.join(", ") || "none selected"}.`),
+      // From 7.0 a matched library no longer raises the allowance (it was
+      // twelve); the line says the modes left share it, within the same length.
       routeLine("libraries", libraries.length
-        ? `Failure-mode libraries for this request, worked in "now" then "decide" order before any question of Super-outer's own: ${libraries.map((id) => ref(path.join("archetypes", `${id}.json`))).join(", ")}. Each mode is checked against the repository first, and one the repository already answers is reported as settled, not asked.`
+        ? `Failure-mode libraries for this request, worked in "now" then "decide" order before Super-outer's own questions: ${libraries.map((id) => ref(path.join("archetypes", `${id}.json`))).join(", ")}. Each mode is checked against the repository first; one it answers is reported as settled, not asked, and the rest share the allowance.`
         : "No failure-mode library matched; the edge cases come from the selected specialists."),
       ...(isPrototype ? [routeLine("prototype", PROTOTYPE_LINE)] : []),
       ...underWay.lines.map(underWayLine),
@@ -3044,35 +3173,10 @@ const routeContext = async () => {
 // inside five, but the searches after it and a late start under load added to
 // it, and the host then discarded the whole route. Jev and the searches now
 // share one deadline (src/hook-deadline.mjs), and the host allows ten seconds.
-// Cursor runs this hook twice for one prompt when Super-outer is installed in
-// both hosts: once through the Cursor bridge, and once as the Claude Code
-// plugin that Cursor imports by default. Both copies receive the same
-// generation_id, so the first to claim it delivers the route and the other
-// stays quiet, which also spares the second call to Jev. If the claiming copy
-// then fails, that turn has no route. Claude Code and Codex never send
-// cursor_version, so this changes nothing for them, and a turn without an
-// identifier keeps its route. From 5.10.2 the Claude Code copy usually steps
-// aside before this point (see cursorBridgeOwnsEvent), so this claim matters
-// only when it cannot see a bridge that delivers the route, or is older.
-const firstCursorRouteForTurn = () => {
-  const turn = firstString(input.generation_id);
-  if (!firstString(input.cursor_version) || !turn) return true;
-  const stateRoot = process.env.SUPER_OUTER_STATE_DIR || path.join(os.tmpdir(), "super-outer-state");
-  const directory = path.join(path.resolve(stateRoot), "cursor-routes");
-  const key = createHash("sha256").update(turn).digest("hex").slice(0, 32);
-  try {
-    fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
-    fs.closeSync(fs.openSync(path.join(directory, `${key}.claimed`), "wx", 0o600));
-    return true;
-  } catch (error) {
-    return error?.code !== "EEXIST";
-  }
-};
-
 let promptContext;
 const withRouteContext = async (value = {}) => {
   if (promptContext === undefined) {
-    promptContext = event === "UserPromptSubmit" && firstCursorRouteForTurn() ? await routeContext() : null;
+    promptContext = event === "UserPromptSubmit" ? await routeContext() : null;
   }
   if (!promptContext) return value;
   return { ...value, hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: `${promptContext}${routeReceipt()}` } };
@@ -3174,13 +3278,15 @@ if (!task) {
     const shellCall = LOCAL_SHELL_TOOLS.has(String(toolName(input) || "").toLowerCase());
     const messageOnly = !shellCall && sendsOnlyAMessage(request);
     if (isExtremelyCritical(request) && !messageOnly) {
-      const reason = `This action is extremely critical because it involves ${request.criticalReason || "production, destructive, privileged, or externally consequential work"}, and no Super-outer task record covers it. Record the exact critical scope (action, paths, destinations and environment) in a task record, show the owner the plain confirmation, and ask for the approval phrase before running it.${request.scopeHint ? ` ${request.scopeHint}` : ""}`;
+      const reason = `This action is extremely critical because it involves ${request.criticalReason || "production, destructive, privileged, or externally consequential work"}, and no Super-outer task record covers it. Record the exact critical scope (action, paths, destinations and environment) in a task record, show the owner the plain confirmation, and ask for the approval phrase before running it: ${approveCommandHint(request)} records the scope and prints the phrase line.${request.scopeHint ? ` ${request.scopeHint}` : ""}`;
       // Advisory mode is the owner's explicit choice to be advised, not gated.
       if (process.env.SUPER_OUTER_ENFORCEMENT === "advisory") output(withPlanContext(withWarning({}, cautionNotice(`${reason} Super-outer is advising, not gating, so the action was not stopped.`), planNotice), planNotice));
       else output(deny(reason, { critical: true }));
       process.exit(0);
     }
     output(withPlanContext(withWarning({}, planNotice, await jevKeyNotice(sessionOnlyScope())), planNotice));
+  } else if (event === "Stop" && mentionsApprovalPhrase(assistantMessage(input))) {
+    output(withWarning({}, unboundPhraseNotice(assistantMessage(input), { recorded: false })));
   } else output(await withRouteContext());
   process.exit(0);
 }
@@ -3260,7 +3366,8 @@ if (event === "UserPromptSubmit") {
 }
 
 if (event === "Stop") {
-  const match = assistantMessage(input).match(/(?:^|\n)APPROVE SUPER-OUTER ([A-Z0-9]{6,16})(?:$|\n)/);
+  const match = assistantMessage(input).match(APPROVAL_PHRASE_LINE);
+  const phraseNotice = !match && mentionsApprovalPhrase(assistantMessage(input)) ? unboundPhraseNotice(assistantMessage(input), { recorded: true }) : "";
   if (match) {
     if (!taskIsExtremelyCritical(task)) {
       output(withWarning({
@@ -3299,7 +3406,7 @@ if (event === "Stop") {
           `Super-outer expected complete independent delivery evidence, but some checks are still missing or failed: ${reason} This work may continue, but please keep the review gap visible.`,
           reviewGap,
           completionGap
-        ].filter(Boolean).join(" ")));
+        ].filter(Boolean).join(" "), phraseNotice));
       }
       process.exit(0);
     }
@@ -3308,7 +3415,7 @@ if (event === "Stop") {
       process.exit(0);
     }
   }
-  output(withWarning({}, branchWarning(), sharedCheckoutNudge(), independentReviewWarning(task),
+  output(withWarning({}, phraseNotice, branchWarning(), sharedCheckoutNudge(), independentReviewWarning(task),
     task.completion_contract || task.status === "PROVED" || !completion.obligations_pass ? completionGap : ""));
   process.exit(0);
 }
@@ -3362,12 +3469,12 @@ if (event === "PreToolUse") {
   }
 
   if (task.status === "SKIPPED") {
-    output(deny("This task was marked small and safe, but the requested action has an extremely critical consequence. Reassess and record the exact critical scope before continuing.", { critical: true }));
+    output(deny(`This task was marked small and safe, but the requested action has an extremely critical consequence. Reassess and record the exact critical scope before continuing.${recordScopeHint(request)}`, { critical: true }));
     process.exit(0);
   }
   if (request.unknown) {
     const reason = request.criticalReason || "an extremely critical consequence";
-    output(deny(`This operation appears to involve ${reason}, but its exact action, path, destination, and environment are not clear. Record that exact critical scope before continuing.${request.scopeHint ? ` ${request.scopeHint}` : ""}`, { critical: true }));
+    output(deny(`This operation appears to involve ${reason}, but its exact action, path, destination, and environment are not clear. Record that exact critical scope before continuing.${recordScopeHint(request)}${request.scopeHint ? ` ${request.scopeHint}` : ""}`, { critical: true }));
     process.exit(0);
   }
   if (!scope.session) {
@@ -3376,7 +3483,7 @@ if (event === "PreToolUse") {
   }
   const allowed = approvalAllows({ scope, ...request });
   if (!allowed.allowed) {
-    output(deny(`This extremely critical action does not match the recorded critical scope. ${ordinaryScopeReason(allowed.failures)}`, { critical: true }));
+    output(deny(`This extremely critical action does not match the recorded critical scope. ${ordinaryScopeReason(allowed.failures)}${recordScopeHint(request)}`, { critical: true }));
     process.exit(0);
   }
   try { consumeApproval({ scope }); output(withWarning({}, branchWarning())); }

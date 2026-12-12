@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { checkDiagram, compareFacts } from "../skills/draw-system-diagram/scripts/check-diagram.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const skill = path.resolve("skills/draw-system-diagram");
 const template = readFileSync(path.join(skill, "assets/template-system.svg"), "utf8");
@@ -87,7 +88,7 @@ test("every file the skill names exists", () => {
 });
 
 test("the checker command exits 1 on a broken file and passes the template, also through a symlink", () => {
-  const folder = mkdtempSync(path.join(os.tmpdir(), "diagram-cli-"));
+  const folder = tempDir("diagram-cli-");
   try {
     symlinkSync(path.join(skill, "scripts"), path.join(folder, "scripts"));
     const broken = path.join(folder, "broken.svg");
@@ -116,7 +117,7 @@ test("the checker command exits 1 on a broken file and passes the template, also
 
 test("the diagram skill's own text never counts as the product handling a failure mode", async () => {
   const { defaultSearch, searchTerms } = await import("../src/archetypes.mjs");
-  const root = mkdtempSync(path.join(os.tmpdir(), "diagram-vendored-"));
+  const root = tempDir("diagram-vendored-");
   try {
     const vendored = path.join(root, ".claude/skills/draw-system-diagram/references");
     spawnSync("mkdir", ["-p", vendored]);
@@ -181,7 +182,7 @@ test("the skill covers the code-flow kind and the old skill is gone", () => {
 });
 
 test("the code-flow template is exactly what its generator writes", { skip: !hasPython && "python3 is not installed" }, () => {
-  const folder = mkdtempSync(path.join(os.tmpdir(), "code-flow-"));
+  const folder = tempDir("code-flow-");
   try {
     const out = path.join(folder, "example.svg");
     const run = spawnSync("python3", [path.join(skill, "assets/example-code-flow.py"), out], { encoding: "utf8", env: noBytecode });

@@ -14,6 +14,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import path from "node:path";
 
+import { contentId } from "../content-id.mjs";
 import { adviceFor, baseRef, testChanges } from "./advice.mjs";
 import { environmentHint, fallbackFailure, fingerprint, parseFailures, trajectory } from "./fingerprint.mjs";
 import { appendHistory, currentHost, gearboxMode, indexFile, newId, readJson, repoKey, runFile, sha, updateJson, writeAtomic } from "./store.mjs";
@@ -40,7 +41,7 @@ export const commandKey = (command, { folder = ".", session = "" } = {}) => sha(
  * Record a finished run: failures, fingerprints, trajectory against the last
  * comparable run, test-file changes after a pass, and the advice line.
  */
-export function recordRun({ root, command, exitCode, output, complete = true, durationMs = 0, env = process.env, id = newId(), cwd = root }) {
+export function recordRun({ root, command, exitCode, output, complete = true, durationMs = 0, env = process.env, id = newId(), cwd = root, content = null }) {
   const parsed = parseFailures(output);
   const failures = (exitCode !== 0 && !parsed.length ? fallbackFailure(output) : parsed).slice(0, 50);
   const fingerprints = [...new Set(failures.map((f) => fingerprint(f, root)))];
@@ -71,6 +72,8 @@ export function recordRun({ root, command, exitCode, output, complete = true, du
       repeat_count: repeatCount,
       environment_hint: exitCode === 0 ? null : environmentHint(output),
       test_changes: exitCode === 0 && previous && previous.exit_code !== 0 ? testChanges(root, baseRef(root)) : [],
+      // The exact content the command ran on, so `super-outer stamp` counts only runs on the work as it is now.
+      content_id: content,
       at: new Date().toISOString(),
     };
     run.advice = adviceFor(run, { mode, host });
@@ -96,6 +99,8 @@ export function runTests(args, { cwd = process.cwd(), env = process.env, stdout 
   const root = projectRoot(cwd);
   const id = newId();
   const command = args.join(" ");
+  // Taken before the command starts, so files it writes do not change what it is said to have run on.
+  const content = contentId(root);
   // One argument is a shell command line ("pytest -q && ruff ."); several are an argument list.
   const child = args.length === 1
     ? spawn(args[0], { cwd, env, shell: true, stdio: ["inherit", "pipe", "pipe"] })
@@ -121,7 +126,7 @@ export function runTests(args, { cwd = process.cwd(), env = process.env, stdout 
       let output = Buffer.concat(chunks).toString("utf8");
       if (spawnError) output += `\n${spawnError.message}\n`;
       // When the capture limit was reached the failure list may be incomplete; the exit code is still real.
-      const run = recordRun({ root, command, exitCode, output, complete: !truncated, durationMs: Date.now() - started, env, id, cwd });
+      const run = recordRun({ root, command, exitCode, output, complete: !truncated, durationMs: Date.now() - started, env, id, cwd, content });
       stdout.write(`\nsuper-outer-test run=${id} exit=${exitCode} failed=${run.failed_count} trajectory=${run.trajectory}\n`);
       if (run.advice) stdout.write(`${run.advice}\n`);
       resolve(exitCode);

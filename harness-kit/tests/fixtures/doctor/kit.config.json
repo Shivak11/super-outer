@@ -1,0 +1,41 @@
+{
+  "$comment": "Invented config for the doctor tests: plugin demo, skills alpha and beta required, gamma optional. Tests change copies of it.",
+  "schema_version": "1.0.0",
+  "kit": { "role": "copy", "upstream": { "repo": "Owner/kit-upstream", "tag_prefix": "harness-kit-v", "manifest_path": "harness-kit/manifest.json" } },
+  "plugin": { "id": "demo", "display_name": "Demo", "plugin_root": ".", "version_files": [".claude-plugin/plugin.json"] },
+  "github": { "repo": "Owner/demo", "account": "Owner", "branch": "main", "visibility": "private", "fetch": ["ssh"], "compare": "api", "public_mirror": null },
+  "ci": {
+    "status": "live",
+    "workflow_path": ".github/workflows/ci.yml",
+    "workflow_name": "CI",
+    "accepted_events": ["push", "workflow_dispatch"],
+    "required_jobs": ["Required"],
+    "lanes": { "required": { "budget_minutes": 5, "jobs": ["Required"] }, "release": { "budget_minutes": 15, "jobs": ["Required"] }, "nightly": { "cron": "17 21 * * *" } },
+    "budget_mode": "observe",
+    "test_groups": { "kit": { "paths": ["harness-kit/**"], "tests": ["harness-kit/tests/*.test.mjs"], "boundary": true } },
+    "always": ["kit"],
+    "shared_core": ["package.json"],
+    "ignore": ["docs/**"],
+    "commands": { "selected": "node --test {files}", "full": "node --test harness-kit/tests/*.test.mjs" }
+  },
+  "install": {
+    "adapter": "host-marketplace",
+    "payload": { "root": ".", "include": ["**"], "exclude": ["harness-kit/tests/**", "**/.DS_Store"] },
+    "marketplace": { "name": "demo-market", "stage_root": "~/.local/share/demo/marketplaces" },
+    "hosts": {
+      "claude": { "plugin_id": "demo@demo-market", "manifest": ".claude-plugin/plugin.json", "loaded_from": "marketplace" },
+      "codex": { "plugin_id": "demo@demo-market", "manifest": ".codex-plugin/plugin.json", "loaded_from": "cache" }
+    },
+    "after_install_check": "starts"
+  },
+  "hooks": { "claude": false, "codex": false },
+  "skills": { "required": ["alpha", "beta"], "optional": ["gamma"] },
+  "companions": [],
+  "conflicts": [],
+  "binaries": [],
+  "outside_skills": [],
+  "ledger": { "name": "demo" },
+  "delta": { "max_deltas": 3, "shared_core": ["package.json"], "ignore": ["docs/**"] },
+  "doctor": { "canary": { "prompt": "Plan the invented demo task for this test, please.", "expect_skill": "alpha" } },
+  "self_update": { "enabled": true, "check_every_hours": 6, "max_commits": 10 }
+}

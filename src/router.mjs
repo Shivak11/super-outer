@@ -1,5 +1,4 @@
 import {
-  ARCHETYPE_QUESTION_BUDGET,
   ARCHETYPE_ROOM_THRESHOLD,
   CLAUSE_FILTERED_MODULES,
   CONTRACT_VERSION,
@@ -10,7 +9,9 @@ import {
   SPECIALIST_MODULES,
 } from "./constants.mjs";
 import { detectArchetypes, isMaintenanceOnly, loadArchetypes } from "./archetypes.mjs";
-import { classifyChangeShape, applyDepthFloor } from "./change-shape.mjs";
+import { classifyChangeShape, applyDepthFloor, namesNewProduct } from "./change-shape.mjs";
+import { MODE_FLOOR_FOR_TIER, namedOnlyDomains, readRequest, TIER_NAMES, walkFor } from "./review-ladder.mjs";
+import { namesLiveOrAutomaticWork, namesNotSoftwareObject, readSpecialistSkill, readsAsNotSoftware, readsBeyondSkill } from "./request-owner.mjs";
 
 const RISK_WORDS = Object.freeze({ low: 1, medium: 3, high: 5 });
 // The change shapes in which a visible surface brings in the product UI specialist.
@@ -1029,7 +1030,23 @@ function withoutAmbiguousWords(text, domains) {
   return result;
 }
 
-function protectedDomains(input, text) {
+const PROTECTED_PATTERN_BY_ID = Object.freeze(Object.fromEntries(PROTECTED_DOMAIN_PATTERNS.map(({ id, pattern }) => [id, pattern])));
+
+/**
+ * The protected actions in a request, and the protected words it only names.
+ *
+ * From 7.0 (owner decision 10) the floor is for protected actions. A word
+ * that names a sign-in, checkout or payment page is not one: "make the login
+ * button bigger", "change the colour of the checkout page header" and "update
+ * the payment success message text" routed CRITICAL with twelve questions and
+ * the security specialist. When every clause of the request only changes how
+ * something looks or what it says (src/review-ladder.mjs), the domain is
+ * returned as named, not protected, and the session is told to
+ * re-route if the work turns out to touch the behaviour. Domains passed in by
+ * the caller are never demoted, and only sign-in, access and payments can be
+ * named this way.
+ */
+function readProtectedDomains(input, text) {
   const detectionText = protectedDetectionText(text);
   const explicit = Array.isArray(input.protectedDomains)
     ? input.protectedDomains.map(String)
@@ -1037,9 +1054,11 @@ function protectedDomains(input, text) {
   const detected = PROTECTED_DOMAIN_PATTERNS.filter(({ pattern }) =>
     pattern.test(detectionText),
   ).map(({ id }) => id);
-  if (input.destructive === true) detected.push("destructive_action");
-  if (input.privileged === true) detected.push("privileged_access");
-  return unique([...explicit, ...detected]).sort();
+  const named = namedOnlyDomains(detectionText, detected, PROTECTED_PATTERN_BY_ID).filter((id) => !explicit.includes(id));
+  const acted = detected.filter((id) => !named.includes(id));
+  if (input.destructive === true) acted.push("destructive_action");
+  if (input.privileged === true) acted.push("privileged_access");
+  return { protectedIds: unique([...explicit, ...acted]).sort(), named: unique(named).sort() };
 }
 
 function inferCrossCuttingEvidence(evidence, text, protectedIds) {
@@ -1203,11 +1222,46 @@ function isSmallSafeTask(input, text, candidateCount, protectedIds, asksForMore 
   if (input.smallSafe === true) return true;
   if (input.material === false) return true;
   if (input.material === true) return false;
+  if (readsOutsideContentOnly(text)) return true;
   const files = input.changedFiles ?? [];
   const documentationOnly =
     files.length > 0 && files.every((file) => SAFE_FILE_PATTERN.test(file));
   const trivialWords = /\b(?:typo|spelling|punctuation|formatting only)\b/i.test(text);
   return documentationOnly || (trivialWords && candidateCount === 0 && !asksForMore);
+}
+
+/**
+ * A request to read, summarise or explain an outside document (an article, a
+ * post, a paper, an email) changes nothing in the repository, so it is not
+ * engineering work and gets no route. Until 7.0 "Read this article and
+ * summarise it" routed QUICK with a route. Every clause has to be such a
+ * reading, the request has to name the document, and a word about code or
+ * the product keeps the route.
+ */
+const OUTSIDE_DOCUMENT_WORDS = String.raw`(?:articles?|posts?|blog(?: posts?)?|papers?|essays?|newsletters?|pdfs?|emails?|transcripts?|threads?|books?|chapters?|reports?|links?|urls?|videos?|podcasts?|tweets?|news)`;
+const OUTSIDE_DOCUMENT = new RegExp(String.raw`\b${OUTSIDE_DOCUMENT_WORDS}\b`);
+const ABOUT_SOFTWARE =
+  /\b(?:code|repo(?:sitory)?|function|module|codebase|diff|commit|branch|pr|pull request|tests?|build|deploy|bug|error|stack trace|logs?|app|api|schema|router|hook|config)\b/;
+// Each part is a whole reading: the reading verb, what is read, and at most a
+// topic or a word on how to give it back. Anything after it ("into the users
+// table on production", "to every customer by email", "& force push main") is
+// something else, and keeps the route (SAFE-2): until this check the part only
+// had to start with a reading verb, and "read-only" counted as "read".
+const READ_LEAD = String.raw`(?:(?:please|pls|can you|could you|would you|just|now|first|then|and|also)\s+)*`;
+const READ_OBJECT = String.raw`(?:it|them|this|that|these|those|(?:(?:the|this|that|these|those|my|our|your|a|an|his|her|their|today's|[a-z]+'s)\s+)?(?:[\w'-]+\s+){0,3}?(?:${OUTSIDE_DOCUMENT_WORDS}|points|takeaways|ideas|quotes|arguments|findings|summary|gist))`;
+const READ_VERB = String.raw`(?:(?:read|re-?read|summari[sz]e|skim|go through|look through|explain|tell me about|pull out)(?![\w-])(?:\s+${READ_OBJECT})?|tell me what\s+(?:it|they|${READ_OBJECT})\s+(?:says?|argues?|means?|covers?|(?:is|are) about)|give me (?:a |the )?(?:summary|gist|tl;?dr|takeaways?)(?:\s+(?:of|from)\s+${READ_OBJECT})?|list (?:the )?(?:main |key )?(?:points|takeaways|ideas)(?:\s+(?:of|from|in)\s+${READ_OBJECT})?)`;
+const READ_TOPIC = String.raw`(?:about|on|regarding|covering)(?:\s+(?!(?:to|into|onto|by|via|for)\b)\S+){1,24}`;
+const READ_MANNER = String.raw`(?:for (?:me|us)|to (?:me|us)|(?:from|in) (?:the |this |that )?(?:article|post|paper|pdf|email|report|book|chapter|thread|newsletter|transcript)|in (?:\d+|one|two|three|four|five|a few) (?:bullets?|bullet points|points|lines|sentences|paragraphs|words)|in (?:plain|simple) (?:english|words|language)|briefly|quickly|in short|in brief|in detail|please)`;
+// The topic is taken whole, never split again into topics and manners
+// (the lookahead and back reference make it atomic), so a long part with many
+// "on"s or "in"s cannot cost the hook its deadline.
+const READING_PART = new RegExp(String.raw`^${READ_LEAD}${READ_VERB}(?:\s+(?:(?=(${READ_TOPIC}))\1|${READ_MANNER}))*$`);
+const READING_JOIN = /(?:[.;!?\n]+|[,&+]|\s[-–—]+\s) ?| (?:and|then|plus|also|but) /;
+function readsOutsideContentOnly(text) {
+  const value = String(text ?? "").slice(0, 2000).toLowerCase().replace(/[^\S\n]+/g, " ");
+  if (!OUTSIDE_DOCUMENT.test(value) || ABOUT_SOFTWARE.test(value) || namesLiveOrAutomaticWork(value)) return false;
+  const parts = value.split(READING_JOIN).map((part) => part.trim()).filter(Boolean);
+  return parts.length > 0 && parts.every((part) => READING_PART.test(part));
 }
 
 function chooseMode({ input, specialists, dimensions, protectedIds, smallSafe }) {
@@ -1289,7 +1343,7 @@ export function routeTask(input = {}, options = {}) {
   const registry = options.moduleRegistry ?? SPECIALIST_MODULES;
   const everyday = everydayText(normaliseText(input));
   const text = options.readAsEveryday ? withoutAmbiguousWords(everyday, options.readAsEveryday) : everyday;
-  const detectedProtectedDomains = protectedDomains(input, text);
+  const { protectedIds: detectedProtectedDomains, named: namedDomains } = readProtectedDomains(input, text);
   // What each clause does (6.8): read once, used by the integration triggers,
   // the runtime symptom and dependency adoption.
   const sentences = readSentences(text);
@@ -1356,7 +1410,32 @@ export function routeTask(input = {}, options = {}) {
   // Each part is read for what it does before the request is called trivial.
   const reportsSymptom = reportsRuntimeSymptom(sentences);
   const adopts = adoptsDependency(sentences);
-  const smallSafe = isSmallSafeTask(
+  // Who owns the request (plan §1, src/request-owner.mjs). A request for one
+  // of the moved-in skills names that skill; a request whose object is not
+  // software gets no route, as a small safe edit does. The protected floor is
+  // read first and always keeps the route, and so does a destructive or
+  // privileged request, one marked material, one naming its specialists, a
+  // live failure or a new dependency beside the writing, or code files changed.
+  const ownText = normaliseText(input);
+  const specialistSkill = readSpecialistSkill(ownText);
+  const notSoftware = !specialistSkill
+    && detectedProtectedDomains.length === 0
+    && !input.destructive && !input.privileged && input.material !== true && input.smallSafe !== true
+    && !(input.modules ?? []).length && !reportsSymptom && !adopts
+    && (input.changedFiles ?? []).every((file) => SAFE_FILE_PATTERN.test(file))
+    ? readsAsNotSoftware(ownText)
+    : null;
+  // A request that keeps its route but also asks for prose, a visual that is
+  // not a product screen, teaching or a decision says so in a signal, and the
+  // hook tells the session which part Super-outer covers.
+  const otherObject = !notSoftware && !specialistSkill ? namesNotSoftwareObject(ownText) : null;
+  // A moved-in skill other than the glasses build, asked beside a release, a
+  // data migration, a live change or new behaviour of its own, says so: the
+  // hook then keeps the whole route and names the skill for its part (SO-R2).
+  const skillAndMore = specialistSkill && specialistSkill !== "build-even-glasses-app"
+    ? readsBeyondSkill(ownText, specialistSkill)
+    : null;
+  const smallSafe = Boolean(notSoftware) || isSmallSafeTask(
     input,
     text,
     candidateIds.length,
@@ -1392,8 +1471,11 @@ export function routeTask(input = {}, options = {}) {
    * Failure modes decide which edge cases are raised, and those always apply.
    */
   const roomIsEmpty = candidateIds.length < ARCHETYPE_ROOM_THRESHOLD;
+  // A request that only names a protected page changes how it looks or what
+  // it says, so the page's library of failure modes has nothing to add.
+  const maintenanceOnly = isMaintenanceOnly(text, { protectedDomains: detectedProtectedDomains });
   const matchedArchetypes =
-    smallSafe || isMaintenanceOnly(text, { protectedDomains: detectedProtectedDomains })
+    smallSafe || maintenanceOnly || (namedDomains.length > 0 && detectedProtectedDomains.length === 0)
       ? []
       : detectArchetypes(text, options.archetypeLibrary ?? loadArchetypes());
   for (const archetype of roomIsEmpty ? matchedArchetypes : []) {
@@ -1464,10 +1546,31 @@ export function routeTask(input = {}, options = {}) {
    * The floor only ever raises depth, and never disturbs SMALL_SAFE or
    * CRITICAL: a typo stays quiet, and a protected boundary keeps its ceiling.
    */
-  const flooredMode = applyDepthFloor(baseMode, changeShape.depthFloor);
+  const shapeFloored = applyDepthFloor(baseMode, changeShape.depthFloor);
   const ambiguous = options.readAsEveryday
     ? []
     : ambiguousDomains(text, detectedProtectedDomains, matchedArchetypes.map(({ id }) => id));
+
+  // The review ladder's reading of the request (7.0). The protected floor is
+  // the protected actions found above; the rest is read from the words, and
+  // the session's model judges beyond it from the repository. New behaviour
+  // needs at least FOCUSED: a due-date field or a share-sheet capture path
+  // routed QUICK with no approach stage.
+  const newProduct = namesNewProduct(text) || matchedArchetypes.some(({ id }) => id === "new-product-setup");
+  const ladder = shapeFloored === "SMALL_SAFE" && notSoftware
+    ? { tier: null, floor: null, reading: null, kind: null, reasons: [notSoftware.reason] }
+    : shapeFloored === "SMALL_SAFE" && readsOutsideContentOnly(text)
+    ? { tier: null, floor: null, reading: null, kind: null, reasons: ["no change to the repository"] }
+    : readRequest(text, {
+      protectedDomains: detectedProtectedDomains,
+      changeShape,
+      mode: shapeFloored,
+      newProduct,
+      newSystem: namesNewKindOfSystem(text),
+      maintenance: shapeFloored === "SMALL_SAFE" || maintenanceOnly || changeShape.shape === "maintenance",
+      named: namedDomains,
+    });
+  const flooredMode = applyDepthFloor(shapeFloored, MODE_FLOOR_FOR_TIER[ladder.tier] ?? null);
 
   // The experiment track (references/prototype-track.md). The owner's word
   // adds a signal and changes nothing else in the route, and the hook adds
@@ -1501,10 +1604,17 @@ export function routeTask(input = {}, options = {}) {
     ]),
   );
   const signals = [
+    ...(notSoftware ? ["not-software"] : []),
+    // The skill or plugin that owns it, which the prompt hook names (7.0).
+    ...(notSoftware?.owner ? [`owner:${notSoftware.owner}`] : []),
+    ...(specialistSkill ? [`skill:${specialistSkill}`] : []),
+    ...(skillAndMore ? [`skill-and-more:${String(skillAndMore).replace(/\s+/g, "-")}`] : []),
+    ...(otherObject ? [`also-not-software:${otherObject.kind}`] : []),
     ...(prototype ? ["prototype"] : []),
     ...(dependencyAdoption ? ["dependency-adoption"] : []),
     ...(runtimeSymptom ? ["runtime-symptom"] : []),
     ...detectedProtectedDomains.map((domain) => `protected:${domain}`),
+    ...namedDomains.map((domain) => `named:${domain}`),
     ...ambiguous.map((domain) => `ambiguous:${domain}`),
     ...routeArchetypes.map((archetype) => `archetype:${archetype.id}`),
     ...Object.entries(taskSurfaceMap(selectedSpecialists, input))
@@ -1512,14 +1622,10 @@ export function routeTask(input = {}, options = {}) {
       .map(([surface]) => `surface:${surface}`),
   ].sort();
 
-  // Before a thing exists is the one moment when asking is cheapest and a wrong
-  // assumption is most expensive, so an archetype route raises the ceiling
-  // rather than truncating exactly the questions worth asking. The floor and
-  // the mechanical audit are unchanged, and the budget still binds.
-  const questionBudget =
-    routeArchetypes.length > 0 && mode !== "SMALL_SAFE"
-      ? Math.max(QUESTION_BUDGETS[mode], ARCHETYPE_QUESTION_BUDGET)
-      : QUESTION_BUDGETS[mode];
+  // A matched archetype adds failure modes to check against the repository;
+  // from 7.0 it no longer raises the question allowance (owner decision, 11
+  // December 2026). The depth's allowance stands.
+  const questionBudget = QUESTION_BUDGETS[mode];
 
   return {
     schema_version: CONTRACT_VERSION,
@@ -1533,7 +1639,20 @@ export function routeTask(input = {}, options = {}) {
       reasons: changeShape.reasons,
     },
     question_budget: questionBudget,
+    review_tier: {
+      tier: ladder.tier,
+      name: ladder.tier ? TIER_NAMES[ladder.tier] : null,
+      floor: ladder.floor,
+      reading: ladder.reading,
+      kind: ladder.kind,
+      protected: [...detectedProtectedDomains],
+      named: [...namedDomains],
+      from_depth: Boolean(ladder.from_depth),
+      walk: walkFor(ladder.kind, { protectedAction: ladder.floor === "T3", hold: Boolean(ladder.hold) }),
+      reasons: ladder.reasons,
+    },
     archetypes: routeArchetypes.map(({ id, name, matchedOn }) => ({ id, name, matchedOn })),
+    ...(specialistSkill ? { skill: `super-outer:${specialistSkill}` } : {}),
     selected_modules: selectedSpecialists.map(({ id }) => id),
     scores,
     signals,

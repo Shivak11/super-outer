@@ -41,7 +41,6 @@ const codexBase = {
   transcript_path: "{{HOME}}/.codex/sessions/2026/11/29/rollout-2026-11-29T13-14-09-{{SESSION}}.jsonl",
   cwd: "{{PROJECT}}",
 };
-const cursorBase = { conversation_id: "{{SESSION}}", generation_id: "{{SESSION}}-turn", workspace_roots: ["{{PROJECT}}"], cursor_version: "3.24.18" };
 const read = { tool_name: "Read", tool_input: { file_path: "{{PROJECT}}/README.md" }, tool_use_id: "toolu_recorded_shape" };
 
 const CASES = Object.freeze({
@@ -63,19 +62,12 @@ const CASES = Object.freeze({
     { event: "PostToolUse", case: "read", expect: "silent", source: "constructed", payload: { ...codexBase, turn_id: "turn-recorded-shape", hook_event_name: "PostToolUse", model: "gpt-6.1-sol", permission_mode: "default", tool_name: "shell", tool_input: { command: "cat README.md" }, tool_use_id: "call_recorded_shape", tool_response: "ok" } },
     { event: "Stop", case: "plain", expect: "no-block", source: "constructed", payload: { ...codexBase, turn_id: "turn-recorded-shape", hook_event_name: "Stop", model: "gpt-6.1-sol", permission_mode: "default", stop_hook_active: false, last_assistant_message: "Done." } },
   ],
-  cursor: [
-    { event: "beforeSubmitPrompt", case: "material", expect: "route", source: "constructed", payload: { ...cursorBase, hook_event_name: "beforeSubmitPrompt", prompt: MATERIAL_PROMPT } },
-    { event: "beforeSubmitPrompt", case: "typo", expect: "quiet", source: "constructed", payload: { ...cursorBase, hook_event_name: "beforeSubmitPrompt", prompt: TYPO_PROMPT } },
-    { event: "preToolUse", case: "read", expect: "allow", source: "constructed", payload: { ...cursorBase, hook_event_name: "preToolUse", tool_name: "Read", tool_input: { file_path: "{{PROJECT}}/README.md" } } },
-    { event: "afterAgentResponse", case: "plain", expect: "no-block", source: "constructed", payload: { ...cursorBase, hook_event_name: "afterAgentResponse", text: "Done." } },
-    { event: "stop", case: "plain", expect: "no-block", source: "constructed", payload: { ...cursorBase, hook_event_name: "stop", status: "completed", loop_count: 0 } },
-  ],
 });
 
 /** The cases for one host, each with its host name attached. */
 export const contractCases = (host) => (CASES[host] ?? []).map((entry) => ({ host, ...entry }));
 
-const contextOf = (output) => String(output?.hookSpecificOutput?.additionalContext ?? output?.additional_context ?? "");
+const contextOf = (output) => String(output?.hookSpecificOutput?.additionalContext ?? "");
 
 /**
  * Whether one replay result meets the expectation. Returns `{ pass, why }`;
@@ -97,21 +89,17 @@ export const judgeReplay = (entry, result) => {
   }
   if (entry.expect === "route") {
     if (!context.includes(ROUTE_LINE)) return fail("it returned no route line for a material request");
-    if (entry.host !== "cursor" && output?.hookSpecificOutput?.hookEventName !== entry.event) return fail("the route was not addressed to the prompt event");
+    if (output?.hookSpecificOutput?.hookEventName !== entry.event) return fail("the route was not addressed to the prompt event");
     if (entry.receipt && !context.includes(`Host diagnostic receipt: ${entry.receipt}`)) return fail("the route came back without the one-time receipt");
     return { pass: true, why: null };
   }
   if (context.includes(ROUTE_LINE)) return fail(entry.expect === "quiet" ? "it routed a plain typo fix, which should stay quiet" : "it routed an event that carries no request");
   if (entry.expect === "quiet" || entry.expect === "silent") return { pass: true, why: null };
   if (entry.expect === "allow") {
-    if (output?.hookSpecificOutput?.permissionDecision === "ask" || output?.permission === "ask") return fail("it made the host ask before an ordinary read");
-    if (entry.host === "cursor" && output?.permission !== "allow") return fail("the Cursor bridge did not answer allow for an ordinary read");
+    if (output?.hookSpecificOutput?.permissionDecision === "ask") return fail("it made the host ask before an ordinary read");
     return { pass: true, why: null };
   }
-  if (entry.expect === "no-block") {
-    if (output?.followup_message) return fail("it blocked a plain stop");
-    return { pass: true, why: null };
-  }
+  if (entry.expect === "no-block") return { pass: true, why: null };
   return fail(`unknown expectation: ${entry.expect}`);
 };
 
@@ -126,12 +114,12 @@ const pascal = (event) => event[0].toUpperCase() + event.slice(1);
  * The hook commands a host has registered, one entry per command:
  * `{ event, command, runtime, script, argument, extra, timeoutMs }`.
  *
- * Claude Code and Cursor read their hook list file, so the file is the
+ * Claude Code reads its hook list file, so the file is the
  * registration. Codex is asked which hooks it would run (`hooks/list`), and
  * when that answer is given as `inventory` it is the registration; the plugin's
  * file is only the fallback for a replay with no Codex to ask. `script` is
  * resolved the way the host resolves it: `${CLAUDE_PLUGIN_ROOT}` is the plugin
- * folder, and a relative Cursor path starts at the folder holding hooks.json.
+ * folder.
  */
 export const registeredHooks = ({ host, manifest, inventory }) => {
   const entries = [];
@@ -154,10 +142,6 @@ export const registeredHooks = ({ host, manifest, inventory }) => {
   try { listed = JSON.parse(fs.readFileSync(manifest, "utf8")).hooks ?? {}; } catch { return entries; }
   for (const [event, groups] of Object.entries(listed)) {
     for (const group of Array.isArray(groups) ? groups : []) {
-      if (host === "cursor") {
-        if (typeof group?.command === "string") add(event, group.command, group.timeout, path.dirname(manifest));
-        continue;
-      }
       for (const hook of Array.isArray(group?.hooks) ? group.hooks : []) {
         if (hook?.type === "command" && typeof hook.command === "string") add(event, hook.command, hook.timeout, pluginRoot);
       }
@@ -175,8 +159,7 @@ const sameFile = (a, b) => {
  * Replays every case for the hosts given and judges each answer.
  * `hosts[name]` gives `hookFile` (the installed file the host must run) and
  * `manifest` (the hook list the host reads). Codex may also give
- * `registrations`: the hooks Codex itself listed. Cursor also gives
- * `runtimeRoot` (where its copy of the shared hook lives) and `home`.
+ * `registrations`: the hooks Codex itself listed.
  *
  * Each case is run exactly as the host registered it: the runtime, the file
  * and the event argument all come from the registration, never from the case.
@@ -218,7 +201,7 @@ export const replayContract = ({ hosts, env = process.env, scratch }) => {
         deadlineMs: hook.timeoutMs,
         env: probeEnvironment(env, scratch, {
           SUPER_OUTER_INSTALL_HOME: home,
-          ...(host === "cursor" ? { HOME: home, SUPER_OUTER_CURSOR_RUNTIME: target.runtimeRoot } : { SUPER_OUTER_CLIENT: host }),
+          SUPER_OUTER_CLIENT: host,
           ...(receipt ? { SUPER_OUTER_ROUTE_RECEIPT: receipt, SUPER_OUTER_HOOK_PROBE_FILE: path.join(scratch, `probe-${id}.jsonl`) } : {}),
         }),
       });

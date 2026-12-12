@@ -13,13 +13,14 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { scratchCheckout } from "../../developer-update/build.mjs";
+import { tempDir } from "./temp-dir.mjs";
 
 export const REPOSITORY_ROOT = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
 /** The commit every scratch bundle claims. Tests give the fake `gh` the same one. */
 export const SCRATCH_COMMIT = "5c0ffee5c0ffee5c0ffee5c0ffee5c0ffee5c0ff";
 
 /** A throwaway folder at its real path, so paths recorded by a host compare equal on macOS, where /var is a link. */
-export const scratchFolder = (name) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `so-${name}-`)));
+export const scratchFolder = (name) => fs.realpathSync(tempDir(`so-${name}-`));
 
 let shared = null;
 export const scratchBundle = async () => {

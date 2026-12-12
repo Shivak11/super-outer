@@ -9,7 +9,7 @@ import { CODEX_REVIEW_LINE } from "../../src/doctor.mjs";
 export const doctorSaying = (outcomes) => async ({ mode }) => {
   const hosts = Object.entries(outcomes).map(([host, outcome]) => ({
     host,
-    name: { claude: "Claude Code", codex: "Codex", cursor: "Cursor" }[host],
+    name: { claude: "Claude Code", codex: "Codex" }[host],
     present: true,
     outcome: outcome === "running" ? "ok" : outcome === "configured" ? "ok" : outcome,
     level: outcome === "running" ? (mode === "live" ? "running" : "configured") : outcome === "failed" ? null : "configured",

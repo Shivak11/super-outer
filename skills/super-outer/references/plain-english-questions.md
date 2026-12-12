@@ -18,6 +18,13 @@ belong in the evidence layer unless the owner explicitly asks for them.
 
 Specialists propose; the router alone asks.
 
+Before showing any question, reread it as a product leader. If it requires
+developer vocabulary to understand, translate it again or resolve it without
+asking. Never ask the user to select frameworks, libraries, queues, caching
+algorithms, database mechanisms, animation primitives, tracing vendors, or
+code structure: recommend the simplest safe mechanism yourself and explain its
+trade-off plainly.
+
 A candidate is justified only when different answers change desired behavior,
 who can be affected, acceptable loss, latency or scale boundaries, privacy,
 recovery, rollout, or the strength of proof. First inspect the repository

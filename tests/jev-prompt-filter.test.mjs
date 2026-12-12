@@ -7,6 +7,7 @@ import test from "node:test";
 import { pathToFileURL } from "node:url";
 
 import { looksSecret } from "../src/jev/prompt-filter.mjs";
+import { cpuMs } from "./helpers/cpu-time.mjs";
 
 // Super-outer's package build refuses a file that holds a literal GitHub
 // token, Stripe live key, AWS key id, Slack token or private key header, and
@@ -108,9 +109,8 @@ for (const text of ordinaryPrompts) {
 
 test("a very long run of key-like text is checked in well under a second", () => {
   const hostile = "eyJabcdefghij-".repeat(3500);
-  const started = Date.now();
-  looksSecret(hostile);
-  assert.ok(Date.now() - started < 500, `took ${Date.now() - started} ms`);
+  const took = cpuMs(() => looksSecret(hostile));
+  assert.ok(took < 500, `took ${Math.round(took)} ms`);
 });
 
 // 5.8.0 withholds more than the route check did, so the comparison only
@@ -147,7 +147,7 @@ test("the ported filter withholds everything the route check's own filter withhe
 const plainCredentials = [
   ["words between the noun and the verb", "build a login page; the password for the staging db is hunter2"],
   ["a long passphrase with no digit", "add a settings screen, my admin password is correcthorsebatterystaple"],
-  ["pw shorthand", "set up the dashboard, login demo pw hunter22"],
+  ["pw shorthand", "set up the dashboard, login owner pw hunter22"],
   ["pass= shorthand", "fix the deploy screen, pass=Hunter2024"],
   ["creds phrasing", "creds for the admin panel are admin / Summer2024!"],
   ["a one-time code", "the verification code is 482913, add a sign in page"],

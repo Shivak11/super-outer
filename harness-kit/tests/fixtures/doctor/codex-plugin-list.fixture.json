@@ -1,0 +1,23 @@
+{
+  "installed": [
+    {
+      "pluginId": "demo@demo-market",
+      "name": "demo",
+      "marketplaceName": "demo-market",
+      "version": "1.2.3",
+      "installed": true,
+      "enabled": true,
+      "source": {
+        "source": "local",
+        "path": "<MARKET>/plugins/demo"
+      },
+      "marketplaceSource": {
+        "sourceType": "local",
+        "source": "<MARKET>"
+      },
+      "installPolicy": "AVAILABLE",
+      "authPolicy": "ON_INSTALL"
+    }
+  ],
+  "available": []
+}

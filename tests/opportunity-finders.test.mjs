@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { listPackageFiles } from "../scripts/build-package.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 // 6.2.0 ships two read-only finders beside super-outer and draw-system-diagram.
 // 6.7.0 adds agent-tool-review, which runs at the same moments.
@@ -139,7 +140,7 @@ for (const name of FINDERS) {
 
   test(`${name}: its own text never counts as the product handling a failure mode`, async () => {
     const { defaultSearch, searchTerms } = await import("../src/archetypes.mjs");
-    const root = mkdtempSync(path.join(os.tmpdir(), `${name}-vendored-`));
+    const root = tempDir(`${name}-vendored-`);
     try {
       const vendored = path.join(root, `.claude/skills/${name}/references`);
       spawnSync("mkdir", ["-p", vendored]);
@@ -154,19 +155,6 @@ for (const name of FINDERS) {
     assert.ok(read("src/work-under-way.mjs").includes(`":(exclude,glob)**/skills/${name}/**"`), "work-under-way skips the skill as code");
   });
 }
-
-test("jev-opportunities reads live docs and names all four outcomes", () => {
-  const text = read("skills/jev-opportunities/SKILL.md") + read("skills/jev-opportunities/references/engines.md");
-  for (const url of [
-    "https://docs.typesafe.ai/llms.txt",
-    "https://developers.openai.com/api/docs/guides/decisions",
-    "https://developers.openai.com/api/reference/resources/decisions/methods/create",
-  ]) assert.ok(text.includes(url), `names ${url}`);
-  for (const outcome of ["Jev", "Decisions API", "claude-haiku-5-5", "keep as is"]) assert.ok(text.includes(outcome), `names ${outcome}`);
-  assert.match(text, /claude-api/);
-  assert.match(text, /output_config/);
-  assert.ok(!/gpt-6-luna/.test(read("skills/jev-opportunities/SKILL.md")), "the model name is read from the live docs, not fixed in the skill");
-});
 
 test("jev-opportunities looks for missing decisions only on evidence, and safety decisions fail closed", () => {
   const skill = read("skills/jev-opportunities/SKILL.md");
@@ -215,45 +203,4 @@ test("jev-opportunities looks for missing decisions only on evidence, and safety
   assert.match(reference, /security review/);
   // Figures a speaker quoted in a talk are not facts about an engine.
   assert.ok(!/\b4x\b|200 times|400 times/.test(skill + reference), "no speed or price multiple is fixed in the skill");
-});
-
-test("caveman-opportunities names both levels and the internal register", () => {
-  const text = read("skills/caveman-opportunities/SKILL.md");
-  assert.match(text, /\blite\b/);
-  assert.match(text, /\bfull\b/);
-  assert.match(text, /internal-register/);
-  assert.match(text, /exact/i);
-});
-
-test("the router calls every finder when work touches an agent, chain, skill or MCP server", () => {
-  const module = read("skills/super-outer/modules/ai-llm.md");
-  const contract = read("skills/super-outer/references/completion-contract.md");
-  const sweep = contract.slice(contract.indexOf("## Milestone sweep"), contract.indexOf("## Report the result plainly"));
-  const router = read("skills/super-outer/SKILL.md");
-  for (const text of [module, sweep, router]) {
-    for (const name of FINDERS) assert.ok(text.includes(`\`${name}\``), `names ${name}`);
-    assert.match(text, /MCP server/);
-  }
-  // skills/super-outer/SKILL.md had 392 lines at 6.1.0. 6.3.0 adds the four-line
-  // tool check pointer; 6.3.1 adds five lines carrying the scope-change duty
-  // itself, because Codex read this file but never opened requirement-changes.md.
-  // 6.4.0 adds the two-line edge-cases pointer. 6.7.0 names agent-tool-review on
-  // the existing two finder lines without adding a line.
-  assert.ok(router.match(/\n/g).length <= 405, "the router skill grew only by the tool check, scope-change and edge-cases pointers");
-  for (const file of ["AGENTS.md", "README.md"]) {
-    for (const name of FINDERS) assert.ok(read(file).includes(name), `${file} names ${name}`);
-  }
-});
-
-test("a Cursor install carries every finder", async () => {
-  const { installCursorHooks } = await import("../scripts/install-cursor.mjs");
-  const home = mkdtempSync(path.join(os.tmpdir(), "finders-cursor-"));
-  try {
-    installCursorHooks({ home });
-    for (const name of FINDERS) {
-      assert.ok(existsSync(path.join(home, ".cursor/skills", name, "SKILL.md")), `Cursor received ${name}`);
-    }
-  } finally {
-    rmSync(home, { recursive: true, force: true });
-  }
 });

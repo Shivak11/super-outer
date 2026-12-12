@@ -6,6 +6,7 @@ import path from "node:path";
 
 import { loadGlossary, plainPhraseFor, glossaryPolicy } from "../src/glossary.mjs";
 import { chooseModeForTest } from "../src/router.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 test("the core glossary loads with no vault present", () => {
   const glossary = loadGlossary();
@@ -21,13 +22,13 @@ test("an unreachable vault degrades silently rather than throwing", () => {
   });
   assert.equal(glossary.vaultLoaded, false);
   assert.equal(glossary.vaultTermCount, 0);
-  // The core must still be fully usable — this is the Codex/Cursor/CI case.
+  // The core must still be fully usable — this is the Codex/CI case.
   assert.ok(glossary.entries.size > 20);
   assert.ok(plainPhraseFor("idempotent", glossary));
 });
 
 test("a reachable vault enriches and overrides the core", () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "so-glossary-"));
+  const directory = tempDir("so-glossary-");
   fs.writeFileSync(
     path.join(directory, "rollback.md"),
     "---\nterm: rollback\nplain: undoing the release and going back\n---\n",
@@ -50,7 +51,7 @@ test("a reachable vault enriches and overrides the core", () => {
 });
 
 test("the same term resolves identically across repeated loads", () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "so-glossary-det-"));
+  const directory = tempDir("so-glossary-det-");
   fs.writeFileSync(
     path.join(directory, "blast-radius.md"),
     "---\nterm: blast radius\nplain: how much breaks if this goes wrong\n---\n",

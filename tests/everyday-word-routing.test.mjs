@@ -1,6 +1,6 @@
 // 5.14.0: everyday senses of the payments and sign-in words stop raising the
 // route, and a word that could go either way keeps the higher route and asks
-// (task-observer observations 55 and 15; Shiva's rule of 13 October 2026: in
+// (task-observer observations 55 and 15; the owner's rule of 13 October 2026: in
 // doubt, keep the higher care and ask). Every expected route below was first
 // measured on 5.12.1, so each "before" value is what that release gave.
 import assert from "node:assert/strict";
@@ -13,6 +13,8 @@ import test from "node:test";
 import { everydayText, routeTask } from "../src/router.mjs";
 import { isMaintenanceOnly } from "../src/archetypes.mjs";
 import { isolatedEnv } from "./helpers/isolated-env.mjs";
+import { cpuMs } from "./helpers/cpu-time.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const route = (text, options) => routeTask({ description: text }, options);
 const libraries = (decision) => decision.archetypes.map((archetype) => archetype.id);
@@ -42,21 +44,23 @@ test("the clear everyday requests from the observation no longer route as paymen
 });
 
 test("a word that could go either way keeps the 5.12.1 route and is marked to ask", () => {
+  // From 7.0 a library no longer raises the allowance to twelve: CRITICAL's
+  // own seven stands.
   const cases = {
-    "update checkout": ["CRITICAL", 12, ["payments-subscription"], ["payments"]],
-    "fix the checkout": ["CRITICAL", 12, ["payments-subscription"], ["payments"]],
-    "change the login": ["CRITICAL", 12, ["authentication"], ["authentication"]],
-    "the login is broken": ["CRITICAL", 12, ["authentication"], ["authentication"]],
-    "reset the password": ["CRITICAL", 12, ["authentication"], ["authentication"]],
-    "login with github": ["CRITICAL", 12, ["authentication"], ["authentication"]],
+    "update checkout": ["CRITICAL", 7, ["payments-subscription"], ["payments"]],
+    "fix the checkout": ["CRITICAL", 7, ["payments-subscription"], ["payments"]],
+    "change the login": ["CRITICAL", 7, ["authentication"], ["authentication"]],
+    "the login is broken": ["CRITICAL", 7, ["authentication"], ["authentication"]],
+    "reset the password": ["CRITICAL", 7, ["authentication"], ["authentication"]],
+    "login with github": ["CRITICAL", 7, ["authentication"], ["authentication"]],
     "update the invoice template": ["CRITICAL", 7, [], ["payments"]],
-    "payment should be 50 percent before and 50 after": ["CRITICAL", 12, ["payments-subscription"], ["payments"]],
-    "it says password data for new item": ["CRITICAL", 12, ["authentication"], ["authentication"]],
+    "payment should be 50 percent before and 50 after": ["CRITICAL", 7, ["payments-subscription"], ["payments"]],
+    "it says password data for new item": ["CRITICAL", 7, ["authentication"], ["authentication"]],
     // Moving money named beside a document is never read as document editing.
     "pay the invoices in the attached pdf": ["CRITICAL", 7, [], ["payments"]],
-    "process the refunds listed in the spreadsheet": ["CRITICAL", 12, ["payments-subscription"], ["payments"]],
+    "process the refunds listed in the spreadsheet": ["CRITICAL", 7, ["payments-subscription"], ["payments"]],
     // "Sign in with Vercel" is a product sign-in method; "vercel login" is a command.
-    "sign in with vercel": ["CRITICAL", 12, ["authentication"], ["authentication"]],
+    "sign in with vercel": ["CRITICAL", 7, ["authentication"], ["authentication"]],
   };
   for (const [text, [mode, allowance, libs, ambiguous]] of Object.entries(cases)) {
     const decision = route(text);
@@ -72,6 +76,9 @@ test("a word that could go either way keeps the 5.12.1 route and is marked to as
   }
 });
 
+// From 7.0 (owner decision 10) "the login page headline has a typo in it,
+// change the wording" left this list: it names the login page and changes only
+// its words, so no protected floor applies (tests/review-ladder.test.mjs).
 test("real payments and sign-in requests keep their route and do not ask", () => {
   for (const text of [
     "add a checkout page with Stripe",
@@ -87,7 +94,6 @@ test("real payments and sign-in requests keep their route and do not ask", () =>
     "let users pay with UPI at checkout",
     "Move from Stripe Checkout to our own payment page",
     "replace the current login screen with a phone number login screen",
-    "the login page headline has a typo in it, change the wording",
     "store the api password in the keychain instead of the env file",
     "checkout the feature branch and add Stripe checkout to the app",
     "gh auth login",
@@ -125,16 +131,16 @@ test("move counts as tidy-up work unless stored data follows it in the same clau
   const decision = route("Move every recording to the new storage format and backfill the owner");
   assert.equal(decision.mode, "FULL");
   assert.deepEqual(libraries(decision), ["data-migration"]);
-  assert.equal(decision.question_budget, 12);
+  // From 7.0 the library adds failure modes, not questions: FULL's own seven.
+  assert.equal(decision.question_budget, 7);
 });
 
 test("the move check reads a long request once", () => {
   // A check that searched forward from every "move" took about 280 ms on
   // 50,000 characters and grows with the square of the length.
   const text = `${"move ".repeat(40000)}data`;
-  const started = performance.now();
-  isMaintenanceOnly(text);
-  assert.ok(performance.now() - started < 1500, `${Math.round(performance.now() - started)} ms`);
+  const took = cpuMs(() => isMaintenanceOnly(text));
+  assert.ok(took < 1500, `${Math.round(took)} ms`);
 });
 
 // The prompt hook: the question for an ambiguous word, and follow-ups in a task.
@@ -152,9 +158,9 @@ const hookRun = (stateDir, root, prompt, session = "everyday-session") => {
 };
 
 const fixture = () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-everyday-repo-"));
+  const root = tempDir("super-outer-everyday-repo-");
   spawnSync("git", ["init", "-q", "-b", "main"], { cwd: root });
-  return { root, stateDir: fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-everyday-state-")) };
+  return { root, stateDir: tempDir("super-outer-everyday-state-") };
 };
 
 test("the hook keeps the higher route for an ambiguous word and asks one plain question", () => {
@@ -207,5 +213,5 @@ test("the saved task route holds no typed words", () => {
   const [file] = fs.readdirSync(folder);
   const saved = fs.readFileSync(path.join(folder, file), "utf8");
   assert.doesNotMatch(saved, /recordings|owner|backfill|Migrate/);
-  assert.deepEqual(Object.keys(JSON.parse(saved)).sort(), ["at", "libraries", "mode", "protected", "request"]);
+  assert.deepEqual(Object.keys(JSON.parse(saved)).sort(), ["at", "libraries", "mode", "protected", "request", "tier"]);
 });

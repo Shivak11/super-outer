@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harness-kit/schemas/delta-output.schema.json",
+  "title": "Harness kit: delta review output",
+  "description": "What `kit delta merge` produces from the plan and the reviewer's answer. Every earlier finding appears exactly once: re-checked ones in `earlier` with fixed, partly-fixed or open; the rest in `carried` as carried, not re-tested. New findings sit on touched surfaces; anything found elsewhere goes to `off_surface` for the owner and is never dropped. mode full-required means the reviewer must run the whole check instead.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "project", "check", "base", "head", "mode", "full_reason", "touched_surfaces", "untouched_surfaces", "unmapped_paths", "earlier", "carried", "new_findings", "off_surface"],
+  "properties": {
+    "schema": { "const": "harness-kit/delta-output@1" },
+    "project": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "check": { "type": "string", "pattern": "^[a-z0-9][a-z0-9:._-]{0,63}$" },
+    "base": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+    "head": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+    "mode": { "enum": ["delta", "full-required"] },
+    "full_reason": { "enum": [null, "no-previous", "base-not-ancestor", "tier-T3", "shared-core-touched", "surfaces-map-changed", "unmapped-paths", "delta-limit", "asked"] },
+    "touched_surfaces": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "because"],
+        "properties": {
+          "id": { "$ref": "#/$defs/surfaceId" },
+          "because": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+        }
+      }
+    },
+    "untouched_surfaces": { "description": "Surfaces the diff did not reach: carried, not re-tested.", "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/surfaceId" } },
+    "unmapped_paths": { "type": "array", "items": { "type": "string" } },
+    "earlier": {
+      "description": "Earlier findings that were re-checked in this round.",
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "status", "evidence"],
+        "properties": {
+          "id": { "$ref": "#/$defs/findingId" },
+          "status": { "enum": ["fixed", "partly-fixed", "open"] },
+          "regressed": { "description": "It was fixed before and is open again.", "type": "boolean" },
+          "evidence": { "description": "One line on how it was re-checked (the step, seat or probe that was re-run).", "type": "string", "minLength": 3, "maxLength": 400 }
+        }
+      }
+    },
+    "carried": {
+      "description": "Earlier findings on untouched surfaces, reported with their earlier status and never claimed fixed.",
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "previous_status", "note"],
+        "properties": {
+          "id": { "$ref": "#/$defs/findingId" },
+          "previous_status": { "enum": ["new", "open", "partly-fixed", "fixed", "carried"] },
+          "note": { "const": "carried, not re-tested" }
+        }
+      }
+    },
+    "new_findings": { "type": "array", "items": { "$ref": "#/$defs/newFinding" } },
+    "off_surface": {
+      "description": "Findings the reviewer reported outside the touched surfaces. Shown to the owner; they do not count as delta results.",
+      "type": "array", "items": { "$ref": "#/$defs/newFinding" }
+    },
+    "problems": {
+      "description": "What merge corrected or refused in the reviewer's answer (e.g. a carried finding claimed fixed).",
+      "type": "array", "items": { "type": "string", "maxLength": 300 }
+    }
+  },
+  "$defs": {
+    "findingId": { "type": "string", "pattern": "^F-[a-f0-9]{10}$" },
+    "surfaceId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9:._-]*$" },
+    "newFinding": {
+      "type": "object", "additionalProperties": false, "required": ["id", "title", "severity", "surface", "real", "p99"],
+      "properties": {
+        "id": { "$ref": "#/$defs/findingId" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "severity": { "enum": ["important", "nit", "pre-existing"] },
+        "surface": { "oneOf": [{ "$ref": "#/$defs/surfaceId" }, { "type": "null" }] },
+        "real": { "type": ["boolean", "null"] },
+        "p99": { "type": ["boolean", "null"] },
+        "paths": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema": "harness-kit/delta-output@1",
+      "project": "Owner/example-app",
+      "check": "cabinet",
+      "base": "1111111111111111111111111111111111111111",
+      "head": "2222222222222222222222222222222222222222",
+      "mode": "delta",
+      "full_reason": null,
+      "touched_surfaces": [{ "id": "checkout", "because": ["src/checkout/Button.tsx"] }],
+      "untouched_surfaces": ["profile"],
+      "unmapped_paths": [],
+      "earlier": [{ "id": "F-aaaaaaaaaa", "status": "fixed", "evidence": "careless-phone-user seat re-ran checkout at 390px; button visible and tappable" }],
+      "carried": [{ "id": "F-bbbbbbbbbb", "previous_status": "open", "note": "carried, not re-tested" }],
+      "new_findings": [],
+      "off_surface": []
+    }
+  ]
+}

@@ -93,6 +93,25 @@ user will use?
   tests: the few that state the product's promises from outside, which a
   rewrite must still pass unchanged
   ([proof](proof-and-recorded-inputs.md#tests-that-outlive-the-code)).
+- Name the test obligations. Run
+  `super-outer approach check <directory> --stdin` with the request on
+  standard input. It gives three lines for the record: a differential test
+  when the work replaces something that already works (an overhaul,
+  migration, rewrite, port, rebuild, redesign, upgrade or swap, or a rewrite
+  of rules or of what a hook or router decides), or when the change moves the
+  project, a direct dependency or a runtime to a new major version, with the
+  main branch as the oracle; a property test for each promise that must hold
+  for every input (who may see or change what, limits and money, queues and
+  retries, round trips, repeated actions, stored-record changes, actions on
+  stored items, new kinds of input); and the boundary tests, listed in the
+  main branch's `.engineering/super-outer/boundary-tests.json` and read from
+  there, which the builder never edits. Word lists miss phrasings: judge each
+  clause the check lists under `judge`, and record your judgement rather than
+  a bare "none". An edited boundary test is reported by a gate that starts in
+  observe mode, and the stamp checks it again when the work is called done
+  ([repo files](repo-files.md#gates-start-in-observe-mode)).
+  On a host without the command, judge the same three from the request and
+  the repository, and say that you did.
 - Name the readiness gaps the inventory lists, such as no single test command
   or no conventions file. A gap that stops the agent checking this task is
   closed first. The others are shown once with the milestone suggestions.
@@ -275,7 +294,9 @@ Machine: <command, turn or time clause, token boundary; or "none, the user's loo
 User: <what the user looks at>
 Done when: <results another person can check>
 Breakage tests: <from the edge-cases skill, or "skipped">
-Boundary tests: <the tests a rewrite must still pass, or "none yet">
+Differential test: <required, with the reason and the oracle, or "not required">
+Property tests: <each promise that must hold for every input, or "none">
+Boundary tests: <the tests a rewrite must still pass, listed on main, or "none yet">
 
 ## Decisions taken
 <added during the run: each reversible choice made for the owner, and how to reverse it>

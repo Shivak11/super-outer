@@ -12,7 +12,8 @@ import {
   archetypePolicy,
 } from "../src/archetypes.mjs";
 import { routeTask } from "../src/router.mjs";
-import { ARCHETYPE_QUESTION_BUDGET } from "../src/constants.mjs";
+import { QUESTION_BUDGETS } from "../src/constants.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const route = (text, extra = {}) =>
   routeTask({ title: text, description: text, ...extra });
@@ -49,9 +50,13 @@ test("archetypes match product nouns, not engineering vocabulary", () => {
   }
 });
 
-test("an archetype route earns a larger budget", () => {
+// From 7.0 a matched archetype adds failure modes to check against the
+// repository, not questions (owner decision, 11 December 2026): the depth's
+// own allowance stands.
+test("an archetype route adds failure modes and keeps its depth's allowance", () => {
   const greenfield = route("Build a voice recording pipeline for the app");
-  assert.equal(greenfield.question_budget, ARCHETYPE_QUESTION_BUDGET);
+  assert.ok(greenfield.archetypes.length > 0);
+  assert.equal(greenfield.question_budget, QUESTION_BUDGETS[greenfield.mode]);
   const ordinary = route("Adjust the padding on the settings row");
   assert.ok(ordinary.question_budget <= 7);
   assert.equal(ordinary.archetypes.length, 0);
@@ -138,7 +143,7 @@ test("one planning word no longer selects four specialists or raises the allowan
   const decision = route("lets plan first");
   assert.deepEqual(decision.archetypes, []);
   assert.deepEqual(decision.selected_modules, []);
-  assert.ok(decision.question_budget < ARCHETYPE_QUESTION_BUDGET);
+  assert.equal(decision.question_budget, QUESTION_BUDGETS[decision.mode]);
 });
 
 test("everyday uses of pay are not payments work", () => {
@@ -254,7 +259,7 @@ test("building a pricing page still reaches the launch-surfaces library", () => 
 // sentences at the six other libraries and all 36 matched, each with the
 // twelve-question allowance: "do not push without asking" read as notification
 // work, "write this post in my voice" as recording work, "rebuild the package"
-// as a rollout across the app and the server. Of 1,094 prompts Shiva typed in
+// as a rollout across the app and the server. Of 1,094 prompts the owner typed in
 // 45 days, 146 matched some library, and most of those were everyday language.
 // Each bare everyday word now has to arrive inside a phrase that names the
 // product feature. The sentences below are the audit, kept as tests, beside
@@ -386,7 +391,7 @@ test("everyday sentences no longer receive the twelve-question allowance", () =>
   ]) {
     const decision = route(text);
     assert.deepEqual(decision.archetypes, [], text);
-    assert.ok(decision.question_budget < ARCHETYPE_QUESTION_BUDGET, `${text} received ${decision.question_budget}`);
+    assert.equal(decision.question_budget, QUESTION_BUDGETS[decision.mode], `${text} received ${decision.question_budget}`);
   }
 });
 
@@ -413,7 +418,7 @@ test("the core library loads and every failure mode carries its evidence path", 
 });
 
 test("a vault archetype enriches and overrides the core, and absence is silent", () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "so-arch-"));
+  const directory = tempDir("so-arch-");
   fs.writeFileSync(
     path.join(directory, "rehearsal-rhythm.json"),
     JSON.stringify({

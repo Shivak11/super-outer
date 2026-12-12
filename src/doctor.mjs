@@ -34,7 +34,7 @@ import { compareInstalledTree } from "./verified-bundle.mjs";
 
 export const DOCTOR_EXIT = Object.freeze({ ok: 0, failed: 1, usage: 2, pendingReview: 3, noHost: 4 });
 export const EVIDENCE_LEVELS = Object.freeze(["configured", "trusted", "starts", "running"]);
-export const HOST_NAMES = Object.freeze({ claude: "Claude Code", codex: "Codex", cursor: "Cursor" });
+export const HOST_NAMES = Object.freeze({ claude: "Claude Code", codex: "Codex" });
 export const CODEX_REVIEW_LINE = "Open Codex, type /hooks, review and trust the Super-outer entries, then start a new session.";
 export const ROUTE_LINE = "Super-outer routed this request";
 export const MATERIAL_PROMPT = "Plan a new app where two shops share a booking calendar.";
@@ -47,7 +47,6 @@ export const LAUNCHER = ".super-outer/bin/super-outer";
 export const HOST_EVENTS = Object.freeze({
   claude: Object.freeze(["UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PostToolBatch", "SessionStart", "Stop"]),
   codex: Object.freeze(["UserPromptSubmit", "PreToolUse", "PostToolUse", "SessionStart", "Stop"]),
-  cursor: Object.freeze(["beforeSubmitPrompt", "preToolUse", "afterAgentResponse", "stop"]),
 });
 const HOOK_FILE = path.join("hooks", "super-outer-hook.mjs");
 const DEFAULT_PROMPT_DEADLINE_S = 10;
@@ -193,7 +192,7 @@ export const replayHook = ({ runtime, file, event, payload, env, cwd, deadlineMs
   };
 };
 
-const contextOf = (output) => String(output?.hookSpecificOutput?.additionalContext ?? output?.additional_context ?? "");
+const contextOf = (output) => String(output?.hookSpecificOutput?.additionalContext ?? "");
 
 /**
  * Whether a hook's answer stops the host: it ends the turn, blocks the event
@@ -205,7 +204,7 @@ export const blockingAnswer = (output) => {
   if (!output || typeof output !== "object") return null;
   if (output.continue === false) return "it told the host to stop (continue: false)";
   if (output.decision === "block" || output.decision === "deny") return `it answered with a ${output.decision} decision`;
-  if (output.hookSpecificOutput?.permissionDecision === "deny" || output.permission === "deny") return "it answered with a deny";
+  if (output.hookSpecificOutput?.permissionDecision === "deny") return "it answered with a deny";
   return null;
 };
 
@@ -215,12 +214,10 @@ const replayPrompts = ({ name, host, runtime, file, event, deadlineMs, env, scra
   fs.mkdirSync(project, { recursive: true });
   const run = (prompt, label) => {
     const session = `doctor-${label}-${crypto.randomBytes(6).toString("hex")}`;
-    const payload = host === "cursor"
-      ? { hook_event_name: event, prompt, conversation_id: session, generation_id: session, workspace_roots: [project], cursor_version: "doctor" }
-      : { hook_event_name: event, session_id: session, cwd: project, prompt };
+    const payload = { hook_event_name: event, session_id: session, cwd: project, prompt };
     const result = replayHook({
       runtime, file, event, payload, cwd: project, deadlineMs,
-      env: probeEnvironment(env, scratch, { ...(host === "cursor" ? {} : { SUPER_OUTER_CLIENT: host }), ...extraEnv }),
+      env: probeEnvironment(env, scratch, { SUPER_OUTER_CLIENT: host, ...extraEnv }),
     });
     return { ...result, routed: contextOf(result.output).includes(ROUTE_LINE), blocked: blockingAnswer(result.output), stdout: undefined, output: undefined };
   };
@@ -528,7 +525,7 @@ const newHost = (host, profile, profileSource) => ({
   profile_in_use: null,
   outcome: "ok",
   level: null,
-  levels: { configured: "not-checked", trusted: host === "codex" ? "not-checked" : "not-applicable", starts: host === "cursor" ? "not-applicable" : "not-checked", running: host === "cursor" ? "not-applicable" : "not-checked" },
+  levels: { configured: "not-checked", trusted: host === "codex" ? "not-checked" : "not-applicable", starts: "not-checked", running: "not-checked" },
   plugin: null,
   hooks: [],
   replay: null,
@@ -850,67 +847,6 @@ const inspectCodex = async (context) => {
   return report;
 };
 
-const inspectCursor = (context) => {
-  const { home, env, findExecutable, scratch, expectedVersion } = context;
-  const name = HOST_NAMES.cursor;
-  const cursorDir = path.join(home, ".cursor");
-  const report = newHost("cursor", cursorDir, "default");
-  const add = (code, message) => { if (!report.findings.some((finding) => finding.message === message)) report.findings.push({ code, message }); };
-  const hooksFile = path.join(cursorDir, "hooks.json");
-  const bridge = path.join(cursorDir, "hooks", "super-outer-bridge.mjs");
-  const runtimeRoot = path.join(home, ".super-outer", "cursor-runtime");
-  let config = null;
-  if (isFile(hooksFile)) {
-    try { config = readJson(hooksFile); }
-    catch (error) {
-      add("hook-manifest-unreadable", `${name}: the hook list at ${hooksFile} cannot be read (${firstLine(error.message)}). Fix or remove that file, then run the installer again.`);
-      return report;
-    }
-  }
-  const entriesFor = (event) => (Array.isArray(config?.hooks?.[event]) ? config.hooks[event] : []).filter((entry) => typeof entry?.command === "string");
-  const ours = (entry) => entry.command.includes("super-outer-bridge.mjs");
-  const registered = HOST_EVENTS.cursor.some((event) => entriesFor(event).some(ours));
-  if (!registered && !isFile(bridge) && !isDirectory(runtimeRoot)) {
-    add("not-installed", `${name}: Super-outer is not installed in Cursor (no Super-outer entry in ${hooksFile}). Run the Super-outer installer.`);
-    return report;
-  }
-  report.plugin = { id: "super-outer (Cursor bridge)", version: readJsonOr(path.join(runtimeRoot, "install-receipt.json"), {})?.version ?? null, enabled: registered, registered_in: hooksFile, roots: [{ path: runtimeRoot, role: "loaded" }] };
-  let deadlineMs = DEFAULT_PROMPT_DEADLINE_S * 1000;
-  for (const event of HOST_EVENTS.cursor) {
-    const entries = entriesFor(event).filter(ours);
-    if (entries.length === 0) add("hook-event-missing", `${name}: ${hooksFile} registers no Super-outer hook for ${event}. Run the Super-outer installer.`);
-    if (entries.length > 1) add("duplicate-registration", `${name}: the Super-outer hook for ${event} is registered ${timesWord(entries.length)} in ${hooksFile}, so it would run ${timesWord(entries.length)}. Remove the extra entries.`);
-    if (entriesFor(event).some((entry) => entry.command.includes("super-outer-hook.mjs"))) {
-      add("duplicate-registration", `${name}: ${hooksFile} also runs the shared hook directly for ${event}, so it would be registered twice over beside the bridge. Remove that entry.`);
-    }
-    for (const entry of entries) {
-      const checked = checkCommand({
-        name, event, command: entry.command, expectedFile: bridge, expectedArgument: event, findExecutable, add,
-        resolveScript: (script) => path.resolve(cursorDir, script),
-      });
-      report.hooks.push({ ...checked, root: cursorDir, role: "loaded", timeout_s: entry.timeout ?? null });
-      if (event === "beforeSubmitPrompt" && Number.isFinite(entry.timeout)) deadlineMs = entry.timeout * 1000;
-    }
-  }
-  if (!isFile(bridge)) add("hook-file-missing", `${name}: the hook file is missing at ${bridge}. Run the Super-outer installer.`);
-  const sharedHook = path.join(runtimeRoot, HOOK_FILE);
-  if (!isFile(sharedHook)) add("hook-file-missing", `${name}: Cursor's copy of the hook file is missing at ${sharedHook}. Run the Super-outer installer.`);
-  if (expectedVersion && report.plugin.version && report.plugin.version !== expectedVersion) {
-    add("version-mismatch", `${name}: Cursor still runs Super-outer ${report.plugin.version}, but ${expectedVersion} is installed. Run the Super-outer installer.`);
-  }
-  const promptHook = report.hooks.find((hook) => hook.event === "beforeSubmitPrompt");
-  const runtime = promptHook ? promptHook.runtime_path : findExecutable("node");
-  if (isFile(bridge) && isFile(sharedHook) && runtime) {
-    report.replay = replayPrompts({
-      name, host: "cursor", runtime, file: bridge, event: "beforeSubmitPrompt", deadlineMs, scratch, add,
-      env: { ...env, SUPER_OUTER_INSTALL_HOME: home },
-      extraEnv: { HOME: home, SUPER_OUTER_CURSOR_RUNTIME: runtimeRoot },
-    });
-  }
-  report.notes.push("Cursor cannot be started headless from here, so nothing stronger than \"configured\" was exercised.");
-  return report;
-};
-
 const failureCodes = (report) => report.findings.length > 0;
 
 const settleLevel = (report) => {
@@ -987,13 +923,11 @@ export const runDoctor = async ({
   const present = {
     claude: wanted("claude") && (isDirectory(claudeDir) || Boolean(findExecutable(executables.claude))),
     codex: wanted("codex") && (isDirectory(codexDir) || Boolean(findExecutable(executables.codex))),
-    cursor: wanted("cursor") && isDirectory(path.join(home, ".cursor")),
   };
   const reports = [];
   try {
     if (present.claude) reports.push(inspectClaude(context));
     if (present.codex) reports.push(await inspectCodex(context));
-    if (present.cursor) reports.push(inspectCursor(context));
     for (const report of reports) {
       const broken = failureCodes(report);
       report.levels.configured = broken ? "failed" : "proved";
@@ -1002,7 +936,7 @@ export const runDoctor = async ({
         report.outcome = "pending-review";
         report.next_step = CODEX_REVIEW_LINE;
       }
-      if (report.outcome !== "ok" || report.host === "cursor" || mode === "static") continue;
+      if (report.outcome !== "ok" || mode === "static") continue;
       const root = report.plugin?.roots?.find((entry) => entry.role === "loaded")?.path;
       const started = await probes.nativeStart({
         host: report.host, executable: executables[report.host], profile: report.profile, project: context.project, env,
@@ -1035,7 +969,7 @@ export const runDoctor = async ({
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
   }
-  const absent = ["claude", "codex", "cursor"].filter((host) => !present[host]).map((host) => ({ host, name: HOST_NAMES[host], present: false }));
+  const absent = ["claude", "codex"].filter((host) => !present[host]).map((host) => ({ host, name: HOST_NAMES[host], present: false }));
   const failed = reports.filter((report) => report.outcome === "failed");
   const pending = reports.filter((report) => report.outcome === "pending-review");
   const outcome = reports.length === 0 ? "no-host" : failed.length ? "failed" : pending.length ? "pending-review" : "ok";
@@ -1080,7 +1014,7 @@ const reviewWords = (report) => {
 const summarize = (report) => {
   const live = report.hosts.filter((host) => host.present);
   if (report.outcome === "no-host") {
-    return `Super-outer doctor: No supported host was found. Claude Code, Codex and Cursor are all missing for ${report.home}. Install one of them, then run the Super-outer installer.`;
+    return `Super-outer doctor: No supported host was found. Claude Code and Codex are both missing for ${report.home}. Install one of them, then run the Super-outer installer.`;
   }
   if (report.outcome === "failed") {
     const findings = live.flatMap((host) => host.findings);
@@ -1137,7 +1071,7 @@ export const doctorCommand = async (argv = [], { cwd = process.cwd(), env = proc
       else if (value === "--project") options.project = next();
       else if (value === "--hosts") options.hosts = next().split(",").map((host) => host.trim()).filter(Boolean);
       else if (value === "--help") {
-        stdout.write("Use: super-outer doctor [--live] [--starts] [--json] [--home <directory>] [--project <directory>] [--hosts claude,codex,cursor]\nExit codes: 0 no fault found, 1 a fault, 3 installed and pending your review in Codex /hooks, 4 no supported host found.\n");
+        stdout.write("Use: super-outer doctor [--live] [--starts] [--json] [--home <directory>] [--project <directory>] [--hosts claude,codex]\nExit codes: 0 no fault found, 1 a fault, 3 installed and pending your review in Codex /hooks, 4 no supported host found.\n");
         return DOCTOR_EXIT.ok;
       } else throw new Error(`Unknown option: ${value}. Use --live, --starts, --json, --home, --project or --hosts.`);
     } catch (error) {
@@ -1146,7 +1080,7 @@ export const doctorCommand = async (argv = [], { cwd = process.cwd(), env = proc
     }
   }
   if (options.hosts?.some((host) => !HOST_NAMES[host])) {
-    stderr.write("Use --hosts with claude, codex or cursor.\n");
+    stderr.write("Use --hosts with claude or codex.\n");
     return DOCTOR_EXIT.usage;
   }
   const report = await runDoctor({ home: options.home, project: options.project ?? cwd, env, mode: options.mode, hosts: options.hosts, probes });

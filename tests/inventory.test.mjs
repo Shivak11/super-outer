@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { inventory, summarise } from "../src/inventory.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const modulePath = path.join(root, "src", "inventory.mjs");
@@ -25,7 +26,7 @@ const copies = new Map();
 const fixture = (name) => {
   if (name !== "repo-with-checks") return path.join(root, "tests", "fixtures", "inventory", name);
   if (copies.has(name)) return copies.get(name);
-  const copy = fs.mkdtempSync(path.join(os.tmpdir(), "so-inventory-fixture-"));
+  const copy = tempDir("so-inventory-fixture-");
   fs.cpSync(path.join(root, "tests", "fixtures", "inventory", name), copy, { recursive: true });
   fs.mkdirSync(path.join(copy, ".engineering", "super-outer"), { recursive: true });
   fs.writeFileSync(path.join(copy, ".engineering", "super-outer", "proof-obligations.json"), `${JSON.stringify(PROOF_OBLIGATIONS, null, 2)}\n`);

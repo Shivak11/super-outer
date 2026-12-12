@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildPackage, listPackageFiles, verifyPackage } from "../scripts/build-package.mjs";
 import { codexHookBlockers, missingCodexHookEvents, missingCodexSkills, readCodexPluginHooks } from "../scripts/check-codex-hooks.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const readSource = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
@@ -18,7 +19,7 @@ test("the installable package leaves out the Agent Plugins root manifest, so Cod
 });
 
 test("the package verifier refuses a package that carries the Agent Plugins root manifest", () => {
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "so-codex-verify-"));
+  const scratch = tempDir("so-codex-verify-");
   try {
     const built = buildPackage({ root, outputDir: scratch });
     assert.equal(verifyPackage({ packageFile: built.package }).valid, true);
@@ -53,7 +54,7 @@ test("a missing hooks file or a hooks field in the Codex manifest is reported", 
 });
 
 test("skill folders Codex does not list are named", () => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "so-codex-skills-"));
+  const folder = tempDir("so-codex-skills-");
   try {
     for (const name of ["one", "two"]) {
       fs.mkdirSync(path.join(folder, "skills", name), { recursive: true });
@@ -73,7 +74,7 @@ test("missing events are named", () => {
 // Asks a real Codex. It starts Codex's local app server and sends nothing to a
 // model; it runs only when SUPER_OUTER_CODEX_LIVE=1, because CI has no Codex.
 test("an installed Codex lists the hooks in the packaged plugin", { skip: process.env.SUPER_OUTER_CODEX_LIVE !== "1" }, async () => {
-  const staged = fs.mkdtempSync(path.join(os.tmpdir(), "so-codex-package-"));
+  const staged = tempDir("so-codex-package-");
   try {
     for (const file of listPackageFiles(root)) {
       const target = path.join(staged, file.relative);
@@ -119,7 +120,7 @@ function serveFixture() {
 }
 
 test("installed CLI checks current trust and enablement for the exact hook source", async (t) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "so-installed-check-"));
+  const folder = tempDir("so-installed-check-");
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
   fs.mkdirSync(path.join(folder, ".codex-plugin"));
   fs.mkdirSync(path.join(folder, "hooks"));
@@ -145,7 +146,7 @@ test("installed CLI checks current trust and enablement for the exact hook sourc
 // 6.10.0: ci-hosts asks the installed Codex for the plugin's skills in its
 // throwaway profile, so the environment must reach the app server.
 test("readCodexPluginHooks starts Codex in the environment it is given and reports its skills", async (t) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "so-codex-env-"));
+  const folder = tempDir("so-codex-env-");
   t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
   fs.mkdirSync(path.join(folder, ".codex-plugin"));
   fs.writeFileSync(path.join(folder, ".codex-plugin/plugin.json"), '{"name":"super-outer"}');

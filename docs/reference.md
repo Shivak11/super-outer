@@ -2,22 +2,13 @@
 
 The [README](../README.md) says what Super-outer sets out to do. This page holds the detail: how it decides when to stop, what it sends outside your computer, the commands each host uses, and how releases are checked.
 
-## Optional parts
+## Optional part
 
-Super-outer can install one optional part beside it. The learning skills,
-Brief me and Meditate, work in Claude Code and Codex. Brief me gives you the
-vocabulary of a field before you build in it, with each term's source page and
-an example request. Meditate turns a finished stretch of work into a short
-visual study that opens with a map of how the thing you built works.
-
-The developer package asks whether you want them. With a clone, name the choice:
-
-```sh
-npm run install:github -- --ref <branch-or-tag> --components skills,mod
-```
-
-Use `skills` or `none`. A first install with no choice brings the learning
-skills, and a later update keeps the saved choice.
+The public package has no optional part. The learning skills, Brief me and
+Meditate, were the one optional part until 7.0. They retired in 7.0, and an
+install removes the copy an earlier Super-outer package installed; rollback
+puts it back. `--components none` is the only choice, and the old word `skills`
+is still accepted and brings nothing.
 
 ## Think first; keep ordinary work moving
 
@@ -246,10 +237,7 @@ use each.
 
 - Claude Code: `/super-outer:super-outer <task>`
 - Codex: `$super-outer <task>`
-- Cursor: native hooks, installed by the GitHub install where Cursor is
-  present, or by `npm run install:cursor` from a local checkout (every skill
-  under `skills/` is copied to `~/.cursor/skills/<name>`, plus
-  `~/.cursor/hooks.json`)
+- Cursor: no longer supported from 7.0 ([installation](installation.md#cursor-no-longer-supported))
 - System diagrams: `/super-outer:draw-system-diagram` in Claude Code and
   `$draw-system-diagram` in Codex draw a light, colourful SVG of how a product's
   parts connect, of how its pipeline turns inputs into results, or of how one
@@ -290,6 +278,95 @@ use each.
   before switching it on, and builds a one-page dashboard. Keys are read from
   the clipboard into a local profile and never printed. Super-outer never
   starts or suggests it; it runs only when the owner asks.
+- Breaker and user cabinet: `break-the-service` plays the one sharpest
+  realistic difficult user against a local copy or a named staging, never
+  production, and writes report-only findings to a ledger, each reproduced at
+  least twice. `test-with-a-user-cabinet` runs four to seven realistic users,
+  each as a fresh agent with its own browser session and test account, on a
+  local copy or a named staging; it ranks their defects, fixes them and runs the
+  affected people again, at most three rounds, and never merges, releases or
+  deploys. Both are for software. A course or a case goes to shva's
+  `test-with-learners`, and a document to super-writer's cabinet review. The
+  cabinet keeps its people and reports in `.engineering/super-outer/cabinet/`,
+  with the run folders ignored by git.
+- Review tier: every routed request carries a review tier from what the
+  change touches: T0 for wording, style, a rename, a config value or docs; T1
+  for a fix or tweak; T2 for new behaviour (a state, action, setting, queue,
+  capture path, data field, integration or agent tool); T3 for a release, an
+  overhaul, a migration or a major upgrade, and always for a protected action
+  (sign-in, access, payments, private data, destructive data changes, the lock
+  screen or overlays, safety hooks, install and CI). A word that only names a
+  sign-in or payments page, as in "make the login button bigger", is not a
+  protected action. The session may raise the tier from what the repository
+  shows, never lower it. New behaviour gets a short walk of the journey it
+  changes that does not wait for the owner; a new product or an overhaul still
+  waits. `super-outer ladder` reads the tier of a change from its diff, its
+  files and the `REVIEW.md` triggers on the main branch. See
+  `skills/super-outer/references/review-ladder.md`.
+- Breaker and cabinet runs: `super-outer review plan` decides whether the
+  review ladder calls for a run (none for wording-only changes, a follow-up
+  run for a fix inside reviewed scope, a run on the new surface for new
+  behaviour, a full run on the other agent's model for a release, an overhaul
+  or a protected path), who runs it and on which model, and whether it is a
+  follow-up or a full run. Runner auto uses Claude unless the owner says
+  Claude is low, in his words or with `"claude_budget": "low"` in
+  `~/.config/harness-kit/machine.json`, or Claude returns a rate or usage
+  limit; then Codex, through `super-outer review run`, in a throwaway copy
+  with the answer read from a file. Seats run on Sonnet 5.5 for T0-T1 changes
+  and Opus 5.5 for T2-T3 and protected ones. A follow-up run tests only the
+  surfaces the change touched, from the project's
+  `.engineering/super-outer/review-surfaces.json`, re-checks the earlier
+  findings there and reports the rest as carried, not re-tested; the run is
+  full when shared core or the map changes, a changed path has no surface, or
+  three follow-ups have passed. `super-outer review record` writes one line
+  per run to the review ledger on this computer, naming the runner and the
+  model; machine problems go to a separate environment record and a run they
+  stopped is marked environment-blocked. `super-outer review escaped` records
+  a problem a run missed, and `super-outer review ledger` lists every finding
+  with its latest status.
+- Grading the checks: `super-outer review grade` replays the owner's answer
+  keys, real past misses kept only on this computer under
+  `~/.local/share/super-outer/answer-keys/`, and reports for each check how
+  many it caught in its raw findings, after verification and in its final
+  report, and where each missed one was lost. Clean merged changes are graded
+  too: an important finding on one counts as over-flagging. It reads and
+  prints only; tests use invented keys.
+- Repository files: `super-outer repo-files draft` writes, only where missing,
+  a project's `.claude/skills/verify/SKILL.md` (how to start and drive it for
+  real, the evidence to report, five clean runs in a row), `REVIEW.md` (what
+  Important means, at most five Nits, triggered checks), the pull-request
+  rules in `.claude/skills/steward/SKILL.md` and `CLAUDE.md`. It never
+  overwrites a file. `super-outer repo-files triggers` matches a change against
+  the `REVIEW.md` triggers read from the main branch.
+- Test obligations: `super-outer approach check` names a differential test for
+  an overhaul, migration, rewrite, port or upgrade (asked for, or seen as a
+  major version in the change), a property test for each promise that must
+  hold for every input, and the boundary tests listed on the main branch,
+  which a change may not edit.
+- How work was verified: `super-outer stamp` says how the work as it is now
+  was verified, from the checks run through `super-outer test`, or "Verified:
+  none". New gates (an edited boundary test, unverified work) start in observe
+  mode: they note what they would have stopped and stop nothing until the main
+  branch turns them on.
+- Releases: `super-outer release check` sees a major version in the project or
+  a direct dependency and adds the CI overhaul to the release record as a
+  required step.
+- Even glasses apps: `build-even-glasses-app` holds the rules for Even Hub
+  plugins, their phone page, dashboard widgets and an Android helper, learned on
+  real G2 glasses. It works beside Even's own `everything-evenhub` skills.
+  Uploading, promoting, installing on the owner's phone and deleting each wait
+  for the owner's go-ahead.
+- Mac clean-up: `clean-up-mac` scans a Mac for the clutter coding agents leave,
+  removes only what is rebuildable, verified as copied, or approved, and logs a
+  restore step for each change. Its optional daily schedule starts in
+  report-only mode.
+- Jira work: `manage-jira-work` captures ideas, shapes them into journeys and
+  developer-ready issues, follows existing issues through rework and
+  production, and plans delivery dates from verified events. The Jira site, its
+  projects and its field IDs are private to the workspace: the skill reads them
+  from `~/.local/share/super-outer/private/manage-jira-work.md`, and the
+  delivery-date planner from `jira-delivery-profile.json` beside it. Without
+  the profile the planner refuses every packet.
 - Compatibility: `/outer <task>` continues to route to Super-outer after
   promotion.
 
@@ -312,8 +389,7 @@ were refused and nothing was sent, and `local` means the caller decides.
 Promotion makes Super-outer the only active OUTER version. Existing OUTER 2.1
 and v3 files are moved out of Claude and Codex discovery into separate hashed
 archives under `~/.super-outer/legacy-archives/`; their hooks and global v3
-instructions are deactivated, not deleted. The GitHub install installs into
-Cursor as well and includes Cursor's files in rollback.
+instructions are deactivated, not deleted.
 
 ## Installing
 
@@ -324,10 +400,12 @@ npm run install:github -- --ref <branch-or-tag>
 ```
 
 or `super-outer install --ref <branch-or-tag>`. The installer resolves the
-branch to one commit, requires the five required checks on that commit
-(quality on macOS and Ubuntu, Node.js 24, hosts on macOS and Ubuntu),
+branch to one commit, requires the required checks on that commit (the
+quick Required checks, the full suite on macOS and Ubuntu, and the hosts
+proof on both; a branch other than the default starts the full ones with
+`gh workflow run CI --ref <branch> -f lane=release`),
 downloads the bundle that run built, checks it against its manifest before
-running any of it, installs into Claude Code, Codex and Cursor where present,
+running any of it, installs into Claude Code and Codex where present,
 runs doctor, and saves a receipt at `~/.super-outer/install-receipt.json`.
 `npm run setup` refuses when run by hand unless given `--from-local-dev` or a
 throwaway `--home`; those are for development and are recorded as such.
@@ -350,7 +428,7 @@ super-outer doctor --json     # the detail
 
 Doctor says, in plain English, whether the hooks would run on this machine.
 Its first line is the one-line result. For each host present (Claude Code,
-Codex, Cursor) it reads the profile in use and the project, which plugin is
+Codex) it reads the profile in use and the project, which plugin is
 registered and whether it is switched on, the exact command each hook event
 runs and its event argument, whether that command's runtime and hook file
 exist, and whether anything is registered twice. It runs the installed hook
@@ -368,8 +446,7 @@ It names the proof it has and never calls a weaker proof by a stronger name:
 | starts | The host itself started, with no key, and ran the installed hooks (`--starts`) |
 | running | A fresh, ordinary material prompt came back with the route receipt in that host's own context, and a typo stayed quiet (`--live`) |
 
-Cursor cannot be started headless from here, so it is reported at
-"configured". `--starts` skips a signed-in Codex profile, because starting it
+`--starts` skips a signed-in Codex profile, because starting it
 would send a real prompt; `--live` covers that.
 
 Exit codes: 0 when nothing failed and every host is at the strongest level the
@@ -416,7 +493,7 @@ npm run ci:hosts -- --scratch
 ```
 
 A host CLI that is not installed makes that host unproved, never passed. A
-weekly run repeats the proof against the newest host releases and reports
+nightly run repeats the proof against the newest host releases and reports
 drift without blocking a branch.
 
 An isolated host check does not copy your Claude or Codex login. It reports
@@ -447,6 +524,8 @@ OUTER 2.1 and v3 remain recoverable after complete cross-host verification, but
 only the installed Super-outer release remains active.
 
 ## Architecture documentation
+
+These pages live in the repository and do not ship with the installed plugin.
 
 Start with the [C5 views](architecture/index.md), the [operating constraints](architecture/decisions/0002-operating-constraints.md) and the [C5 convention](architecture/CONVENTION.md). Read the constraints before you change ownership, retries, authentication or service boundaries.
 

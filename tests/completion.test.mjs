@@ -7,6 +7,7 @@ import path from "node:path";
 import test from "node:test";
 
 import { completionContractDigest, evaluateCompletion, validateCompletionContract } from "../src/completion.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const NOW = "2026-09-12T10:00:00.000Z";
 const LEVELS = ["source", "ci", "package", "installation", "host-discovery", "runtime", "journey", "intent-conformance", "owner-acceptance", "scheduled", "published", "publication-verified"];
@@ -20,7 +21,7 @@ const json = (root, filename, value) => write(root, filename, `${JSON.stringify(
 const hashFile = (root, filename) => digest(fs.readFileSync(path.join(root, filename)));
 
 const fixture = (t, levels = ["journey"]) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-completion-"));
+  const root = tempDir("super-outer-completion-");
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const contract = {
     schema_version: "1.0.0",
@@ -569,7 +570,7 @@ test("absolute paths, traversal and platform-specific path escapes are rejected"
 test("receipt, context and artifact symlinks cannot escape the repository", (t) => {
   for (const kind of ["receipt", "context", "evidence"]) {
     const fx = fixture(t);
-    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-completion-outside-"));
+    const outside = tempDir("super-outer-completion-outside-");
     t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
     const filename = kind === "receipt" ? fx.evidencePath : kind === "context" ? fx.contract.claims[0].context_file : fx.receipt.claims[0].evidence_file;
     const bytes = fs.readFileSync(path.join(fx.root, filename));
@@ -586,7 +587,7 @@ test("symlinked parent directories cannot escape and contained symlinks remain v
   const fx = fixture(t);
   fs.symlinkSync(path.join(fx.root, "proof"), path.join(fx.root, "contained"));
   assert.equal(fx.evaluate({ evidencePath: "contained/completion-receipt.json" }).state, "PROVED");
-  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-completion-directory-"));
+  const outside = tempDir("super-outer-completion-directory-");
   t.after(() => fs.rmSync(outside, { recursive: true, force: true }));
   write(outside, "receipt.json", fs.readFileSync(path.join(fx.root, fx.evidencePath)));
   fs.symlinkSync(outside, path.join(fx.root, "outside"));

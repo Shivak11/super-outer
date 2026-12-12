@@ -5,10 +5,11 @@ import path from "node:path";
 import test from "node:test";
 
 import { answer, listForMilestone, readSuggestions, recentFile, recordCandidate, suggestionsFile } from "../src/suggestions.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
-process.env.SUPER_OUTER_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "so-data-"));
+process.env.SUPER_OUTER_DATA_DIR = tempDir("so-data-");
 const fresh = () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "so-suggest-"));
+  const root = tempDir("so-suggest-");
   fs.mkdirSync(path.join(root, ".git"));
   return root;
 };
@@ -97,7 +98,7 @@ test("recent commands stay outside the project and an ordinary call writes nothi
 });
 
 test("a folder that is not a repository is never written to", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "so-norepo-"));
+  const root = tempDir("so-norepo-");
   for (let i = 0; i < 4; i += 1) recordCandidate({ root, toolName: "Bash", summary: `curl -w '%{time_total}' https://api.example.com/h #${i}` });
   assert.equal(fs.existsSync(path.join(root, ".engineering")), false);
 });

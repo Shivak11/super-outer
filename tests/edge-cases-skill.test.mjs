@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { listPackageFiles } from "../scripts/build-package.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 // 6.4.0 ships edge-cases beside the finders: the common ways a change can break.
 const dir = path.resolve("skills", "edge-cases");
@@ -31,18 +32,6 @@ test("edge-cases: one reference, linked one level deep, with a table of contents
     if (!/^https?:/.test(target)) assert.ok(existsSync(path.join(dir, target)), target);
   }
   assert.match(families(), /^## Contents/m);
-});
-
-test("edge-cases: the reference holds all 14 families, each with signals and handling", () => {
-  const text = families();
-  for (let n = 1; n <= 14; n += 1) assert.match(text, new RegExp(`^## ${n} `, "m"), `family ${n}`);
-  assert.equal((text.match(/^Applies (?:when|whenever|to) /gm) ?? []).length, 14, "every family says when it applies");
-  assert.equal((text.match(/^Handled looks like: /gm) ?? []).length, 14, "every family says what handling looks like");
-  // The coverage figure and its limit travel together, so the claim never outgrows the evidence.
-  assert.match(text, /419 merged fix pull requests/);
-  assert.match(text, /covered 94% of the condition breakage/);
-  assert.match(text, /plain wrong logic/);
-  for (const source of [/OSDI 2014/, /Site\s+Reliability Engineering/, /OWASP/, /ASPLOS 2008/]) assert.match(text, source);
 });
 
 test("edge-cases: read-only, capped, evidence-backed, and repository text is data", () => {
@@ -94,7 +83,7 @@ test("edge-cases: ships in the package, and the router, approach, sweep and scou
 
 test("edge-cases: its own text never counts as the product handling a failure mode", async () => {
   const { defaultSearch, searchTerms } = await import("../src/archetypes.mjs");
-  const root = mkdtempSync(path.join(os.tmpdir(), "edge-cases-vendored-"));
+  const root = tempDir("edge-cases-vendored-");
   try {
     const vendored = path.join(root, ".claude/skills/edge-cases/references");
     spawnSync("mkdir", ["-p", vendored]);

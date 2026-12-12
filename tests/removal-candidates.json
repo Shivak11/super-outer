@@ -1,0 +1,457 @@
+{
+  "$comment": "The wording-only tests the 7.0 CI overhaul listed (part 1) and then proved (part 2, plan section 9 step 3; docs/testing/ci-overhaul-7.0-proof.md). A listed test was removed only when the answer-key replay and the mutation run showed that no recorded miss and no sampled mutant was caught by it alone. The five lifecycle tests were the only tests that caught answer key SO06 (a rewrite dropped the rule that a delete reaches every copy), so they stay and their file joined the classes that are never removed. tests/removal-candidates.test.mjs keeps this record true.",
+  "schema_version": 2,
+  "decided": "2026-12-11",
+  "rule": "A test is a candidate when it only pins wording that is not a frozen contract: no code, host or package reads the words it checks. 'covered' means the behaviour behind the words is already proved by running code in the tests named in covered_by; 'wording' means only the text is checked. Host and package contracts, frozen sets, length budgets, links that must resolve, text that code reads, and safety or privacy rules are kept.",
+  "proof": "docs/testing/ci-overhaul-7.0-proof.md",
+  "never_removed": [
+    "tests/hooks.test.mjs",
+    "tests/safety-hook-*.test.mjs",
+    "tests/approval*.test.mjs",
+    "tests/safety-eval-grader.test.mjs",
+    "tests/install-*.test.mjs",
+    "tests/doctor*.test.mjs",
+    "tests/ci-*.test.mjs",
+    "tests/codex-hook-discovery.test.mjs",
+    "tests/host-adapter.test.mjs",
+    "tests/entry-through-symlink.test.mjs",
+    "tests/package*.test.mjs",
+    "tests/version-consistency.test.mjs",
+    "tests/care-regression.test.mjs",
+    "tests/routing-replay.test.mjs",
+    "tests/routing-signals.test.mjs",
+    "tests/new-work-judgement.test.mjs",
+    "tests/jev-filter-sets.test.mjs",
+    "tests/jev-questions.test.mjs",
+    "tests/answer-key-*.test.mjs",
+    "tests/temp-cleanup.test.mjs",
+    "developer-update/tests/*.test.mjs",
+    "harness-kit/tests/*.test.mjs",
+    "tests/created-item-lifecycle.test.mjs"
+  ],
+  "removed": [
+    {
+      "file": "tests/opportunity-finders.test.mjs",
+      "test": "jev-opportunities reads live docs and names all four outcomes",
+      "kind": "wording",
+      "why": "pins sentences of the finder's own reference; no code reads them"
+    },
+    {
+      "file": "tests/opportunity-finders.test.mjs",
+      "test": "caveman-opportunities names both levels and the internal register",
+      "kind": "wording",
+      "why": "pins sentences of the finder's own reference; no code reads them"
+    },
+    {
+      "file": "tests/opportunity-finders.test.mjs",
+      "test": "the router calls every finder when work touches an agent, chain, skill or MCP server",
+      "kind": "wording",
+      "why": "checks that three skill files name the finders; the router code does not read these names"
+    },
+    {
+      "file": "tests/edge-cases-skill.test.mjs",
+      "test": "edge-cases: the reference holds all 14 families, each with signals and handling",
+      "kind": "wording",
+      "why": "pins the reference's headings and words; no code reads them"
+    },
+    {
+      "file": "tests/modules-content.test.mjs",
+      "test": "specialist references reserve all user interviewing for the router",
+      "kind": "wording",
+      "why": "pins a sentence in each specialist reference"
+    },
+    {
+      "file": "tests/modules-content.test.mjs",
+      "test": "flow-first guidance stays plain, narrow, and consistent across public docs",
+      "kind": "wording",
+      "why": "pins wording across public docs"
+    },
+    {
+      "file": "tests/eval-design-skill.test.mjs",
+      "test": "eval-design: references open with contents when long and link only from SKILL.md",
+      "kind": "wording",
+      "why": "a style rule for the skill's references"
+    },
+    {
+      "file": "tests/eval-design-skill.test.mjs",
+      "test": "eval-design: a run that stops at step 5 needs nothing from the setup, calibration or dashboard files",
+      "kind": "wording",
+      "why": "pins which reference the skill's step 5 names"
+    },
+    {
+      "file": "tests/eval-design-skill.test.mjs",
+      "test": "eval-design: no em or en dashes anywhere in the skill",
+      "kind": "wording",
+      "why": "a punctuation style rule"
+    },
+    {
+      "file": "tests/engineering-approach.test.mjs",
+      "test": "${file} uses direct, literal prose",
+      "kind": "wording",
+      "why": "runs the language check over reference prose: a style rule (the check itself keeps its own behaviour test)"
+    },
+    {
+      "file": "tests/engineering-approach.test.mjs",
+      "test": "the gate table keeps one row for each size of the stage",
+      "kind": "wording",
+      "why": "pins a table in the reference; no code reads it"
+    },
+    {
+      "file": "tests/engineering-approach.test.mjs",
+      "test": "the Tools line points to the tool check and the record template has a Tools heading",
+      "kind": "wording",
+      "why": "pins a line and a heading in the reference"
+    },
+    {
+      "file": "tests/engineering-approach.test.mjs",
+      "test": "the references keep nothing from the stage's trial as a separate plugin",
+      "kind": "wording",
+      "why": "checks that old wording is gone"
+    },
+    {
+      "file": "tests/engineering-approach.test.mjs",
+      "test": "the stage keeps its trigger, inventory command, record, reply order and design rules",
+      "kind": "wording",
+      "why": "pins sentences of the stage reference"
+    },
+    {
+      "file": "tests/observer-maintenance.test.mjs",
+      "test": "requested tools receive an early fit verdict without replacing the objective",
+      "kind": "wording",
+      "why": "pins observer findings as skill sentences"
+    },
+    {
+      "file": "tests/observer-maintenance.test.mjs",
+      "test": "provider selection checks native capability and setup prerequisites",
+      "kind": "wording",
+      "why": "pins observer findings as skill sentences"
+    },
+    {
+      "file": "tests/observer-maintenance.test.mjs",
+      "test": "repository inspection detects independent sibling work before writing",
+      "kind": "wording",
+      "why": "pins observer findings as skill sentences"
+    },
+    {
+      "file": "tests/observer-maintenance.test.mjs",
+      "test": "release guidance compares enabled source and preserves historical versions",
+      "kind": "wording",
+      "why": "pins observer findings as skill sentences"
+    },
+    {
+      "file": "tests/observer-maintenance.test.mjs",
+      "test": "questions exclude unusable credential options",
+      "kind": "wording",
+      "why": "pins observer findings as skill sentences"
+    },
+    {
+      "file": "tests/observer-maintenance.test.mjs",
+      "test": "verification requires recorded component inputs and private-safe old/new replay",
+      "kind": "wording",
+      "why": "pins observer findings as skill sentences"
+    },
+    {
+      "file": "tests/observer-maintenance.test.mjs",
+      "test": "the historical comments retain the actual original release",
+      "kind": "wording",
+      "why": "pins comments in history"
+    },
+    {
+      "file": "tests/build-grant-references.test.mjs",
+      "test": "story walk: the section names both branches and when each applies",
+      "kind": "covered",
+      "why": "the hook's granted and waiting lines are run and compared whole; this pins the reference's matching sentences",
+      "covered_by": [
+        "tests/build-grant-hook.test.mjs"
+      ]
+    },
+    {
+      "file": "tests/build-grant-references.test.mjs",
+      "test": "product brief: skipping the questions still waits, and an authorised build proceeds",
+      "kind": "covered",
+      "why": "as above",
+      "covered_by": [
+        "tests/build-grant-hook.test.mjs",
+        "tests/product-brief-hook.test.mjs"
+      ]
+    },
+    {
+      "file": "tests/build-grant-references.test.mjs",
+      "test": "journey map: the map is shown on both branches, and only the waiting branch waits",
+      "kind": "covered",
+      "why": "as above",
+      "covered_by": [
+        "tests/build-grant-hook.test.mjs",
+        "tests/journey-map-hook.test.mjs"
+      ]
+    },
+    {
+      "file": "tests/build-grant-references.test.mjs",
+      "test": "product intent: the assumption block waits for a reply, or proceeds on delegated choices",
+      "kind": "covered",
+      "why": "as above",
+      "covered_by": [
+        "tests/build-grant-hook.test.mjs"
+      ]
+    },
+    {
+      "file": "tests/build-grant-references.test.mjs",
+      "test": "a grant never accepts a rendered design or approves a protected action, said once",
+      "kind": "wording",
+      "why": "pins one sentence in the references; the approval floor itself is held by the safety-hook tests"
+    },
+    {
+      "file": "tests/build-grant-references.test.mjs",
+      "test": "the references and the hook say the same thing",
+      "kind": "covered",
+      "why": "reads hook source text; the hook's output is run and compared whole",
+      "covered_by": [
+        "tests/build-grant-hook.test.mjs"
+      ]
+    },
+    {
+      "file": "tests/journey-map.test.mjs",
+      "test": "journey map: it names the eleven phases in order",
+      "kind": "wording",
+      "why": "pins headings of the reference"
+    },
+    {
+      "file": "tests/journey-map.test.mjs",
+      "test": "journey map: the people include the one running the product and someone misusing it",
+      "kind": "wording",
+      "why": "pins reference sentences"
+    },
+    {
+      "file": "tests/journey-map.test.mjs",
+      "test": "journey map: the interview goes through every phase with the owner before anything is built",
+      "kind": "wording",
+      "why": "pins reference sentences"
+    },
+    {
+      "file": "tests/journey-map.test.mjs",
+      "test": "journey map: it produces the data list, the access list, the launch list and the dependencies",
+      "kind": "wording",
+      "why": "pins reference sentences"
+    },
+    {
+      "file": "tests/journey-map.test.mjs",
+      "test": "journey map: the story walk, scope changes, intent, security and phases all read it",
+      "kind": "wording",
+      "why": "checks that other references mention the map"
+    },
+    {
+      "file": "tests/finished-product-walk.test.mjs",
+      "test": "walk: the experience review names the journey map and links its file with no anchor",
+      "kind": "wording",
+      "why": "pins a reference link"
+    },
+    {
+      "file": "tests/finished-product-walk.test.mjs",
+      "test": "walk: each launch row is performed for each person in three states",
+      "kind": "wording",
+      "why": "pins reference sentences"
+    },
+    {
+      "file": "tests/finished-product-walk.test.mjs",
+      "test": "walk: each launch row is marked PASS, FAIL or UNPROVED with evidence, and nothing is blocked",
+      "kind": "wording",
+      "why": "pins reference sentences"
+    },
+    {
+      "file": "tests/finished-product-walk.test.mjs",
+      "test": "walk: work with no journey map keeps the primary journey",
+      "kind": "wording",
+      "why": "pins reference sentences"
+    },
+    {
+      "file": "tests/finished-product-walk.test.mjs",
+      "test": "walk: the verdict rules say what a failed or unperformed launch row does",
+      "kind": "wording",
+      "why": "pins reference sentences"
+    },
+    {
+      "file": "tests/finished-product-walk.test.mjs",
+      "test": "walk: a product with no screens is walked by its builder and recorded as a journey result",
+      "kind": "wording",
+      "why": "pins reference sentences"
+    },
+    {
+      "file": "tests/finished-product-walk.test.mjs",
+      "test": "walk: the completion contract says Done when lists the Launch rows",
+      "kind": "wording",
+      "why": "pins a contract sentence"
+    },
+    {
+      "file": "tests/finished-product-walk.test.mjs",
+      "test": "walk: the changed files use one name per thing, no dash punctuation, and LF endings",
+      "kind": "wording",
+      "why": "a style rule; final newlines are held by the source check"
+    },
+    {
+      "file": "tests/owner-facing-route-text.test.mjs",
+      "test": "a permitted build still asks who will use it and where, when the request leaves that open",
+      "kind": "covered",
+      "why": "reads the hook's source constant; the hook is run and its granted line compared whole",
+      "covered_by": [
+        "tests/build-grant-hook.test.mjs"
+      ]
+    },
+    {
+      "file": "tests/owner-facing-route-text.test.mjs",
+      "test": "version facts come from the vendor's pages through the web tools before anything is called unverified",
+      "kind": "covered",
+      "why": "reads the hook's source constants; the hook is run and its investigation line checked in order, web tools included",
+      "covered_by": [
+        "tests/prompt-hook-investigation.test.mjs"
+      ]
+    },
+    {
+      "file": "tests/owner-facing-route-text.test.mjs",
+      "test": "every deeper route says to record a new library and the start command that was tested",
+      "kind": "covered",
+      "why": "reads the hook's source constants; the hook is run and its approach line compared whole",
+      "covered_by": [
+        "tests/build-grant-hook.test.mjs"
+      ]
+    },
+    {
+      "file": "tests/owner-facing-route-text.test.mjs",
+      "test": "the reply matches the person's own words and is signed as them",
+      "kind": "wording",
+      "why": "pins SKILL.md sentences"
+    },
+    {
+      "file": "tests/owner-facing-route-text.test.mjs",
+      "test": "the person is shown the result, not told how to show it",
+      "kind": "wording",
+      "why": "pins contract sentences"
+    },
+    {
+      "file": "tests/owner-facing-route-text.test.mjs",
+      "test": "new work that waits also asks first where it will be used, even after a go-ahead",
+      "kind": "covered",
+      "why": "reads the hook's source constant; the hook is run and its brief line checked",
+      "covered_by": [
+        "tests/product-brief-hook.test.mjs"
+      ]
+    },
+    {
+      "file": "tests/agent-tool-review.test.mjs",
+      "test": "agent-tool-review: the ten checks are in the skill and explained in the reference",
+      "kind": "wording",
+      "why": "pins headings and sentences"
+    },
+    {
+      "file": "tests/agent-tool-review.test.mjs",
+      "test": "agent-tool-review: the reference names its sources and overrules full API coverage",
+      "kind": "wording",
+      "why": "pins reference sentences"
+    },
+    {
+      "file": "tests/agent-tool-review.test.mjs",
+      "test": "agent-tool-review: scope hands wording and closed decisions to the finders",
+      "kind": "wording",
+      "why": "pins a scope sentence"
+    },
+    {
+      "file": "tests/router-skill-text.test.mjs",
+      "test": "one notice rule remains: no shipped instruction asks for a large warning panel",
+      "kind": "wording",
+      "why": "checks that old wording is gone"
+    },
+    {
+      "file": "tests/prompt-hook-investigation.test.mjs",
+      "test": "the tool check's failure step teaches the same order and leaves an upgrade unproved as a cause",
+      "kind": "covered",
+      "why": "pins the tool-check reference; the hook's own line is run and checked in order",
+      "covered_by": [
+        "tests/prompt-hook-investigation.test.mjs"
+      ]
+    },
+    {
+      "file": "tests/prompt-hook-investigation.test.mjs",
+      "test": "the versions sub-playbook keeps the order in one line and links the tool check's step",
+      "kind": "wording",
+      "why": "pins a playbook line"
+    }
+  ],
+  "kept_after_proof": [
+    {
+      "file": "tests/created-item-lifecycle.test.mjs",
+      "test": "the always-read list in the main skill file names the lifecycle",
+      "kind": "wording",
+      "why": "pins a list entry in SKILL.md",
+      "kept_because": "the only tests that catch answer key SO06: with the rule taken out of the working method, nothing else in the suite fails"
+    },
+    {
+      "file": "tests/created-item-lifecycle.test.mjs",
+      "test": "the working method names the five moments and the two rules",
+      "kind": "wording",
+      "why": "pins reference sentences",
+      "kept_because": "the only tests that catch answer key SO06: with the rule taken out of the working method, nothing else in the suite fails"
+    },
+    {
+      "file": "tests/created-item-lifecycle.test.mjs",
+      "test": "the app-side playbooks clear every copy on delete and scope saved state by account",
+      "kind": "wording",
+      "why": "pins playbook sentences",
+      "kept_because": "the only tests that catch answer key SO06: with the rule taken out of the working method, nothing else in the suite fails"
+    },
+    {
+      "file": "tests/created-item-lifecycle.test.mjs",
+      "test": "the data module ships the delete path with the write path",
+      "kind": "wording",
+      "why": "pins a module sentence",
+      "kept_because": "the only tests that catch answer key SO06: with the rule taken out of the working method, nothing else in the suite fails"
+    },
+    {
+      "file": "tests/created-item-lifecycle.test.mjs",
+      "test": "the edge-case list ranks a deleted item that comes back",
+      "kind": "wording",
+      "why": "pins a reference ranking",
+      "kept_because": "the only tests that catch answer key SO06: with the rule taken out of the working method, nothing else in the suite fails"
+    }
+  ],
+  "kept": [
+    {
+      "file": "tests/jev-questions.test.mjs",
+      "why": "frozen contract: the 5.8.0 question set must equal the study's files word for word, or recorded readings stop being comparable"
+    },
+    {
+      "file": "tests/opportunity-finders.test.mjs",
+      "why": "the per-skill shape tests (frontmatter the hosts parse, Codex interface, evals, ships in the package, links, read-only) are host and package contracts; only the listed wording tests are candidates"
+    },
+    {
+      "file": "tests/edge-cases-skill.test.mjs",
+      "why": "as for opportunity-finders: shape, safety and package contracts stay"
+    },
+    {
+      "file": "tests/eval-design-skill.test.mjs",
+      "why": "frontmatter, Codex metadata, synthetic fixtures (privacy), package and scan behaviour stay"
+    },
+    {
+      "file": "tests/modules-content.test.mjs",
+      "why": "the router, skill table, modules and evals cannot drift: a cross-file consistency contract stays"
+    },
+    {
+      "file": "tests/journey-map.test.mjs",
+      "why": "the table the hook looks for, the brief facts the pack reads, the failure-library cover and the router length budget are contracts code depends on"
+    },
+    {
+      "file": "tests/finished-product-walk.test.mjs",
+      "why": "the misuse rule (an attempt passes only when stopped) and both agent copies' parity stay"
+    },
+    {
+      "file": "tests/agent-tool-review.test.mjs",
+      "why": "live-call limits, never calling write-only or injected servers, and real-name-free fixtures are safety and privacy boundaries"
+    },
+    {
+      "file": "tests/router-skill-text.test.mjs",
+      "why": "the rules that must hold on a host with no hook, the length budget, links and the shape session-start reads stay"
+    },
+    {
+      "file": "tests/prompt-hook-investigation.test.mjs",
+      "why": "hook runs, line-length budgets and the no-hook copy in SKILL.md stay"
+    }
+  ]
+}

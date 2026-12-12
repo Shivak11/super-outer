@@ -19,7 +19,7 @@ import { SCRATCH_COMMIT } from "./scratch-bundle.mjs";
 
 const [artifactDirectory, home, cut = "none"] = process.argv.slice(2);
 const github = fakeGh({ commit: SCRATCH_COMMIT, artifactDirectory });
-const saying = doctorSaying({ claude: "running", codex: "running", cursor: "configured" });
+const saying = doctorSaying({ claude: "running", codex: "running" });
 const result = await installFromGitHub({
   ref: github.ref,
   home,

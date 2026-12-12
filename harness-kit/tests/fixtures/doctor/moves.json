@@ -1,0 +1,44 @@
+{
+  "$comment": "Invented move list for the doctor tests, in the shape of harness-kit/moves.json. demo receives gamma from donor and alpha from the retired old-demo; it gives leaving to other and retires old-tool.",
+  "version": "1.0.0",
+  "retired_plugins": ["old-demo"],
+  "uninstall_scope": {
+    "host_skill_folders": ["~/.claude/skills", "~/.agents/skills", "~/.codex/skills"],
+    "plugin_caches": ["~/.claude/plugins/cache", "~/.codex/plugins/cache"],
+    "known_collisions": [
+      { "name": "old-gamma", "entry": "donor.gamma", "served_by": "elsewhere", "hosts": ["claude", "codex"], "note": "The invented elsewhere plugin serves its own old-gamma skill from its plugin cache; doctor never flags it." }
+    ]
+  },
+  "entries": [
+    {
+      "id": "donor.gamma", "skill": "gamma", "action": "move",
+      "source": { "plugin": "donor", "path": "skills/gamma", "skill_md": "skills/gamma/SKILL.md" },
+      "target": { "plugin": "demo", "name": "gamma", "path_in_target_repo": "skills/gamma", "route_only": false },
+      "uninstall_names": ["gamma", "old-gamma"]
+    },
+    {
+      "id": "demo.leaving", "skill": "leaving", "action": "move",
+      "source": { "plugin": "demo", "path": "skills/leaving", "skill_md": "skills/leaving/SKILL.md" },
+      "target": { "plugin": "other", "name": "leaving", "path_in_target_repo": "skills/leaving", "route_only": false },
+      "uninstall_names": ["leaving"]
+    },
+    {
+      "id": "demo.old-tool", "skill": "old-tool", "action": "retire",
+      "source": { "plugin": "demo", "path": "skills/old-tool", "skill_md": "skills/old-tool/SKILL.md" },
+      "target": null,
+      "uninstall_names": ["old-tool"]
+    },
+    {
+      "id": "old-demo.alpha", "skill": "alpha", "action": "merge",
+      "source": { "plugin": "old-demo", "path": "skills/alpha", "skill_md": "skills/alpha/SKILL.md" },
+      "target": { "plugin": "demo", "name": "alpha", "path_in_target_repo": "skills/alpha", "route_only": false },
+      "uninstall_names": ["old-alpha"]
+    },
+    {
+      "id": "demo.alpha", "skill": "alpha", "action": "stay",
+      "source": { "plugin": "demo", "path": "skills/alpha", "skill_md": "skills/alpha/SKILL.md" },
+      "target": { "plugin": "demo", "name": "alpha", "path_in_target_repo": "skills/alpha", "route_only": false },
+      "uninstall_names": ["alpha"]
+    }
+  ]
+}

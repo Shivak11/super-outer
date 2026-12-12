@@ -11,9 +11,10 @@ import {
   describeProofState,
 } from "../src/proof.mjs";
 import { recordObligation, readObligations, markObligationProved } from "../src/sequencing.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const repoWith = (obligations = 1) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "so-proof-"));
+  const root = tempDir("so-proof-");
   for (let index = 0; index < obligations; index += 1) {
     recordObligation(root, {
       id: `capture:durability-${index}`,

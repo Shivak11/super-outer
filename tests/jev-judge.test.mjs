@@ -14,7 +14,9 @@ import { readAnswers } from "../src/jev/reading.mjs";
 import { readRecord, recordDir } from "../src/jev/record.mjs";
 import { looksSecret } from "../src/jev/prompt-filter.mjs";
 import { routeTask } from "../src/router.mjs";
+import { cpuMs, cpuMsAsync } from "./helpers/cpu-time.mjs";
 import { answerFixture, json, refuseRemoteFetch, startServer } from "./helpers/jev-server.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 refuseRemoteFetch();
 
@@ -30,7 +32,7 @@ const ORDINARY = "design the empty state screen for first-time users";
 const OPENROUTER_64 = ["sk-or-v1-", "0123456789abcdef".repeat(4)].join("");
 
 const temporary = (t, prefix) => {
-  const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+  const directory = fs.realpathSync(tempDir(prefix));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   return directory;
 };
@@ -114,7 +116,7 @@ test("an angle bracket that is not a listed tag is not host markup", () => {
 
 test("a slash command is text that starts with a slash and a letter", () => {
   for (const text of ["/model", "/super-outer:outer design the screen", "  /clear"]) assert.equal(isSlashCommand(text), true, text);
-  for (const text of ["build the /api/v1 route", "/ 2 is a fraction", "/1 thing", "// a comment", "/Users/someone/app add a settings page", ORDINARY]) assert.equal(isSlashCommand(text), false, text);
+  for (const text of ["build the /api/v1 route", "/ 2 is a fraction", "/1 thing", "// a comment", "/Users/owner/app add a settings page", ORDINARY]) assert.equal(isSlashCommand(text), false, text);
 });
 
 // --------------------------------------------------------------- a used reading
@@ -255,10 +257,10 @@ test("a request longer than 50,000 characters is not sent, and the length is che
   assert.deepEqual([result.status, result.reason], ["skipped", "too_long"]);
   // A two-megabyte prompt shaped to be slow to scan comes back at once.
   const hostile = "eyJabcdefghij-".repeat(150000);
-  const started = performance.now();
-  const huge = await judge(hostile, { route: routeTask({ description: ORDINARY }) });
+  // Computing time, not wall time: a loaded machine makes the wall clock wait (helpers/cpu-time.mjs).
+  const { ms, value: huge } = await cpuMsAsync(() => judge(hostile, { route: routeTask({ description: ORDINARY }) }));
   assert.equal(huge.reason, "too_long");
-  assert.ok(performance.now() - started < 1000, `took ${Math.round(performance.now() - started)} ms`);
+  assert.ok(ms < 1000, `took ${Math.round(ms)} ms of computing`);
   assert.equal(server.requests.length, 0);
   assert.equal((await judge(ORDINARY)).status, "used");
   assert.equal(server.requests.length, 1);
@@ -576,9 +578,8 @@ test("each credential word with each separator, repeated to the maximum length, 
     for (const separator of separators) {
       const unit = `${word}${separator}`;
       const typed = `build the new settings screen for the billing app ${unit.repeat(Math.floor((PROMPT_LIMITS.maximumCharacters - 60) / unit.length))}`;
-      const started = performance.now();
-      await judge(typed);
-      const took = performance.now() - started;
+      // Computing time, not wall time: a loaded machine makes the wall clock wait (helpers/cpu-time.mjs).
+      const { ms: took } = await cpuMsAsync(() => judge(typed));
       if (took >= 500) slow.push(`${JSON.stringify(unit)}: ${Math.round(took)} ms`);
     }
   }
@@ -591,9 +592,7 @@ test("the filter alone checks 50,000 characters of each credential word and sepa
   // so a slow pattern there shows up here.
   for (const unit of ["pin:", "cred:", "seed:", "login:", "pass ", "token=", "code ", "key:", "p@ss", "4111 ", "sign in /", "seed+", "login+"]) {
     const text = unit.repeat(Math.floor(50000 / unit.length));
-    const started = performance.now();
-    looksSecret(text);
-    const took = performance.now() - started;
+    const took = cpuMs(() => looksSecret(text));
     if (took >= 500) slow.push(`${JSON.stringify(unit)}: ${Math.round(took)} ms`);
   }
   assert.deepEqual(slow, []);

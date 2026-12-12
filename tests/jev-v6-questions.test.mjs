@@ -87,7 +87,7 @@ test("diagram kinds: a confident Jev answer decides, and one-problem is never dr
   assert.equal(off.source, "local");
 });
 
-test("diagram kinds: unclear locally and no confident Jev answer means one question to Shiva", () => {
+test("diagram kinds: unclear locally and no confident Jev answer means one question to the owner", () => {
   const off = decideV6({ kind: "diagram-kinds", local: { unclear: true } });
   assert.equal(off.ask, true);
   assert.equal(off.decided, null);

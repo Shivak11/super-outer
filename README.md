@@ -2,9 +2,9 @@
   <img src="docs/assets/banner.png" alt="Super-outer. Outcome, Unacceptable, Trade-offs, Evidence, Recovery. Plain-English engineering for builders who do not write code." width="100%">
 </p>
 
-<p align="center">MIT licence · Claude Code, Codex and Cursor</p>
+<p align="center">MIT licence · Claude Code and Codex</p>
 
-Version: `6.11.0`. Platform support is macOS and Linux. Windows is unsupported.
+Version: `7.0.0`. Platform support is macOS and Linux. Windows is unsupported.
 
 > **About this text.** This README follows the writing rules of ASD-STE100
 > Simplified Technical English. Sentences are short and use the active voice.
@@ -101,9 +101,17 @@ npm run install:github -- --ref main
 7. Run `npm run setup:rollback` to restore every file that the install changed.
 
 The installer refuses a branch whose checks did not all pass. It installs the
-exact package that those checks tested. It also installs the optional learning
-skills for both hosts. To install only the main plugin, add
-`--components none`.
+exact package that those checks tested. The `main` branch runs all the checks.
+Another branch runs only the quick checks, so start its full checks before you
+install from it:
+
+```sh
+gh workflow run CI --ref <branch> -f lane=release
+```
+
+This release has no optional part. The learning skills of earlier releases
+retired in 7.0, and the installer removes the copy that an earlier release
+installed.
 
 ### Claude Code only, from the plugin marketplace
 
@@ -117,9 +125,8 @@ Type these two commands in Claude Code:
 Then restart Claude Code. This route installs the plugin, its hook and its
 skills. It does not change `~/.claude/CLAUDE.md`.
 
-### Cursor
-
-Run `npm run install:cursor` in the cloned folder. Then restart Cursor.
+Cursor is not supported from 7.0. [docs/installation.md](docs/installation.md)
+tells you how to remove an older copy.
 
 ## First use
 
@@ -140,7 +147,7 @@ question at most and uses made-up data in a scratch folder.
 
 ## Companion skills
 
-Seven skills ship with Super-outer.
+Fourteen skills ship with Super-outer.
 
 | Skill | What it does |
 |---|---|
@@ -151,8 +158,36 @@ Seven skills ship with Super-outer.
 | `agent-tool-review` | Checks an MCP server, or the tools of an app's own agent, as an agent meets them. |
 | `gearbox` | Notices when the agent keeps hitting the same failing test, and gets a second view from the other agent. |
 | `eval-design` | Finds what an AI product must evaluate. It sets up the evals in Langfuse and checks each judge against your labels. It runs only when you ask. |
+| `break-the-service` | Plays the one sharp, difficult user who is most likely to break your service. It works on a safe copy, never on production, and records what breaks. |
+| `test-with-a-user-cabinet` | Gives your app to four to seven realistic users on a safe copy. It ranks what confused or stopped them, fixes it and tries again, for up to three rounds. |
+| `build-even-glasses-app` | Builds and releases apps for Even Realities G2 glasses. |
+| `clean-up-mac` | Frees space and memory on a Mac used for coding with agents, without losing work. |
+| `manage-jira-work` | Turns product ideas into user journeys and developer-ready Jira work. It follows issues through rework and release. Your Jira site and projects stay in a private note on your computer. |
+| `harness-fit` | Checks whether a plugin's prompts and hooks still fit the current models, and plans how to measure each proposed cut. |
+| `taste-fit` | Learns from your own verdicts on what you were shown, case by case. |
 
 The first five are read-only. They change nothing until you approve an item.
+The breaker and the cabinet run on Claude Code or on Codex. After a small
+change, they test again only the parts that changed. Every finding goes into
+one review ledger on your computer. They are for software only.
+
+## Checks that fit the change
+
+From 7.0, every change gets a review tier from what it touches.
+
+| Tier | Kind of change | Example |
+|---|---|---|
+| T0 | A tidy: wording, style, a rename, a setting or docs | "Make the login button bigger" |
+| T1 | A fix or a follow-up | "The total is wrong after a refund" |
+| T2 | New behaviour | "Let people save a draft" |
+| T3 | A release, an overhaul or a protected action | "Add Google sign-in to my app" |
+
+The tier decides the reviews, the walk and the proof. Sign-in, access,
+payments, private data, destructive data changes, safety hooks, and install and
+CI paths are always T3. Run `super-outer ladder` to read the tier of a change.
+
+A request that is not about software, such as a post, a slide deck or a
+course, gets no route. Super-outer stays out of the way.
 
 ## When the agent is stuck: the gearbox
 
@@ -217,7 +252,7 @@ Views 1 and 2 show release 6.9.0. Views 3, 4 and 5 show release 6.6.0; the
 parts that they show did not change after that release, and view 5 lists what
 the 6.6.0 release proved. Each view has an SVG source and a PNG copy. The
 picture in [docs/diagrams/](docs/diagrams/super-outer-architecture.png) shows
-every part at release 6.11.0.
+every part at release 7.0.0.
 
 | View | Shows |
 |---|---|
@@ -249,6 +284,11 @@ use it yourself. It runs with your own sign-in to Claude or ChatGPT. Super-outer
 does not send the project anywhere else. It keeps a private history of test
 runs and consultations in `~/.local/share/super-outer/gearbox/`, without code,
 prompts or file contents.
+
+The breaker and the cabinet keep their findings in a review ledger on your
+computer, in `~/.local/share/super-outer/reviews/`. `super-outer doctor` asks
+GitHub whether a newer version passed its checks. It sends nothing about your
+projects.
 
 ## Licence
 

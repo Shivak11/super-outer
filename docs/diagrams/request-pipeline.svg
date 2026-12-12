@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1440" width="1440" height="1440" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc" data-diagram="pipeline">
 <title id="title">How Super-outer handles one request</title>
 <desc id="desc">The prompt hook keeps only the words the owner typed and chooses a depth, a question allowance and the specialists, with an optional second reading from Jev. The coding agent, following the router skill, reads the project's rules, runs the chosen specialist reviews, turns their findings into plain decisions, maps the journey for new work, plans and builds it, walks the launch steps, and keeps each kind of proof separate. Before an extremely critical action, the owner types one approval phrase that the hook checks.</desc>
-<metadata id="diagram-facts">{"depths":["SMALL_SAFE","QUICK","FOCUSED","FULL","CRITICAL"],"questionAllowance":{"SMALL_SAFE":0,"QUICK":2,"FOCUSED":4,"FULL":7,"CRITICAL":7},"knownBuildAllowance":12,"jevCharacters":1500,"moduleCount":12,"approachDepths":["FOCUSED","FULL","CRITICAL"],"approachLines":["See","Stop","Shape","Tools"],"proofKinds":["source","CI","package","installation","user journey"],"approvalPhrase":"APPROVE SUPER-OUTER","approvalMinutes":15,"approvalUses":1}</metadata>
+<metadata id="diagram-facts">{"depths":["SMALL_SAFE","QUICK","FOCUSED","FULL","CRITICAL"],"questionAllowance":{"SMALL_SAFE":0,"QUICK":2,"FOCUSED":4,"FULL":7,"CRITICAL":7},"jevCharacters":1500,"moduleCount":12,"approachDepths":["FOCUSED","FULL","CRITICAL"],"approachLines":["See","Stop","Shape","Tools"],"proofKinds":["source","CI","package","installation","user journey"],"approvalPhrase":"APPROVE SUPER-OUTER","approvalMinutes":15,"approvalUses":1}</metadata>
 <defs>
 <marker id="a-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1971C2"/></marker>
 <marker id="a-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#E8590C"/></marker>
@@ -41,7 +41,7 @@
 <text x="1144" y="302" font-size="16" fill="#344054">path, never lowers depth.</text>
 <text x="1144" y="324" font-size="16" fill="#344054">Skipped when Jev is off.</text>
 <text x="50" y="378" font-size="17" fill="#1F2937">Depths: SMALL_SAFE, QUICK, FOCUSED, FULL and CRITICAL. Questions allowed: none for SMALL_SAFE, 2 for QUICK, 4 for FOCUSED,</text>
-<text x="50" y="404" font-size="17" fill="#1F2937">7 for FULL and CRITICAL, and up to 12 when the request matches a known kind of build, such as sign-in.</text>
+<text x="50" y="404" font-size="17" fill="#1F2937">7 for FULL and CRITICAL. A known kind of build, such as sign-in, adds its failure modes, not questions.</text>
 <rect x="30" y="470" width="1380" height="630" rx="16" fill="#EDF2FF" stroke="#4263EB" stroke-width="2.5"/>
 <text x="50" y="504" font-size="25" font-weight="800" fill="#364FC7">Done by the coding agent, following the router skill</text>
 <rect x="1130" y="526" width="260" height="150" rx="10" fill="#FFFFFF" stroke="#6741D9" stroke-width="2"/>

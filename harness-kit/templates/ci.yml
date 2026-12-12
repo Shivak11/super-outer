@@ -1,0 +1,144 @@
+# Lean CI template (harness-kit DESIGN.md §10.3). Copy to .github/workflows/ci.yml
+# and replace the placeholders:
+#   <KIT>     <plugin_root>/harness-kit/bin/kit.mjs   (e.g. harness-kit/bin/kit.mjs, shva/harness-kit/bin/kit.mjs)
+#   <CONFIG>  <plugin_root>/kit.config.json
+# The host CLI releases come from ci/host-versions.json at run time (kit host-versions --npm):
+# that file is the one place a repo pins Claude Code and Codex, so this template holds no copy.
+# Job names must match the config's ci.required_jobs and ci.lanes (Required,
+# Release (macos-latest), Release (ubuntu-latest)). Lanes:
+#   Required  every push, pull request and dispatch: kit copy check, lint, and the
+#             tests for the changed area (kit ci-plan), budget lanes.required.budget_minutes
+#   Release   default branch, tags, or dispatch with lane=release: full suite, then an
+#             install into real pinned host CLIs in a throwaway home on both systems
+#   Trigger   keyed, not required: public corpus of invented prompts, this plugin alone
+#   Nightly   not required: host drift, long runs, upstream kit manifest
+# Each lane writes "<Lane>: 3m12s of 5m" to the step summary; over budget warns in
+# observe mode and fails in enforce mode (ci.budget_mode).
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      lane: { description: "Extra lane to run", type: choice, options: [release, nightly], default: release }
+  schedule:
+    - cron: "17 21 * * *"          # nightly, 02:47 IST
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  KIT: <KIT>
+  KIT_CONFIG: <CONFIG>
+  HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  required:
+    name: Required
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ env.HEAD_SHA }}", fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: 22, package-manager-cache: false }
+      - name: Kit copy is identical
+        run: node "$KIT" check-copy --config "$KIT_CONFIG"
+      - name: Lint and the tests for the changed area
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node "$KIT" ci-plan --config "$KIT_CONFIG" --base "$BASE_SHA" --head "$HEAD_SHA" --run required
+
+  release:
+    name: Release (${{ matrix.os }})
+    if: >-
+      (github.event_name == 'push' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/')))
+      || (github.event_name == 'workflow_dispatch' && inputs.lane == 'release')
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-latest, ubuntu-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ env.HEAD_SHA }}", fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: 22, package-manager-cache: false }
+      - name: Kit copy is identical
+        run: node "$KIT" check-copy --config "$KIT_CONFIG"
+      - name: Full suite
+        run: node "$KIT" ci-plan --config "$KIT_CONFIG" --run release
+      # The assignment fails the step when the pins are missing, so npm never runs with no package named.
+      - name: Install the pinned host CLIs (ci/host-versions.json)
+        run: |
+          pins="$(node "$KIT" host-versions --config "$KIT_CONFIG" --npm)"
+          npm install --global $pins
+      - name: Install into real hosts in a throwaway home and prove they load it
+        run: node "$KIT" install --config "$KIT_CONFIG" --local-build . --home "$RUNNER_TEMP/home" --check starts --json > host-proof.json
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "host-proof-${{ matrix.os }}", path: host-proof.json, if-no-files-found: ignore }
+
+  keyed-gate:
+    name: Keyed lane gate
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/'))
+    runs-on: ubuntu-latest
+    outputs: { present: "${{ steps.keys.outputs.present }}" }
+    steps:
+      - id: keys
+        env:
+          HAS_ANTHROPIC: ${{ secrets.KIT_CI_ANTHROPIC_API_KEY != '' }}
+          HAS_OPENAI: ${{ secrets.KIT_CI_OPENAI_API_KEY != '' }}
+        run: |
+          if [ "$HAS_ANTHROPIC" = "true" ] || [ "$HAS_OPENAI" = "true" ]; then echo "present=true" >> "$GITHUB_OUTPUT"
+          else echo "present=false" >> "$GITHUB_OUTPUT"; echo "Trigger test: SKIPPED, no keys. This is not a pass." >> "$GITHUB_STEP_SUMMARY"; fi
+
+  trigger:
+    name: Trigger test (keyed, not required)
+    needs: keyed-gate
+    if: needs.keyed-gate.outputs.present == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ env.HEAD_SHA }}", persist-credentials: false }
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: 22, package-manager-cache: false }
+      # The assignment fails the step when the pins are missing, so npm never runs with no package named.
+      - name: Install the pinned host CLIs (ci/host-versions.json)
+        run: |
+          pins="$(node "$KIT" host-versions --config "$KIT_CONFIG" --npm)"
+          npm install --global $pins
+      - name: Public corpus, this plugin alone
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.KIT_CI_ANTHROPIC_API_KEY }}
+          CODEX_API_KEY: ${{ secrets.KIT_CI_OPENAI_API_KEY }}
+        run: node "$KIT" trigger-test --config "$KIT_CONFIG" --plugins self --public --budget-usd 3 --json > trigger.json
+
+  nightly:
+    name: Nightly (${{ matrix.part }})
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.lane == 'nightly')
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix: { part: [drift, long, upstream] }
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ env.HEAD_SHA }}", fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with: { node-version: 22, package-manager-cache: false }
+      - if: matrix.part == 'drift'
+        run: |
+          npm install --global @anthropic-ai/claude-code@latest @openai/codex@latest
+          node "$KIT" install --config "$KIT_CONFIG" --local-build . --home "$RUNNER_TEMP/home" --check starts --json > drift.json
+      - if: matrix.part == 'long'
+        run: node "$KIT" ci-plan --config "$KIT_CONFIG" --run nightly
+      - if: matrix.part == 'upstream'
+        run: node "$KIT" check-copy --config "$KIT_CONFIG" --upstream required

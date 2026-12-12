@@ -6,6 +6,7 @@ import path from "node:path";
 import test from "node:test";
 
 import { isolatedEnv } from "./helpers/isolated-env.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 // v5.10: the prompt hook points new work at the product brief and story walk,
 // reads the brief's header for stated demand, and asks for the assumption
@@ -15,7 +16,7 @@ const HOOK = path.resolve("hooks/super-outer-hook.mjs");
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
 const repo = ({ brief = null } = {}) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-brief-repo-"));
+  const root = tempDir("super-outer-brief-repo-");
   git(root, "init", "-b", "main");
   // The product already has code: these tests are about work on an existing product, not a first build in an empty project.
   fs.writeFileSync(path.join(root, "app.js"), "// existing product code\n");
@@ -29,7 +30,7 @@ const repo = ({ brief = null } = {}) => {
 
 const contextFor = (root, prompt) => {
   const env = isolatedEnv({
-    SUPER_OUTER_STATE_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-brief-state-")),
+    SUPER_OUTER_STATE_DIR: tempDir("super-outer-brief-state-"),
     SUPER_OUTER_CLIENT: "codex",
     SUPER_OUTER_JEV: "off",
   });
@@ -45,7 +46,7 @@ const contextFor = (root, prompt) => {
 
 // 6.8: each line that can hold a build has two wordings. A request that only
 // asks for the build gets the waiting one. A request that also delegates the
-// means or the go-ahead gets the granted one (tests/v68-build-grant-hook.test.mjs
+// means or the go-ahead gets the granted one (tests/build-grant-hook.test.mjs
 // compares whole outputs). The tests below that pinned the waiting wording
 // now pin both.
 const DELEGATES = " You may choose and install the libraries you need.";
@@ -160,8 +161,12 @@ test("with a brief, a new kind of system is pointed at the story walk without re
   assert.match(context, /writes the journey map with the owner, or changes the rows this work touches when a map is recorded/);
   // Waiting branch: the plan is shown and the build waits.
   assert.match(context, /shows the owner the plan\. Nothing is built until the owner replies\./);
-  assert.doesNotMatch(contextFor(root, "Add a filter to the orders page"), /journey-map\.md/);
-  assert.doesNotMatch(contextFor(root, "Add a filter to the orders page"), /story-walk\.md/);
+  // From 7.0 (owner decision 11) a filter is new behaviour, so it gets the
+  // short walk: no journey map, and nothing waits for the owner.
+  const filter = contextFor(root, "Add a filter to the orders page");
+  assert.doesNotMatch(filter, /journey-map\.md/);
+  assert.match(filter, /story-walk\.md/);
+  assert.doesNotMatch(filter, /Nothing is built until the owner replies|nothing is built until the owner replies/);
   // A fix never gets the walk.
   assert.doesNotMatch(contextFor(root, "Fix the crash when the tutor bot gets an empty answer"), /story-walk\.md/);
 });
@@ -179,5 +184,6 @@ test("with a brief, a new kind of system the owner authorised reuses the brief a
   assert.doesNotMatch(context, /A product brief exists|No product brief/);
   assert.doesNotMatch(context, WAITS);
   // A small feature in a product that has a brief still gets no walk line.
-  assert.doesNotMatch(contextFor(root, `Add a filter to the orders page.${DELEGATES}`), /journey-map\.md|story-walk\.md/);
+  // From 7.0 it gets the short walk, never the full one with the journey map.
+  assert.doesNotMatch(contextFor(root, `Add a filter to the orders page.${DELEGATES}`), /journey-map\.md|walk the changed customer story/);
 });

@@ -1,6 +1,6 @@
 /**
- * A throwaway home that looks the way Claude Code 2.1.332, Codex 0.169.0 and
- * the Cursor installer leave one, built without starting any host.
+ * A throwaway home that looks the way Claude Code 2.1.332 and Codex 0.169.0
+ * leave one, built without starting any host.
  *
  * The file shapes were read from real installs into throwaway homes on
  * 29 November 2026: Claude Code keeps `plugins/installed_plugins.json`,
@@ -14,13 +14,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { tempDir } from "./temp-dir.mjs";
 
 export const ROOT = path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
 export const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version;
 export const MARKETPLACE = "super-outer-developer-update";
 export const PLUGIN_ID = `super-outer@${MARKETPLACE}`;
 
-const realTemp = (name) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `so-${name}-`)));
+const realTemp = (name) => fs.realpathSync(tempDir(`so-${name}-`));
 
 /** The files the hook needs to answer a prompt, copied once and reused. */
 let miniPayload = null;
@@ -28,10 +29,13 @@ const payload = () => {
   if (miniPayload) return miniPayload;
   const base = realTemp("mini-payload");
   process.on("exit", () => fs.rmSync(base, { recursive: true, force: true }));
-  for (const relative of ["hooks", "src", "bin", "scripts", ".claude-plugin", ".codex-plugin", path.join("skills", "super-outer"), path.join("adapters", "cursor")]) {
+  // Every shipped skill, so the kit doctor finds each required skill (kit.config.json), and the kit itself.
+  for (const relative of ["hooks", "src", "bin", "scripts", ".claude-plugin", ".codex-plugin", "skills", "harness-kit"]) {
     fs.cpSync(path.join(ROOT, relative), path.join(base, relative), { recursive: true });
   }
   fs.copyFileSync(path.join(ROOT, "package.json"), path.join(base, "package.json"));
+  fs.copyFileSync(path.join(ROOT, "kit.config.json"), path.join(base, "kit.config.json"));
+  fs.rmSync(path.join(base, "harness-kit", "tests"), { recursive: true, force: true });
   miniPayload = base;
   return base;
 };
@@ -87,16 +91,6 @@ const installCodex = (home) => {
   ].join("\n"));
 };
 
-const installCursor = (home) => {
-  const runtime = path.join(home, ".super-outer", "cursor-runtime");
-  fs.cpSync(payload(), runtime, { recursive: true });
-  writeJson(path.join(runtime, "install-receipt.json"), { schema_version: "1.0.0", host: "cursor", version: VERSION });
-  const cursor = path.join(home, ".cursor");
-  fs.mkdirSync(path.join(cursor, "hooks"), { recursive: true });
-  fs.copyFileSync(path.join(ROOT, "adapters", "cursor", "bridge.mjs"), path.join(cursor, "hooks", "super-outer-bridge.mjs"));
-  fs.copyFileSync(path.join(ROOT, "adapters", "cursor", "hooks.json"), path.join(cursor, "hooks.json"));
-};
-
 /** `hosts` chooses which hosts the home has Super-outer installed in. */
 export const fakeHostHome = ({ hosts = ["claude", "codex"] } = {}) => {
   const home = realTemp("doctor-home");
@@ -104,7 +98,6 @@ export const fakeHostHome = ({ hosts = ["claude", "codex"] } = {}) => {
   fs.mkdirSync(project, { recursive: true });
   if (hosts.includes("claude")) installClaude(home);
   if (hosts.includes("codex")) installCodex(home);
-  if (hosts.includes("cursor")) installCursor(home);
   fs.mkdirSync(path.join(home, ".super-outer", "bin"), { recursive: true });
   fs.writeFileSync(path.join(home, ".super-outer", "bin", "super-outer"), "#!/bin/sh\n", { mode: 0o755 });
   return { home, project };

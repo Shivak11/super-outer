@@ -6,9 +6,10 @@ import path from "node:path";
 
 import { hasManifest, managingFramework, readStack, summariseStack } from "../src/stack-facts.mjs";
 import { inventory, summarise } from "../src/inventory.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const project = (files) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "so-stack-"));
+  const root = tempDir("so-stack-");
   for (const [name, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
     fs.writeFileSync(path.join(root, name), text);

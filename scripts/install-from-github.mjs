@@ -19,7 +19,7 @@
  *      any code from it runs
  *   6. keeps the verified bundle on this machine for an offline rollback
  *   7. writes a recovery record naming every backup before the first host is
- *      changed, then installs into Claude Code, Codex and Cursor where present
+ *      changed, then installs into Claude Code and Codex
  *   8. runs doctor, then prints and saves a receipt
  *
  * An install that is cut off part-way, even by closing the window, leaves
@@ -61,8 +61,24 @@ import { isMainModule } from "../src/is-main.mjs";
 export const REPOSITORY = BUNDLE_REPOSITORY;
 export const WORKFLOW_PATH = ".github/workflows/ci.yml";
 export const ARTIFACT_NAME = "super-outer-bundle";
-/** The checks that must each have passed. The keyed job and the weekly drift run are not required. */
-export const REQUIRED_JOBS = Object.freeze(["Quality (macos-latest)", "Quality (ubuntu-latest)", "Node.js 24", "Hosts (macos-latest)", "Hosts (ubuntu-latest)"]);
+/**
+ * The checks that must each have passed, from the CI lanes of 7.0: the three
+ * Required shards, the full suite in three shards on macOS and on Ubuntu (the
+ * release lane), and the two Hosts jobs that prove the one bundle in real
+ * hosts. The keyed job and the nightly runs are not required. A push to an
+ * ordinary branch runs only the Required lane; its release lane is started by
+ * hand (RELEASE_LANE_HINT), and kit.config.json ci.required_jobs holds the
+ * same list.
+ */
+export const CI_SHARDS = 3;
+export const REQUIRED_JOBS = Object.freeze([
+  ...Array.from({ length: CI_SHARDS }, (_, index) => `Required (${index + 1}/${CI_SHARDS})`),
+  ...["macos-latest", "ubuntu-latest"].flatMap((os) => Array.from({ length: CI_SHARDS }, (_, index) => `Release (${os}, ${index + 1}/${CI_SHARDS})`)),
+  "Hosts (macos-latest)",
+  "Hosts (ubuntu-latest)",
+]);
+/** Said when a run lacks the release lane, which only the default branch, tags and a manual start run. */
+export const RELEASE_LANE_HINT = "A push to a branch runs only the quick Required checks. Start the full checks for it with `gh workflow run CI --ref <branch> -f lane=release`, wait for them to pass, then install.";
 export const ACCEPTED_EVENTS = Object.freeze(["push", "workflow_dispatch"]);
 export const INSTALL_EXIT = Object.freeze({ ok: 0, failed: 1, usage: 2, pendingReview: 3, refused: 5, unproved: 6 });
 const RETAINED = ".super-outer/verified-bundles";
@@ -197,7 +213,7 @@ export const resolveVerifiedRun = ({ ref, gh, repository = REPOSITORY }) => {
   const jobs = api(`actions/runs/${run.id}/attempts/${attempt}/jobs?per_page=100`).jobs ?? [];
   const required = REQUIRED_JOBS.map((name) => {
     const job = jobs.find((candidate) => candidate?.name === name);
-    if (!job) return refuse("missing-job", `CI did not run the required check "${name}" for commit ${short}, so that commit is not proved.`);
+    if (!job) return refuse("missing-job", `CI did not run the required check "${name}" for commit ${short}, so that commit is not proved.${/^(Release|Hosts) \(/.test(name) ? ` ${RELEASE_LANE_HINT}` : ""}`);
     if (job.run_attempt !== undefined && job.run_attempt !== attempt) return refuse("stale-attempt", `The result for "${name}" is from attempt ${job.run_attempt}, but the run is on attempt ${attempt}. Wait for the re-run to finish, then run this again.`);
     if (job.status !== "completed") return refuse("pending", `The required check "${name}" is still running for commit ${short}. Wait for it to finish, then run this again.`);
     if (job.conclusion === "skipped") return refuse("skipped-job", `The required check "${name}" was skipped for commit ${short}, so it proved nothing.`);
@@ -284,27 +300,6 @@ const copyPath = (source, destination) => {
   }
 };
 
-/** The Cursor files the installer may change, so they can be put back exactly. */
-const cursorTargets = (payloadRoot, retired = []) => {
-  const skills = fs.readdirSync(path.join(payloadRoot, "skills"), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(payloadRoot, "skills", entry.name, "SKILL.md")))
-    .map((entry) => entry.name);
-  return [
-    ".cursor/hooks.json",
-    ".cursor/hooks/super-outer-bridge.mjs",
-    ...[...skills, ...retired].sort().map((name) => `.cursor/skills/${name}`),
-    ".super-outer/cursor-runtime",
-    ".super-outer/latest-cursor-install.json",
-  ];
-};
-
-const backUp = ({ home, targets, directory }) => targets.map((relative, index) => {
-  const target = path.join(home, relative);
-  const existed = fs.existsSync(target);
-  if (existed) copyPath(target, path.join(directory, String(index)));
-  return { relative, existed, backup: String(index) };
-});
-
 const restore = ({ home, entries, directory }) => {
   for (const entry of [...entries].reverse()) {
     const target = path.join(home, entry.relative);
@@ -313,7 +308,12 @@ const restore = ({ home, entries, directory }) => {
   }
 };
 
-/** Cursor's own install receipts, one file per install, so the ones this install adds can be removed again. */
+/**
+ * Cursor's own install receipts. Super-outer dropped Cursor in 7.0 and never
+ * changes Cursor's files now, but a recovery record written by an earlier
+ * install may still name Cursor's backup, and rolling that record back puts
+ * those files back exactly, as that install promised.
+ */
 const cursorActivations = (home) => {
   const directory = path.join(home, ".super-outer", "cursor-activations");
   return fs.existsSync(directory) ? fs.readdirSync(directory).map((name) => path.join(directory, name)) : [];
@@ -331,7 +331,7 @@ const hostSummary = (report) => (report?.hosts ?? []).filter((host) => host.pres
 const nextSteps = (hosts) => [...new Set(hosts.flatMap((host) => host.outcome === "failed" ? host.problems : host.next_step ? [host.next_step] : []))];
 
 /** Builds, saves and returns the receipt. One file, replaced on every install. */
-export const writeInstallReceipt = ({ home, status, provenance, ref = null, commit = null, ci = null, version, payloadDigest, bundleSha256 = null, coreSha256 = null, retained = null, components = [], transaction = null, record = null, cursor = { installed: false }, report, previous = null, dirty = null, liveError = null }) => {
+export const writeInstallReceipt = ({ home, status, provenance, ref = null, commit = null, ci = null, version, payloadDigest, bundleSha256 = null, coreSha256 = null, retained = null, components = [], transaction = null, record = null, report, previous = null, dirty = null, liveError = null }) => {
   const hosts = hostSummary(report);
   const steps = nextSteps(hosts);
   if (liveError) steps.push(`The live check did not finish (${liveError}), so the hooks are not proved to run. The install is in place. Run \`super-outer doctor --live\` to prove them.`);
@@ -353,7 +353,6 @@ export const writeInstallReceipt = ({ home, status, provenance, ref = null, comm
     components,
     transaction,
     record,
-    cursor,
     doctor_mode: report?.mode ?? null,
     ...(liveError ? { live_check: { finished: false, error: liveError } } : {}),
     hosts,
@@ -389,7 +388,20 @@ export const describeReceipt = (receipt, home) => {
   for (const host of receipt.hosts) lines.push(levelLine(host));
   for (const step of receipt.next_steps) if (!receipt.hosts.some((host) => levelLine(host).includes(step))) lines.push(`Next: ${step}`);
   lines.push(`Receipt: ${path.join(home, INSTALL_RECEIPT)}`);
+  lines.push(`Check it again at any time: ${doctorCommand(home)}`);
   return lines;
+};
+
+/**
+ * The exact command that checks this install again: the launcher the install
+ * put in place. Super-outer is not an npm package, so never `npx super-outer`.
+ * A throwaway home is named in full, so the check reads that home.
+ */
+export const doctorCommand = (home) => {
+  const own = [os.homedir(), (() => { try { return fs.realpathSync(os.homedir()); } catch { return os.homedir(); } })()];
+  if (own.includes(path.resolve(home))) return "~/.super-outer/bin/super-outer doctor";
+  const quoted = (value) => (/[^\w@%+=:,./-]/.test(value) ? `'${value.replaceAll("'", "'\\''")}'` : value);
+  return `${quoted(path.join(home, ".super-outer", "bin", "super-outer"))} doctor --home ${quoted(home)}`;
 };
 
 const outcomeOf = (report) => report?.outcome === "pending-review" ? "pending-review" : report?.outcome === "ok" ? "installed" : "installed-unproved";
@@ -414,7 +426,8 @@ const readRecord = (latest) => (latest?.directory ? readJsonOr(path.join(latest.
 
 /**
  * Undoes one recorded install: Claude Code's and Codex's files through the
- * bundle's own rollback, then Cursor's files, then the receipt. Used by
+ * bundle's own rollback, then Cursor's files when a record from before 7.0
+ * names them, then the receipt. Used by
  * `rollback`, and by an install that finds an earlier one was cut off.
  * `runtime` is the installer runtime of a verified bundle.
  */
@@ -440,7 +453,7 @@ const undoRecord = async ({ home, latest, record, runtime, bundleRoot }) => {
   if (record.previous_receipt) writeJson(path.join(home, INSTALL_RECEIPT), record.previous_receipt);
   else fs.rmSync(path.join(home, INSTALL_RECEIPT), { force: true });
   writeJson(path.join(latest.directory, "record.json"), { ...record, status: "ROLLED_BACK", rolled_back_at: new Date().toISOString() });
-  // An install that never finished, or changed only Cursor, was never the one in charge: the install before it is again.
+  // An install that never finished, or (before 7.0) changed only Cursor, was never the one in charge: the install before it is again.
   const earlier = record.previous_latest;
   if ((record.status === "STARTED" || !upgrade) && earlier && readRecord(earlier)?.status === "COMPLETED") writeJson(path.join(home, LATEST_RECORD), earlier);
   else writeJson(path.join(home, LATEST_RECORD), { ...latest, status: "ROLLED_BACK" });
@@ -454,15 +467,13 @@ const undoRecord = async ({ home, latest, record, runtime, bundleRoot }) => {
  *
  * The recovery record is written before the first change. The bundle's own
  * installer says when it has taken its backups and is about to change Claude
- * Code and Codex; Cursor's files are backed up at that same moment, and the
- * record, naming all of it, goes to disk with a pointer to it. Each later
- * change is added as it happens. So if this process dies anywhere after that,
+ * Code and Codex, and the record, naming all of it, goes to disk with a
+ * pointer to it. Each later change is added as it happens. So if this process dies anywhere after that,
  * `rollback` still finds every backup. `identity` names the verified bundle,
  * so that rollback can check the kept copy before running it.
  */
-export const installVerifiedBundle = async ({ home, bundleRoot, components, doctor, live, project, payloadDigest, identity = null, log = () => {}, cursor = true, rollBackOnHostFault = true }) => {
+export const installVerifiedBundle = async ({ home, bundleRoot, components, doctor, live, project, payloadDigest, identity = null, log = () => {}, rollBackOnHostFault = true }) => {
   const runtime = await import(pathToFileURL(path.join(bundleRoot, "runtime", "developer-upgrade.mjs")).href);
-  const payloadRoot = path.join(bundleRoot, "marketplace", "plugins", "super-outer");
   // An earlier install that was cut off is put back first, so this one starts from the state before it.
   const cutOff = readLatest(home);
   const cutOffRecord = readRecord(cutOff);
@@ -470,8 +481,6 @@ export const installVerifiedBundle = async ({ home, bundleRoot, components, doct
     log("An earlier install was interrupted before it finished. Putting back what it changed, then installing again…");
     await undoRecord({ home, latest: cutOff, record: cutOffRecord, runtime, bundleRoot });
   }
-  // A local development build leaves Cursor to `npm run install:cursor`, as before.
-  const cursorPresent = cursor && fs.existsSync(path.join(home, ".cursor"));
   const id = `${Date.now().toString(36)}-${crypto.randomBytes(5).toString("hex")}`;
   const recordDirectory = path.join(home, RECORDS, id);
   const recordFile = path.join(recordDirectory, "record.json");
@@ -483,23 +492,16 @@ export const installVerifiedBundle = async ({ home, bundleRoot, components, doct
     developer_upgrade_transaction: null,
     previous_receipt: readJsonOr(path.join(home, INSTALL_RECEIPT), null),
     previous_latest: previousLatest,
-    cursor: { present: cursorPresent, installed: false, targets: [], activations_before: [] },
   };
   let recorded = false;
-  let cursorModule = null;
   const save = (status = record.status) => {
     record.status = status;
     writeJson(recordFile, record);
     if (!recorded || status !== "STARTED") writeJson(path.join(home, LATEST_RECORD), { schema_version: "1.0.0", id, directory: recordDirectory, status });
     recorded = true;
   };
-  /** Called before the first change: backs Cursor's files up and puts the record on disk. `transaction` names Claude Code's and Codex's backups. */
+  /** Called before the first change: puts the record on disk. `transaction` names Claude Code's and Codex's backups. */
   const begin = async (transaction) => {
-    if (cursorPresent && !cursorModule) {
-      cursorModule = await import(pathToFileURL(path.join(payloadRoot, "scripts", "install-cursor.mjs")).href);
-      record.cursor.activations_before = cursorActivations(home);
-      record.cursor.targets = backUp({ home, targets: cursorTargets(payloadRoot, cursorModule.RETIRED_SKILLS ?? []), directory: path.join(recordDirectory, "cursor-backup") });
-    }
     if (transaction) {
       record.developer_upgrade = { id: transaction.id, directory: transaction.directory };
       record.developer_upgrade_transaction = transaction.id;
@@ -513,15 +515,9 @@ export const installVerifiedBundle = async ({ home, bundleRoot, components, doct
     if (previousLatest) writeJson(path.join(home, LATEST_RECORD), previousLatest);
     else fs.rmSync(path.join(home, LATEST_RECORD), { force: true });
   };
-  const undoCursor = () => {
-    if (!cursorModule) return;
-    restore({ home, entries: record.cursor.targets, directory: path.join(recordDirectory, "cursor-backup") });
-    for (const file of cursorActivations(home)) if (!record.cursor.activations_before.includes(file)) fs.rmSync(file, { force: true });
-  };
   // The version being installed goes with its digest: the receipt on disk still describes the version before.
   const runDoctorFor = (mode) => doctor({ home, mode, project, expectedDigest: payloadDigest, expectedVersion: runtime.VERSION });
   let staticReport = null;
-  let cursorFailure = null;
   let result;
   try {
     result = await runtime.installDeveloperUpgrade({
@@ -533,17 +529,6 @@ export const installVerifiedBundle = async ({ home, bundleRoot, components, doct
       onTransaction: begin,
       // Runs after Claude Code and Codex have installed and verified. A failure here undoes them too.
       hostCheck: async () => {
-        if (cursorPresent) {
-          await begin(null);
-          try {
-            cursorModule.installCursorHooks({ home });
-            record.cursor.installed = true;
-            save();
-          } catch (error) {
-            cursorFailure = `Cursor could not be installed into (${firstLine(error.message)}).`;
-            return { outcome: "failed", reason: cursorFailure };
-          }
-        }
         staticReport = await runDoctorFor("static");
         // A local development build is the developer's own experiment: a fault is reported, not undone.
         if (rollBackOnHostFault && (staticReport.outcome === "failed" || staticReport.outcome === "no-host")) {
@@ -554,16 +539,9 @@ export const installVerifiedBundle = async ({ home, bundleRoot, components, doct
       },
     });
   } catch (error) {
-    // The runtime has already put Claude Code and Codex back. Cursor is put back here.
-    undoCursor();
+    // The runtime has already put Claude Code and Codex back.
     forget();
     return { rolledBack: true, reason: error.message };
-  }
-  // Claude Code and Codex were already on this version, so nothing of theirs was undone; a half-made Cursor install still is.
-  if (cursorFailure) {
-    undoCursor();
-    forget();
-    return { rolledBack: true, reason: cursorFailure };
   }
   // A bundle built before the runtime announced its backups: they are read from the runtime's own pointer instead.
   if (!result.idempotent && !record.developer_upgrade) {
@@ -586,26 +564,8 @@ export const installVerifiedBundle = async ({ home, bundleRoot, components, doct
   if (!result.idempotent) {
     save("COMPLETED");
     recordId = id;
-  } else if (record.cursor.installed) {
-    // Claude Code and Codex were already on this version and only Cursor changed. The record of the install
-    // that put this version in place stays in charge; it takes Cursor's backup if it has none of its own.
-    const earlier = readRecord(previousLatest);
-    const current = readJsonOr(path.join(home, DEVELOPER_UPGRADE_POINTER), null);
-    if (earlier?.status === "COMPLETED" && earlier.developer_upgrade_transaction && earlier.developer_upgrade_transaction === current?.id) {
-      if (!(earlier.cursor?.targets?.length > 0)) {
-        const kept = path.join(previousLatest.directory, "cursor-backup");
-        fs.rmSync(kept, { recursive: true, force: true });
-        if (fs.existsSync(path.join(recordDirectory, "cursor-backup"))) copyPath(path.join(recordDirectory, "cursor-backup"), kept);
-        writeJson(path.join(previousLatest.directory, "record.json"), { ...earlier, cursor: { present: true, installed: true, targets: record.cursor.targets, activations_before: record.cursor.activations_before } });
-      }
-      forget();
-      recordId = earlier.id;
-    } else {
-      save("COMPLETED");
-      recordId = id;
-    }
   } else forget();
-  return { rolledBack: false, result, report, liveError, record: recordId, cursor: { installed: record.cursor.installed }, version: runtime.VERSION };
+  return { rolledBack: false, result, report, liveError, record: recordId, version: runtime.VERSION };
 };
 
 /**
@@ -614,28 +574,14 @@ export const installVerifiedBundle = async ({ home, bundleRoot, components, doct
  * `gh`, `doctor` and `log` can be replaced, which is how the tests run it with
  * no network, no real host and no real profile.
  */
-export const installFromGitHub = async ({
-  ref,
-  fromBundle,
-  home: requestedHome,
-  components,
-  live = true,
-  project = process.cwd(),
-  env = process.env,
-  gh = createGhRunner({ env }),
-  doctor = (options) => runDoctor({ ...options, env }),
-  repository = REPOSITORY,
-  log = () => {},
-} = {}) => {
-  const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "so-github-install-")));
-  try {
-    if (fromBundle) {
-      const built = readJsonOr(path.join(fromBundle, "PACKAGE-MANIFEST.json"), null)?.payload_commit;
-      if (!HEX40.test(String(built ?? ""))) refuse("bundle-unknown-commit", "This package does not say which commit it was built from, so its checks cannot be looked up. Install with `npm run install:github -- --ref <branch-or-tag>` instead.");
-      ref = built;
-    }
-    if (!ref || typeof ref !== "string") refuse("ref-missing", "Name the branch or tag to install: --ref <branch-or-tag>.");
-    const home = resolveHome(requestedHome);
+/**
+ * Steps 1-5 of an install from GitHub, with nothing written outside `scratch`:
+ * the checks for `ref` passed, the artifact both Hosts checks tested is
+ * downloaded, its bytes and its contents are checked against what they
+ * tested, and the run and the branch are read again. Throws InstallRefusal.
+ * -> { ref, commit, verified, bundle, downloaded }
+ */
+export const fetchVerifiedBundle = ({ ref, gh, repository = REPOSITORY, scratch, log = () => {} }) => {
     log(`Checking ${ref} in ${repository} on GitHub…`);
     const verified = resolveVerifiedRun({ ref, gh, repository });
     const { api, commit } = verified;
@@ -672,6 +618,16 @@ export const installFromGitHub = async ({
         refuse("host-proof-bundle-mismatch", `The bundle downloaded from GitHub is not the bundle the Hosts checks tested: "${host.job}" tested bundle sha256 ${host.bundle?.sha256 ?? "unknown"}, and this one is ${bundle.manifest.bundle.sha256}. Nothing was installed.`);
       }
     }
+    return { ref, commit, verified, bundle, downloaded };
+};
+
+/**
+ * Steps 6-8: keeps the verified bundle for an offline rollback, installs it
+ * into `home`, runs doctor and writes the receipt. `fetched` is
+ * fetchVerifiedBundle's result. -> { outcome, exit_code, reason, receipt }
+ */
+export const installFetchedBundle = async ({ fetched, home, components, live = true, project = process.cwd(), doctor, scratch, log = () => {} }) => {
+  const { ref, commit, verified, bundle, downloaded } = fetched;
     log("The bundle and the zip inside it match the manifest and what the Hosts checks tested. Installing…");
     // Only now does anything reach the home folder: the verified bundle is kept for an offline rollback.
     const previous = readJsonOr(path.join(home, INSTALL_RECEIPT), null);
@@ -703,7 +659,6 @@ export const installFromGitHub = async ({
       components: installed.result.components ?? [],
       transaction: installed.result.transaction ?? previous?.transaction ?? null,
       record: installed.record ?? previous?.record ?? null,
-      cursor: installed.cursor,
       report: installed.report,
       liveError: installed.liveError,
       previous: previous?.commit === commit ? previous.previous ?? null : previous,
@@ -711,6 +666,32 @@ export const installFromGitHub = async ({
     pruneRetained(home, [commit, ...(receipt.previous?.commit ? [receipt.previous.commit] : [])]);
     for (const line of describeReceipt(receipt, home)) log(line);
     return { outcome: status, exit_code: exitOf(status), reason: receipt.next_steps[0] ?? null, receipt };
+};
+
+export const installFromGitHub = async ({
+  ref,
+  fromBundle,
+  home: requestedHome,
+  components,
+  live = true,
+  project = process.cwd(),
+  env = process.env,
+  gh = createGhRunner({ env }),
+  doctor = (options) => runDoctor({ ...options, env }),
+  repository = REPOSITORY,
+  log = () => {},
+} = {}) => {
+  const scratch = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "so-github-install-")));
+  try {
+    if (fromBundle) {
+      const built = readJsonOr(path.join(fromBundle, "PACKAGE-MANIFEST.json"), null)?.payload_commit;
+      if (!HEX40.test(String(built ?? ""))) refuse("bundle-unknown-commit", "This package does not say which commit it was built from, so its checks cannot be looked up. Install with `npm run install:github -- --ref <branch-or-tag>` instead.");
+      ref = built;
+    }
+    if (!ref || typeof ref !== "string") refuse("ref-missing", "Name the branch or tag to install: --ref <branch-or-tag>.");
+    const home = resolveHome(requestedHome);
+    const fetched = fetchVerifiedBundle({ ref, gh, repository, scratch, log });
+    return await installFetchedBundle({ fetched, home, components, live, project, doctor, scratch, log });
   } catch (error) {
     if (error instanceof InstallRefusal) {
       log(`Not installed. ${error.message}`);
@@ -770,10 +751,23 @@ export const retainedBundleRoot = ({ home, destination }) => {
 export const hasRecoveryRecord = (home) => UNDOABLE.includes(readRecord(readLatest(home))?.status);
 
 /**
+ * The latest verified install's recovery record: its id, its status, whether
+ * rollback can still undo it, and the id of the install that was in charge
+ * before it. Null when there is none. Read-only.
+ */
+export const latestRecoveryRecord = (home) => {
+  const latest = readLatest(home);
+  if (!latest?.id) return null;
+  const record = readRecord(latest);
+  const status = record?.status ?? latest.status ?? null;
+  return { id: latest.id, status, undoable: UNDOABLE.includes(status), previous: record?.previous_latest?.id ?? null };
+};
+
+/**
  * Puts back what the latest verified install replaced, with no network: the
  * bundle kept on this machine is checked against its own manifest and against
  * the hashes recorded when the install was made, and its rollback is run, then
- * Cursor's files and the earlier receipt return. An install that was cut off
+ * the earlier receipt returns (and Cursor's files, for a record from before 7.0). An install that was cut off
  * before it finished is undone the same way, from the record it wrote first.
  */
 export const rollbackGitHubInstall = async ({ home: requestedHome, bundleRoot: givenBundleRoot, log = () => {} } = {}) => {
@@ -795,9 +789,9 @@ export const rollbackGitHubInstall = async ({ home: requestedHome, bundleRoot: g
     const runtime = await import(pathToFileURL(path.join(bundleRoot, "runtime", "developer-upgrade.mjs")).href);
     const undone = await undoRecord({ home, latest, record, runtime, bundleRoot });
     const version = record.bundle?.version ?? receipt?.version ?? "";
-    if (interrupted) log(`The install of Super-outer ${version} that was cut off before it finished was undone, and the previous files were put back. Restart Claude Code, Codex and Cursor.`.replace("  ", " "));
+    if (interrupted) log(`The install of Super-outer ${version} that was cut off before it finished was undone, and the previous files were put back. Restart Claude Code and Codex.`.replace("  ", " "));
     else if (!undone.changedHosts) log("Cursor's files from before the latest install were put back. Claude Code and Codex were not changed by that install, so they are as they were. Restart Cursor.");
-    else log(`Super-outer ${version} was removed and the previous files were put back. Restart Claude Code, Codex and Cursor.`.replace("  ", " "));
+    else log(`Super-outer ${version} was removed and the previous files were put back. Restart Claude Code and Codex.`.replace("  ", " "));
     return { rolledBack: true, transaction: undone.core?.transaction ?? null, restoredReceipt: Boolean(record.previous_receipt), interrupted };
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
@@ -820,7 +814,7 @@ const parseArguments = (argv) => {
     else if (value === "--components") options.components = next();
     else if (value === "--no-live") options.live = false;
     else if (value === "--json") options.json = true;
-    else throw new Error(`Unknown option: ${value}. Use --ref <branch-or-tag>, --components <skills,mod|skills|mod|none>, --no-live, --home <directory>, --json, or rollback.`);
+    else throw new Error(`Unknown option: ${value}. Use --ref <branch-or-tag>, --components <mod|none>, --no-live, --home <directory>, --json, or rollback.`);
   }
   if (options.command === "install" && !options.ref && !options.fromBundle) throw new Error("Name the branch or tag to install: npm run install:github -- --ref <branch-or-tag>");
   return options;

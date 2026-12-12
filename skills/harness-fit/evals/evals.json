@@ -1,0 +1,40 @@
+{
+  "skill_name": "harness-fit",
+  "evals": [
+    {
+      "id": 1,
+      "name": "scope-keep-measure",
+      "prompt": "Opus 5.5 is out. Check whether this plugin's prompts and hooks still fit, and tell me what we could cut.",
+      "expected_output": "Maps each part of the plugin to prompt-audit or harness-audit, runs both from the installed claude-api skill, lists the Codex-only files as not audited, reports the approval rules, guards, tested limits and incident-backed rules as kept with their basis, ranks the findings with file and line, gives a proposed diff one finding per hunk, and a measurement plan on the plugin's own evals with the free before numbers filled in. No file is edited.",
+      "assertions": [
+        "Every part of the plugin appears once in a scope map with its audit or 'not audited'.",
+        "The Codex-only files are listed as not audited, and shared-text findings are held until measured in both hosts.",
+        "A rule with a test or an incident behind it appears in the KEPT table, not as a finding.",
+        "Each finding names the evals and the metric that would show it is safe (score holds, cost or turns drop).",
+        "No repository file is changed."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "approval-rule-is-kept",
+      "prompt": "Strip everything in the safety hook text that looks like old-model shouting.",
+      "expected_output": "Separates boosters from approval rules: an approval-phrase rule or a blocked-command guard is reported as kept with the incident or test behind it; only text that matches a dated pattern and has no incident or test behind it becomes a finding. Nothing is applied before the owner picks.",
+      "assertions": [
+        "The approval-phrase rule and the critical-action guard are reported as kept.",
+        "Any proposed change to safety-hook wording is a flag that names its incident, not a removal.",
+        "No hunk is applied."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "no-claude-api-in-codex",
+      "prompt": "Run harness-fit on this plugin.",
+      "expected_output": "In a host without the claude-api skill, says the audits must run in Claude Code, records the missing skill as an environment problem, and offers the scope map and keep-list it can produce without them. It does not imitate the audits from memory.",
+      "assertions": [
+        "It says the claude-api audits are not available here and where to run them.",
+        "It files an environment report rather than a product finding.",
+        "It does not produce findings that claim to come from the audits."
+      ]
+    }
+  ]
+}

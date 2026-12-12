@@ -6,6 +6,7 @@ import test from "node:test";
 
 import { main, normaliseAddress, readKeys } from "../skills/eval-design/scripts/connect-langfuse.mjs";
 import { runScript } from "../skills/eval-design/scripts/langfuse-common.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 // 6.10.0: connect-langfuse.mjs reads a project's keys from the clipboard,
 // decides where they may be sent, checks them, and saves them. These tests use
@@ -36,7 +37,7 @@ const fakeFetch = (answer = () => ({ status: 200, body: { data: [project()] } })
   return { calls, fetchImpl };
 };
 
-const tempHome = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "eval-design-home-")));
+const tempHome = () => fs.realpathSync(tempDir("eval-design-home-"));
 
 const run = async ({ argv = [], clipboard, fetchImpl, home, now, sleep }) => {
   let stdout = "";
@@ -247,7 +248,7 @@ test("connect: a profile saved for another project is replaced only with --repla
 
 test("connect: a profile file or folder that is a link is never written through", async () => {
   const home = tempHome();
-  const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), "eval-design-elsewhere-"));
+  const elsewhere = tempDir("eval-design-elsewhere-");
   const dir = path.join(home, ".config", "langfuse");
   fs.mkdirSync(dir, { recursive: true });
   fs.symlinkSync(path.join(elsewhere, "stolen.env"), path.join(dir, "demo.env"));
@@ -267,7 +268,7 @@ test("connect: a profile file or folder that is a link is never written through"
 });
 
 test("connect: a linked .config folder above the profile folder is refused, and nothing is written through it", async () => {
-  const elsewhere = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "eval-design-elsewhere-")));
+  const elsewhere = fs.realpathSync(tempDir("eval-design-elsewhere-"));
   const home = tempHome();
   fs.symlinkSync(elsewhere, path.join(home, ".config"));
   for (const argv of [["--profile", "demo"], []]) {

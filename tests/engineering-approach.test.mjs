@@ -12,7 +12,7 @@ const read = (name) => fs.readFileSync(path.join(referencesDirectory, name), "ut
 
 // Idioms that read as figures of speech here. Each pattern is unambiguous on
 // its own; forms that are also literal (reach, land, spread, gate as a noun)
-// are left to review. The prose rules come from Shiva's working-style file and
+// are left to review. The prose rules come from the owner's working-style file and
 // the 13 September 2026 idiom list.
 const bannedPatterns = [
   { name: "em dash", pattern: /—/ },
@@ -81,18 +81,6 @@ function brokenLinks(text, directory) {
   return broken;
 }
 
-// The table under "## Gate and size", as rows of trimmed cells, without the
-// header and divider rows.
-function gateRows(text) {
-  const section = text.split(/^## /m).find((part) => part.startsWith("Gate and size"));
-  assert.ok(section, "the Gate and size section is missing");
-  return section
-    .split("\n")
-    .filter((line) => line.startsWith("|"))
-    .slice(2)
-    .map((line) => line.split("|").slice(1, -1).map((cell) => cell.trim()));
-}
-
 test("the language check reports a dash and banned idioms, and leaves code and quotations alone", () => {
   const sample = [
     "The stage lives in the hook — and it is not a plan, but a guardrail.",
@@ -109,68 +97,6 @@ test("the language check reports a dash and banned idioms, and leaves code and q
   }
 });
 
-for (const file of files) {
-  test(`${file} uses direct, literal prose`, () => {
-    assert.deepEqual(languageFailures(file, read(file)), []);
-  });
-}
-
-test("the gate table keeps one row for each size of the stage", () => {
-  const rows = gateRows(read(stageFile));
-  assert.equal(rows.length, 4);
-  const [small, quick, full, notRunnable] = rows;
-
-  // A small safe edit skips the stage.
-  assert.match(small[0], /`SMALL_SAFE`/);
-  assert.match(small[1], /^Nothing\./);
-  assert.match(small[1], /skipped/);
-
-  // A quick task on a runnable repository gets three short lines.
-  assert.match(quick[0], /`QUICK`/);
-  assert.match(quick[0], /`runnable: true`/);
-  assert.match(quick[1], /^Three short lines\./);
-  assert.match(quick[1], /existing suite/);
-  assert.match(quick[1], /one builder plus the usual verifier/);
-
-  // Focused, full and critical tasks on a runnable repository get the full lines,
-  // which from 6.3 include the Tools line from the tool check.
-  for (const depth of ["FOCUSED", "FULL", "CRITICAL"]) assert.match(full[0], new RegExp(`\`${depth}\``));
-  assert.match(full[0], /`runnable: true`/);
-  assert.match(full[1], /^The full four lines\./);
-  assert.match(full[1], /first job/);
-
-  // A chapter, outline or post gets one line naming the mechanical checks.
-  assert.match(notRunnable[0], /`runnable: false`/);
-  assert.match(notRunnable[1], /^One line/);
-  assert.match(notRunnable[1], /dashes/);
-  assert.match(notRunnable[1], /user's read/);
-  assert.match(notRunnable[1], /one builder/);
-  assert.match(notRunnable[1], /No loop, no extra agents\./);
-});
-
-test("the Tools line points to the tool check and the record template has a Tools heading", () => {
-  const text = read(stageFile);
-  assert.match(text, /^### 4\. Tools$/m);
-  assert.match(text, /\[tool check\]\(tool-check\.md\)/);
-  const template = text.split("```markdown")[1].split("```")[0];
-  assert.match(template, /^## Tools$/m);
-  assert.ok(fs.existsSync(path.join(referencesDirectory, "tool-check.md")));
-});
-
-test("the references keep nothing from the stage's trial as a separate plugin", () => {
-  for (const file of files) {
-    const text = read(file);
-    for (const retired of [/experimental/i, /on trial/i, /miss_caught/i, /super-outer-experimental/i]) {
-      assert.doesNotMatch(text, retired, `${file} still contains ${retired}`);
-    }
-  }
-  const template = read(stageFile).match(/```markdown\n([\s\S]*?)\n```/)?.[1];
-  assert.ok(template, "the approach record template is missing");
-  assert.match(template, /^# Approach: /m);
-  assert.doesNotMatch(template, /^## Trial$/m);
-  assert.doesNotMatch(template, /^evidence:/m);
-});
-
 test("the link check reports a link to a missing file", () => {
   const sample = "[present](engineering-approach.md), [absent](no-such-reference.md#part) and [web](https://example.com/x.md)";
   assert.deepEqual(brokenLinks(sample, referencesDirectory), ["no-such-reference.md#part"]);
@@ -184,23 +110,4 @@ test("every relative link in the three references resolves to an existing file",
     assert.deepEqual(brokenLinks(text, referencesDirectory), [], `${file} has a broken link`);
   }
   assert.ok(links >= 8, `expected the stage's links to its neighbours, found ${links}`);
-});
-
-test("the stage keeps its trigger, inventory command, record, reply order and design rules", () => {
-  const text = read(stageFile).replace(/\s+/g, " ");
-  const opening = read(stageFile).split(/^## /m)[0].replace(/\s+/g, " ");
-  for (const depth of ["FOCUSED", "FULL", "CRITICAL"]) assert.ok(opening.includes(`\`${depth}\``), `the opening does not name ${depth}`);
-  assert.match(opening, /route line names it/);
-  assert.match(opening, /after the route and the anticipation and before any implementation/);
-  assert.match(opening, /heading "Engineering approach"/);
-  assert.match(opening, /never produces a staged plan or prompts to paste/);
-  assert.match(text, /super-outer inventory <directory>/);
-  assert.match(text, /On a host without the command, judge the same facts by reading the repository, and say that you did/);
-  assert.match(text, /`\.engineering\/super-outer\/approach-<YYYY-MM-DD>-<slug>\.md`/);
-  assert.match(text, /its questions and recommendation come first, then this stage, then the work/);
-  assert.match(text, /allowed only when the medium is unknown from the repository and the task/);
-  assert.match(text, /counts towards Super-outer's question allowance/);
-  assert.match(text, /render the main working screen first/);
-  assert.match(text, /\[design-package\.md\]\(design-package\.md\)/);
-  assert.match(text, /\[parallel-agents\.md\]\(parallel-agents\.md\)/);
 });

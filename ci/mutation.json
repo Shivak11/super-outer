@@ -1,0 +1,82 @@
+{
+  "$comment": "Mutation testing for the nightly lane (scripts/mutation.mjs; plan section 9 step 3). Each module takes about per_operator sites of each of the five operators, chosen by a hash of the line, so an older commit samples the same lines and two runs compare site by site. The hook is limited to its decision paths: the safety decision for a tool call and the routing decision for a prompt. minutes caps the mutant phase; workers are clones that each run one mutant at a time; jobs is how many files the baseline and sentinel runs take at once.",
+  "schema_version": 1,
+  "workers": 4,
+  "jobs": 6,
+  "minutes": 90,
+  "skip_files": [
+    "tests/mutation.test.mjs"
+  ],
+  "modules": [
+    {
+      "path": "src/router.mjs",
+      "per_operator": 8
+    },
+    {
+      "path": "src/critical-commands.mjs",
+      "per_operator": 6
+    },
+    {
+      "path": "src/approval.mjs",
+      "per_operator": 5
+    },
+    {
+      "path": "hooks/super-outer-hook.mjs",
+      "per_operator": 7,
+      "functions": [
+        "readOnlyGit",
+        "readOnlyShell",
+        "harmlessShellCommand",
+        "irreversibleRecursiveDeletion",
+        "destructiveGitOperation",
+        "wholeLineCriticalReason",
+        "gitCommand",
+        "destructiveGitCommand",
+        "supabaseDatabaseCommand",
+        "vercelProductionDeploy",
+        "productionDelivery",
+        "earlierShellReason",
+        "addedShellReason",
+        "criticalShellReason",
+        "collectShellFindings",
+        "criticalShellFindings",
+        "opaqueShellReason",
+        "criticalActionKinds",
+        "isExtremelyCritical",
+        "criticalCategory",
+        "criticalShellAnnotationCompatible",
+        "destructiveSqlIn",
+        "addedConnectorReason",
+        "inferredToolRequest",
+        "saysProduction",
+        "recordedShellScope",
+        "resolveScope",
+        "buildMutationRequest",
+        "mutationRequest",
+        "ordinaryApprovalReason",
+        "deny",
+        "reshapesSystem",
+        "routeTier",
+        "grantedBriefLine",
+        "briefLines",
+        "continuesTask",
+        "routeContext"
+      ],
+      "blocks": [
+        "if (event === \"PreToolUse\")"
+      ]
+    },
+    {
+      "path": "src/review-runs.mjs",
+      "per_operator": 5
+    },
+    {
+      "path": "harness-kit/lib/doctor.mjs",
+      "per_operator": 5
+    },
+    {
+      "path": "harness-kit/lib/self-update.mjs",
+      "per_operator": 5
+    }
+  ]
+}

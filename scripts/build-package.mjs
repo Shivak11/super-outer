@@ -9,7 +9,7 @@ import { isMainModule } from "../src/is-main.mjs";
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const DEFAULT_ROOT = path.dirname(SCRIPT_DIR);
-export const PACKAGE_NAME = "super-outer-6.11.0.zip";
+export const PACKAGE_NAME = "super-outer-6.11.2.zip";
 const FIXED_DOS_TIME = 0;
 const FIXED_DOS_DATE = 0x21;
 const EXCLUDED_SEGMENTS = new Set([".git", ".engineering", "node_modules", "dist", "coverage", ".cache"]);
@@ -66,9 +66,25 @@ const repositoryOnly = (relative) =>
   relative === OPTIONAL_PLUGIN_DIRECTORY ||
   relative.startsWith(`${OPTIONAL_PLUGIN_DIRECTORY}/`) ||
   relative === "AGENTS.md" ||
+  // The maintainer's own reply rules for this repository; it imports AGENTS.md, which does not ship either.
+  relative === "CLAUDE.md" ||
+  // The files agents use when working on this repository (src/repo-files.mjs): its verify skill,
+  // its pull-request rules and REVIEW.md. They describe the repository, not the installed plugin.
+  relative === ".claude" || relative.startsWith(".claude/") ||
+  relative === "REVIEW.md" ||
   relative === "docs/v3-capability-ledger.md" ||
   relative === "docs/plans" ||
-  relative.startsWith("docs/plans/");
+  relative.startsWith("docs/plans/") ||
+  // The repository's own C4/C5 documentation, its raw records and the
+  // automation that keeps them (decision 7, 7.0): history that names the owner
+  // stays in the repository and never ships.
+  relative === "docs/architecture" ||
+  relative.startsWith("docs/architecture/") ||
+  relative === "scripts/c5-documentation" ||
+  relative.startsWith("scripts/c5-documentation/") ||
+  // The harness kit ships without its own tests (harness-kit/DESIGN.md §14.4 step 7.6); CI runs them from the repository.
+  relative === "harness-kit/tests" ||
+  relative.startsWith("harness-kit/tests/");
 
 const sensitivePackagePath = (relative) => {
   const basename = path.posix.basename(relative).toLowerCase();

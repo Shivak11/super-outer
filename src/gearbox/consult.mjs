@@ -26,9 +26,16 @@ import { acquireLock, appendHistory, currentHost, gearboxDir, gearboxMode, index
 export const MAX_CONSULTS = 3;
 export const MAX_MINUTES = 30;
 export const PURPOSES = ["diagnose", "review", "alternatives"];
+// From 7.0 the software breaker and the user cabinet can run on the other
+// agent. Only `super-outer review run` asks for these purposes: it plans the
+// run, reads the answer as JSON and writes the review ledger.
+export const REVIEW_PURPOSES = ["breaker", "cabinet"];
+// A full run and up to three fix rounds per check per task.
+export const MAX_REVIEW_RUNS = 4;
+const REVIEW_TIMEOUT_S = { default: 2700, max: 7200 };
 const EFFORTS = {
   claude: ["low", "medium", "high", "xhigh", "max"],
-  codex: ["low", "medium", "high", "xhigh", "max", "ultra"],
+  codex: ["minimal", "low", "medium", "high", "xhigh", "max", "ultra"],
 };
 const OUTPUT_LIMIT = 4 * 1024 * 1024;
 const BRIEF_DIR = ".super-outer-consult";
@@ -39,15 +46,21 @@ const PURPOSE_TEXT = {
   diagnose: "Diagnose the failure independently. Form your own hypotheses from the code and the evidence, test them in this copy (you may run the tests and add experiments), and name the root cause with the evidence for it. If you can, show the smallest fix in this copy.",
   review: "Review the change independently against the requirements and acceptance criteria. Look for wrong behaviour, regressions, test gaming (deleted or weakened tests, skips, hard-coded answers) and real risks a user would feel. Rank findings by practical severity; ignore improbable edge cases unless the damage would be serious.",
   alternatives: "Propose genuinely different approaches or designs, not variations of one idea. You may build quick mockups or prototypes in this copy to show them. For each, say what it is better and worse at, and recommend one.",
+  breaker: "Run Super-outer's break-the-service skill on this copy, as the brief below says: start the service from this checkout, play the breaker persona against that local copy only, and report what breaks. Report only: do not fix anything.",
+  cabinet: "Run Super-outer's test-with-a-user-cabinet skill on this copy, as the brief below says: start the app from this checkout, run the named seats against that local copy only, and report what they found. Do not fix anything; the owner agent fixes after reading your answer.",
 };
 
+export const isReviewPurpose = (purpose) => REVIEW_PURPOSES.includes(purpose);
+
 /** Validate and complete the request. Throws with a plain message. */
-export function normaliseRequest(input, { host }) {
+export function normaliseRequest(input, { host, reviewRun = false }) {
   const request = input && typeof input === "object" ? input : {};
   const to = String(request.to ?? "").toLowerCase() || (host === "codex" ? "claude" : "codex");
   if (!["claude", "codex"].includes(to)) throw new Error('"to" must be "claude" or "codex".');
   const purpose = String(request.purpose ?? "").toLowerCase();
-  if (!PURPOSES.includes(purpose)) throw new Error(`"purpose" must be one of ${PURPOSES.join(", ")}.`);
+  const review = isReviewPurpose(purpose);
+  if (review && !reviewRun) throw new Error(`A ${purpose} run on the other agent starts with super-outer review plan, then super-outer review run --plan <file>.`);
+  if (!PURPOSES.includes(purpose) && !review) throw new Error(`"purpose" must be one of ${PURPOSES.join(", ")}.`);
   const stage = String(request.stage ?? "A").toUpperCase();
   if (!["A", "B"].includes(stage)) throw new Error('"stage" must be "A" (independent) or "B" (with earlier hypotheses).');
   const effort = String(request.effort ?? "high").toLowerCase();
@@ -55,19 +68,21 @@ export function normaliseRequest(input, { host }) {
   const question = String(request.question ?? "").trim();
   if (!question) throw new Error('"question" is required: what the other agent should look at.');
   const list = (value) => (Array.isArray(value) ? value.map((v) => String(v)).filter(Boolean) : []);
-  const timeout = Number(request.timeout_s ?? 900);
+  const timeout = Number(request.timeout_s ?? (review ? REVIEW_TIMEOUT_S.default : 900));
+  const maxTimeout = review ? REVIEW_TIMEOUT_S.max : 3600;
   return {
     to,
     purpose,
-    stage,
+    stage: review ? "A" : stage,
     effort,
     model: request.model ? String(request.model) : null,
-    question: question.slice(0, 8000),
+    // A review brief carries the surfaces, seats or probes and the earlier findings to re-check.
+    question: question.slice(0, review ? 24000 : 8000),
     acceptance: list(request.acceptance).slice(0, 30),
     files: list(request.files).slice(0, 40),
-    hypotheses: stage === "B" ? String(request.hypotheses ?? "").slice(0, 8000) : "",
+    hypotheses: stage === "B" && !review ? String(request.hypotheses ?? "").slice(0, 8000) : "",
     owner_asked: request.owner_asked === true,
-    timeout_s: Number.isFinite(timeout) ? Math.min(Math.max(timeout, 60), 3600) : 900,
+    timeout_s: Number.isFinite(timeout) ? Math.min(Math.max(timeout, 60), maxTimeout) : (review ? REVIEW_TIMEOUT_S.default : 900),
   };
 }
 
@@ -80,16 +95,23 @@ const taskKey = (root) => {
   return `branch:${branch || "unknown"}:${new Date().toISOString().slice(0, 10)}`;
 };
 
-/** Reserve one consultation and its time against the task's budget, atomically. */
+/**
+ * Reserve one consultation and its time against the task's budget, atomically.
+ * A breaker or cabinet run counts apart from consultations: at most
+ * MAX_REVIEW_RUNS per check per task, each bounded by its own time limit.
+ */
 export function reserveBudget(root, request, env = process.env) {
   const file = path.join(gearboxDir(env), "budget", `${repoKey(root)}.json`);
-  const key = taskKey(root);
+  const review = isReviewPurpose(request.purpose);
+  const key = review ? `${taskKey(root)}#${request.purpose}` : taskKey(root);
   let refused = null;
   updateJson(file, `budget-${repoKey(root)}`, { tasks: {} }, (state) => {
     const tasks = state?.tasks && typeof state.tasks === "object" ? state.tasks : {};
     const used = tasks[key] ?? { count: 0, minutes: 0 };
     const minutes = request.timeout_s / 60;
-    if (used.count >= MAX_CONSULTS) refused = `This task has already had ${used.count} consultations, the limit. Decide with the owner whether another is worth it.`;
+    if (review) {
+      if (used.count >= MAX_REVIEW_RUNS) refused = `This task has already had ${used.count} ${request.purpose} runs on the other agent: a full run and three fix rounds. Ask the owner before another.`;
+    } else if (used.count >= MAX_CONSULTS) refused = `This task has already had ${used.count} consultations, the limit. Decide with the owner whether another is worth it.`;
     else if (used.minutes + minutes > MAX_MINUTES + 0.01) refused = `This consultation could take the task past ${MAX_MINUTES} minutes of consultation. Ask with a shorter time limit or ask the owner.`;
     if (refused) return state;
     tasks[key] = { count: used.count + 1, minutes: used.minutes + minutes, at: new Date().toISOString() };
@@ -209,6 +231,16 @@ export function buildBrief(request, { root, copy, answerFile, failures, diffStat
     }
   }
   if (request.stage === "B" && request.hypotheses) sections.push("", "## What the owner agent has already tried and believed", "Read this only after forming your own view; say where you agree and where you do not.", request.hypotheses);
+  if (isReviewPurpose(request.purpose)) {
+    sections.push(
+      "",
+      "## How to answer",
+      `Write your answer as one JSON object, in the shape the brief gives, to this file: ${answerFile}`,
+      `Save the full report and any screenshots in ${path.join(path.dirname(answerFile), "report")}; they are kept after this copy is removed.`,
+      "Writing the answer file is required; your final chat message is not read.",
+    );
+    return `${sections.join("\n")}\n`;
+  }
   sections.push(
     "",
     "## How to answer",
@@ -220,16 +252,58 @@ export function buildBrief(request, { root, copy, answerFile, failures, diffStat
   return `${sections.join("\n")}\n`;
 }
 
-function commandFor(request, { copy, prompt }) {
+export function commandFor(request, { copy, prompt }) {
+  const review = isReviewPurpose(request.purpose);
   if (request.to === "codex") {
     const args = ["exec", "-s", "workspace-write", "-C", copy, "--json", "--skip-git-repo-check", "-c", `model_reasoning_effort=${request.effort}`];
+    // A breaker persona or a cabinet seat must reach the app it started on
+    // this machine; the workspace sandbox blocks every connection otherwise.
+    if (review) args.push("-c", "sandbox_workspace_write.network_access=true");
     if (request.model) args.push("-m", request.model);
     args.push(prompt);
     return { file: "codex", args };
   }
-  const args = ["-p", prompt, "--output-format", "json", "--effort", request.effort, "--permission-mode", "acceptEdits", "--allowedTools", "Bash", "Read", "Edit", "Write", "Glob", "Grep"];
+  const tools = ["Bash", "Read", "Edit", "Write", "Glob", "Grep", ...(review ? ["Agent", "Skill"] : [])];
+  const args = ["-p", prompt, "--output-format", "json", "--effort", request.effort, "--permission-mode", "acceptEdits", "--allowedTools", ...tools];
   if (request.model) args.push("--model", request.model);
   return { file: "claude", args };
+}
+
+/**
+ * What the other agent's own output says about the run: the models it used
+ * and the cost it reported (Claude Code's JSON result), or the tokens Codex
+ * counted. Nothing here is guessed; a missing field stays missing.
+ */
+export function runUsage(to, stdout) {
+  const models = [];
+  let cost = { usd: null, source: "unknown" };
+  const lines = String(stdout ?? "").split("\n").filter(Boolean);
+  if (to === "claude") {
+    try {
+      const result = JSON.parse(lines.at(-1));
+      for (const id of Object.keys(result.modelUsage ?? {})) models.push(id);
+      if (typeof result.total_cost_usd === "number" && result.total_cost_usd >= 0) cost = { usd: result.total_cost_usd, source: "reported" };
+    } catch {}
+    return { models, cost };
+  }
+  const tokens = { input: 0, output: 0, cached_input: 0 };
+  let counted = false;
+  for (const line of lines) {
+    try {
+      const event = JSON.parse(line);
+      const model = event.model ?? event.item?.model ?? event.thread?.model;
+      if (typeof model === "string" && model && !models.includes(model)) models.push(model);
+      const usage = event.type === "turn.completed" ? event.usage : null;
+      if (usage && typeof usage === "object") {
+        counted = true;
+        tokens.input += Number(usage.input_tokens) || 0;
+        tokens.output += Number(usage.output_tokens) || 0;
+        tokens.cached_input += Number(usage.cached_input_tokens) || 0;
+      }
+    } catch {}
+  }
+  if (counted) cost = { usd: null, tokens, source: "unknown" };
+  return { models, cost };
 }
 
 export function classifyOutcome({ exitCode, timedOut, stderr, stdout, answer }) {
@@ -310,20 +384,33 @@ export function runChild({ file, args, cwd, env, timeoutMs }) {
   });
 }
 
+/** Copy a review run's report folder out of the throwaway copy before it is removed. */
+function keepReport(from, to) {
+  try {
+    if (!fs.statSync(from).isDirectory()) return null;
+    fs.mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
+    fs.cpSync(from, to, { recursive: true, dereference: false, errorOnExist: false, force: true });
+    return to;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Run one consultation. Returns a result object; never throws for an expected
  * refusal (those come back with outcome "refused" or "budget_exhausted").
  */
-export async function consult(input, { cwd = process.cwd(), env = process.env, runner = runChild, copier = makeCopy } = {}) {
+export async function consult(input, { cwd = process.cwd(), env = process.env, runner = runChild, copier = makeCopy, reviewRun = false, reportTo = null } = {}) {
   const host = currentHost(env);
   const refuse = (outcome, reason) => ({ outcome, reason });
   if (env.SUPER_OUTER_CONSULT_DEPTH) return refuse("refused", "This agent is itself a consultant; it cannot start another consultation.");
   let request;
   try {
-    request = normaliseRequest(input, { host });
+    request = normaliseRequest(input, { host, reviewRun });
   } catch (error) {
     return refuse("refused", error.message);
   }
+  const review = isReviewPurpose(request.purpose);
   const mode = gearboxMode(env);
   if ((mode === "solo" || mode === "off") && !request.owner_asked) {
     return refuse("refused", `The owner has set the gearbox to ${mode}, so the other agent is not consulted unless the owner asks for it (send "owner_asked": true).`);
@@ -347,7 +434,7 @@ export async function consult(input, { cwd = process.cwd(), env = process.env, r
     copy = made.copy;
     const briefDir = path.join(copy, BRIEF_DIR);
     fs.mkdirSync(briefDir, { recursive: true });
-    const answerFile = path.join(briefDir, "answer.md");
+    const answerFile = path.join(briefDir, review ? "answer.json" : "answer.md");
     let diffStat = "";
     try { diffStat = git(copy, ["diff", "--stat", `${made.snapshot}~1`, made.snapshot]); } catch {}
     const brief = buildBrief(request, { root, copy, answerFile, failures: knownFailures(root, env), diffStat });
@@ -364,6 +451,7 @@ export async function consult(input, { cwd = process.cwd(), env = process.env, r
     const result = await runner({ file, args, cwd: copy, env: childEnv, timeoutMs: request.timeout_s * 1000 });
     let answer = "";
     try { answer = fs.readFileSync(answerFile, "utf8").trim(); } catch {}
+    const reportDir = review && reportTo ? keepReport(path.join(briefDir, "report"), reportTo) : null;
     const lastMessage = answer ? "" : fallbackAnswer(request.to, result.stdout).trim();
     const outcome = classifyOutcome({ ...result, answer });
     const testChangesSeen = testChanges(root, baseRef(root));
@@ -392,6 +480,7 @@ export async function consult(input, { cwd = process.cwd(), env = process.env, r
       snapshot: keep ? made.snapshot : null,
       see_changes: keep ? `git -C "${made.copy}" diff ${made.snapshot}` : null,
       note: "A consultation is advice from another agent, not proof. Verify anything you adopt with the tests.",
+      ...(review ? { report_dir: reportDir, usage: runUsage(request.to, result.stdout) } : {}),
       ...(outcome === "ok" ? {} : { error_tail: `${result.stderr}`.trim().split("\n").slice(-5).join("\n").slice(0, 1200) }),
     };
   } catch (error) {

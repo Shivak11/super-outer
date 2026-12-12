@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harness-kit/schemas/doctor-report.schema.json",
+  "title": "Harness kit: doctor report (--json)",
+  "description": "What `kit doctor --json` prints and runDoctor returns. Five evidence levels per host, each reported by name and never merged. exit_code follows the kit rules: 0 no fault, 1 a required thing is broken, missing or blocked, 3 installed and waiting for the owner's Codex /hooks review, 4 no host found. summary is the one-line result; it never says ready or no fault while exit_code is not 0.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "plugin", "version", "mode", "outcome", "exit_code", "summary", "home", "hosts", "plugin_checks", "github", "not_checked"],
+  "properties": {
+    "schema": { "const": "harness-kit/doctor-report@1" },
+    "plugin": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "version": { "description": "Version of the copy that ran the doctor.", "type": ["string", "null"] },
+    "mode": { "enum": ["static", "starts", "live"] },
+    "outcome": { "enum": ["ok", "failed", "pending-review", "no-host"] },
+    "exit_code": { "enum": [0, 1, 3, 4] },
+    "summary": { "type": "string", "minLength": 1, "maxLength": 400 },
+    "home": { "type": "string" },
+    "project": { "type": ["string", "null"] },
+    "hosts": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["host", "name", "present", "profile", "profile_source", "outcome", "levels", "level", "plugin", "findings"],
+        "properties": {
+          "host": { "enum": ["claude", "codex"] },
+          "name": { "enum": ["Claude Code", "Codex"] },
+          "present": { "type": "boolean" },
+          "host_version": { "type": ["string", "null"] },
+          "profile": { "type": ["string", "null"] },
+          "profile_source": { "enum": [null, "given", "--home", "default", "CLAUDE_CONFIG_DIR", "CODEX_HOME"] },
+          "outcome": { "enum": ["ok", "failed", "pending-review", "absent", "not-used"] },
+          "levels": {
+            "type": "object", "additionalProperties": false,
+            "required": ["installed", "enabled", "trusted", "starts", "running"],
+            "properties": {
+              "installed": { "$ref": "#/$defs/state" },
+              "enabled": { "$ref": "#/$defs/state" },
+              "trusted": { "$ref": "#/$defs/state" },
+              "starts": { "$ref": "#/$defs/state" },
+              "running": { "$ref": "#/$defs/state" }
+            }
+          },
+          "level": { "description": "The highest level proved with every lower one proved or not applicable.", "enum": [null, "installed", "enabled", "trusted", "starts", "running"] },
+          "plugin": {
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object", "additionalProperties": false, "required": ["id", "version", "enabled", "roots", "digest"],
+                "properties": {
+                  "id": { "type": "string" },
+                  "version": { "type": ["string", "null"] },
+                  "enabled": { "type": "boolean" },
+                  "roots": {
+                    "type": "array",
+                    "items": {
+                      "type": "object", "additionalProperties": false, "required": ["path", "role"],
+                      "properties": { "path": { "type": "string" }, "role": { "enum": ["loaded", "cache copy", "marketplace"] } }
+                    }
+                  },
+                  "commit": { "type": ["string", "null"] },
+                  "digest": {
+                    "type": "object", "additionalProperties": false, "required": ["checked", "matches"],
+                    "properties": { "checked": { "type": "boolean" }, "matches": { "type": ["boolean", "null"] }, "expected": { "type": ["string", "null"] }, "actual": { "type": ["string", "null"] }, "reason": { "type": ["string", "null"] } }
+                  }
+                }
+              }
+            ]
+          },
+          "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+          "next_step": { "type": ["string", "null"] },
+          "evidence": { "description": "Raw evidence from the start and live probes, for --json readers.", "type": "object" }
+        }
+      }
+    },
+    "plugin_checks": {
+      "description": "Checks that are not about one host: companions, outside binaries, duplicate and standalone copies, extra checks.",
+      "type": "array", "items": { "$ref": "#/$defs/finding" }
+    },
+    "github": {
+      "description": "How the installed copy relates to the newest CI-proved commit on GitHub. Notes only; it never changes exit_code.",
+      "type": "object", "additionalProperties": false, "required": ["relation", "checked"],
+      "properties": {
+        "checked": { "type": "boolean" },
+        "relation": { "enum": [null, "equal", "behind", "ahead", "diverged", "unknown"] },
+        "installed_commit": { "type": ["string", "null"] },
+        "installed_source": { "enum": [null, "receipt", "host-record", "digest-match", "unknown"] },
+        "target_commit": { "type": ["string", "null"] },
+        "reason": { "type": ["string", "null"] }
+      }
+    },
+    "self_update": {
+      "description": "What the self-update run before this doctor did, if it ran.",
+      "oneOf": [{ "type": "null" }, { "type": "object" }]
+    },
+    "not_checked": { "description": "Skills the owner marked not used on this machine, and checks skipped in this mode.", "type": "array", "items": { "type": "string" } },
+    "notices": { "description": "Unacknowledged owner notices from self-update.", "type": "array", "items": { "type": "string" } }
+  },
+  "$defs": {
+    "state": { "enum": ["proved", "failed", "pending", "not-checked", "not-applicable", "not-attempted"] },
+    "finding": {
+      "type": "object", "additionalProperties": false, "required": ["code", "severity", "message"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+        "severity": { "description": "fault -> exit 1; pending -> exit 3 when there is no fault; warning and note never change the exit code.", "enum": ["fault", "pending", "warning", "note"] },
+        "message": { "type": "string", "minLength": 3, "maxLength": 600 },
+        "host": { "enum": ["claude", "codex", null] },
+        "path": { "type": "string" },
+        "blocks": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

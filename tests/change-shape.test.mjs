@@ -7,6 +7,7 @@ import {
   ACTIVATION_SHAPES,
   isRoutineRebuildOnly,
 } from "../src/change-shape.mjs";
+import { cpuMs } from "./helpers/cpu-time.mjs";
 
 const shapeOf = (text, options) => classifyChangeShape(text, options).shape;
 const activates = (text, options) => classifyChangeShape(text, options).activation;
@@ -373,9 +374,8 @@ test("a monitoring tool named as a style does not turn a customer dashboard into
 });
 
 test("a long run of white space does not slow the classifier", () => {
-  const started = performance.now();
-  classifyChangeShape(`Build a new reports page${" ".repeat(100000)}\t\t${"\n".repeat(20000)}now`);
-  assert.ok(performance.now() - started < 1000, "classification took longer than a second");
+  const took = cpuMs(() => classifyChangeShape(`Build a new reports page${" ".repeat(100000)}\t\t${"\n".repeat(20000)}now`));
+  assert.ok(took < 1000, "classification took longer than a second");
 });
 
 // 5.8.0: Jev reads "rebuild" literally, so a routine rebuild that asks for no

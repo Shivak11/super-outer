@@ -16,7 +16,11 @@ tests/.tmp/
 .engineering/super-outer/current-task.json
 .engineering/super-outer/tasks/
 
+__pycache__/
 
 # claude plugin eval output (full transcripts)
 evals/results/
 
+# Local cabinet working files
+.shva/
+.engineering/super-outer/cabinet/runs/

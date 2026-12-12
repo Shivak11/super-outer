@@ -12,22 +12,27 @@ import path from "node:path";
 import test from "node:test";
 
 import {
-  AFTER_JEV_RESERVE_MS, AFTER_SEARCH_RESERVE_MS, JEV_FLOOR_MS, PROMPT_DEADLINE_MS, SEARCH_FLOOR_MS, stepBudget,
+  AFTER_JEV_RESERVE_MS, AFTER_SEARCH_RESERVE_MS, JEV_FLOOR_MS, MAX_PROMPT_DEADLINE_MS, PROMPT_DEADLINE_MS, promptDeadlineMs, SEARCH_FLOOR_MS, stepBudget,
 } from "../src/hook-deadline.mjs";
 import { TIMEOUT_MS as JEV_LIMIT_MS } from "../src/jev/client.mjs";
 import { isolatedEnv } from "./helpers/isolated-env.mjs";
 import { startServer } from "./helpers/jev-server.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const HOOK = path.resolve("hooks/super-outer-hook.mjs");
 const FAKE_KEY = ["test", "only", "key", "0123456789"].join("-");
-const LATE_START_MS = 2000;
+// Jev's call is shortened when the hook reaches it more than 1.2 s after
+// launch (4 s less the 0.3 s reserve and Jev's own 2.5 s) and skipped after
+// 3.4 s. Holding the start 1.3 s puts it just inside that window, which
+// leaves the most room for a loaded machine's slow start before the skip.
+const LATE_START_MS = 1300;
 // A preload that holds the process before the hook's first line runs, as a
 // busy computer does. performance.now() in the hook counts this time.
 // NODE_OPTIONS splits at spaces, so the code is percent-encoded.
 const lateStart = (ms) => `--import=data:text/javascript,${encodeURIComponent(`const until = Date.now() + ${ms}; while (Date.now() < until) {}`)}`;
 
 const temporary = (t, prefix) => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const directory = tempDir(prefix);
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   return directory;
 };
@@ -71,23 +76,20 @@ test("each step gets what is left before the deadline, up to its own limit", () 
   assert.equal(search(PROMPT_DEADLINE_MS - AFTER_SEARCH_RESERVE_MS - SEARCH_FLOOR_MS + 1), 0);
 });
 
-test("the hosts allow the prompt hook more time than its own deadline, and the Cursor bridge answers a prompt inside Cursor's limit", () => {
+test("a setting can lengthen the deadline up to its cap, never shorten it, and anything else keeps four seconds", () => {
+  assert.equal(promptDeadlineMs({}), PROMPT_DEADLINE_MS);
+  assert.equal(promptDeadlineMs({ SUPER_OUTER_HOOK_DEADLINE_MS: "6000" }), 6000);
+  assert.equal(promptDeadlineMs({ SUPER_OUTER_HOOK_DEADLINE_MS: "60000" }), MAX_PROMPT_DEADLINE_MS);
+  for (const value of ["1000", "0", "-5", "", "soon", "4500.5", "1e9"]) {
+    assert.equal(promptDeadlineMs({ SUPER_OUTER_HOOK_DEADLINE_MS: value }), value === "1e9" ? MAX_PROMPT_DEADLINE_MS : PROMPT_DEADLINE_MS, value);
+  }
+  const shared = readJson("hooks/hooks.json").hooks.UserPromptSubmit[0].hooks[0];
+  assert.ok(shared.timeout * 1000 >= MAX_PROMPT_DEADLINE_MS + 2000, `the host limit of ${shared.timeout} s leaves room for a late start under the longest deadline`);
+});
+
+test("the hosts allow the prompt hook more time than its own deadline", () => {
   const shared = readJson("hooks/hooks.json").hooks.UserPromptSubmit[0].hooks[0];
   assert.ok(shared.timeout * 1000 >= PROMPT_DEADLINE_MS + 5000, `the host limit of ${shared.timeout} s leaves room for a late start`);
-
-  const cursor = readJson("adapters/cursor/hooks.json").hooks;
-  assert.equal(cursor.beforeSubmitPrompt[0].timeout, shared.timeout, "Cursor waits as long as Claude Code and Codex");
-
-  const bridge = fs.readFileSync("adapters/cursor/bridge.mjs", "utf8");
-  const waits = Object.fromEntries([...bridge.matchAll(/^\s+(\w+): ([\d_]+),?$/gm)].map(([, event, ms]) => [event, Number(ms.replace(/_/g, ""))]));
-  const promptLimitMs = cursor.beforeSubmitPrompt[0].timeout * 1000;
-  assert.ok(waits.beforeSubmitPrompt > 0 && waits.beforeSubmitPrompt < promptLimitMs, `the bridge waits ${waits.beforeSubmitPrompt} ms for a prompt, inside Cursor's ${promptLimitMs} ms`);
-  // A refusal that arrives late must still reach Cursor, so the bridge never
-  // gives up on a tool call or a stop before Cursor does.
-  for (const event of ["preToolUse", "stop"]) {
-    const limitMs = cursor[event][0].timeout * 1000;
-    assert.ok(waits[event] >= limitMs, `the bridge waits ${waits[event]} ms for ${event}, no less than Cursor's ${limitMs} ms`);
-  }
 });
 
 test("a late start shortens Jev's call, and the route still arrives before the deadline", async (t) => {
@@ -115,19 +117,35 @@ test("a late start shortens Jev's call, and the route still arrives before the d
   }, env);
 
   assert.match(output.hookSpecificOutput?.additionalContext ?? "", /^Super-outer routed this request as (FOCUSED|FULL|CRITICAL)\./);
-  assert.equal(server.requests.length, 1, "Jev was still asked");
 
   const lines = probeLines(probe).filter((line) => line.event === "UserPromptSubmit");
   const started = lines.find((line) => line.phase === "started");
   const routed = lines.find((line) => line.phase === "routed");
   const completed = lines.find((line) => line.phase === "completed");
-  assert.equal(routed.jev_status, "failed");
-  assert.equal(routed.jev_reason, "deadline", "a call the deadline cut short is not recorded as Jev's own timeout");
-  assert.ok(routed.jev_timeout_ms > 0 && routed.jev_timeout_ms < JEV_LIMIT_MS, `Jev was given ${routed.jev_timeout_ms} ms`);
   assert.ok(started.since_launch_ms >= LATE_START_MS, `the hook started ${started.since_launch_ms} ms after launch`);
-  // Generous: a busy test machine slows the work after Jev, and the deadline
-  // assertions above already fail on code without the deadline.
-  assert.ok(completed.since_launch_ms < PROMPT_DEADLINE_MS + 2000, `the route was out ${completed.since_launch_ms} ms after launch`);
+  // The rule is checked against the moment the hook itself decided, from its
+  // probe, so the test holds however busy the machine is. At rest the hook
+  // reaches Jev inside the window and the call is shortened; a machine slow
+  // enough to push it past 3.4 s gets the skip, which is the same rule.
+  const left = Math.floor(PROMPT_DEADLINE_MS - routed.jev_decided_at_ms - AFTER_JEV_RESERVE_MS);
+  assert.ok(Math.abs(routed.jev_budget_ms - (left >= JEV_FLOOR_MS ? left : 0)) <= 1, `with ${left} ms left the hook granted ${routed.jev_budget_ms} ms`);
+  if (routed.jev_budget_ms > 0) {
+    assert.equal(server.requests.length, 1, "Jev was still asked");
+    assert.equal(routed.jev_status, "failed");
+    assert.equal(routed.jev_reason, "deadline", "a call the deadline cut short is not recorded as Jev's own timeout");
+    assert.ok(routed.jev_timeout_ms > 0 && routed.jev_timeout_ms < JEV_LIMIT_MS, `Jev was given ${routed.jev_timeout_ms} ms`);
+  } else {
+    assert.equal(server.requests.length, 0, "with too little left nothing was sent");
+    assert.deepEqual([routed.jev_status, routed.jev_reason], ["skipped", "no_time"]);
+  }
+  // The route arrives in time because the hook never plans to wait past the
+  // deadline, and the work after Jev is quick. Both are read from the hook's
+  // own probe: its plan, and its computing time. The wall clock around them
+  // also counts the waits of a loaded machine, which the hook cannot change.
+  if (routed.jev_budget_ms > 0) {
+    assert.ok(routed.jev_decided_at_ms + routed.jev_timeout_ms <= PROMPT_DEADLINE_MS - AFTER_JEV_RESERVE_MS + 1, `Jev could run to ${routed.jev_decided_at_ms + routed.jev_timeout_ms} ms after launch`);
+  }
+  assert.ok(completed.cpu_ms - routed.cpu_ms < 2000, `the work after Jev took ${completed.cpu_ms - routed.cpu_ms} ms of computing`);
 });
 
 test("with too little time left, Jev and the checklist search are skipped, and the walk notice waits for the next prompt", async (t) => {
@@ -161,6 +179,8 @@ test("with too little time left, Jev and the checklist search are skipped, and t
   assert.ok(!lateContext.includes(WALK), "an unchecked search does not claim that nothing is covered");
 
   // The next planning prompt starts on time, searches, and says it once.
-  const next = await ask("Go ahead and plan the build of the agent's editing flow.", { SUPER_OUTER_JEV: "off" });
+  // This prompt is about the kept notice, not the deadline: the longest
+  // deadline keeps a loaded machine's slow start from skipping the search.
+  const next = await ask("Go ahead and plan the build of the agent's editing flow.", { SUPER_OUTER_JEV: "off", SUPER_OUTER_HOOK_DEADLINE_MS: String(MAX_PROMPT_DEADLINE_MS) });
   assert.ok((next.hookSpecificOutput?.additionalContext ?? "").includes(WALK), "the notice was kept for a prompt that could check");
 });

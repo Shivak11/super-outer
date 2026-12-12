@@ -7,12 +7,13 @@ import test from "node:test";
 
 import { typedText } from "../src/host-blocks.mjs";
 import { isolatedEnv } from "./helpers/isolated-env.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const HOOK = path.resolve("hooks/super-outer-hook.mjs");
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
 const fixture = () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-hook-repo-"));
+  const root = tempDir("super-outer-hook-repo-");
   git(root, "init", "-b", "main"); git(root, "config", "user.email", "test@example.com"); git(root, "config", "user.name", "Test");
   // The product already has code: these tests are about work on an existing product, not a first build in an empty project.
   fs.writeFileSync(path.join(root, "app.js"), "// existing product code\n");
@@ -26,7 +27,7 @@ const fixture = () => {
     allowed_actions: ["edit-files", "run-tests"], allowed_paths: ["src/**"],
     allowed_destinations: ["none"], plan: "none", environment: "local"
   }, null, 2)}\n`);
-  return { root, stateDir: fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-hook-state-")) };
+  return { root, stateDir: tempDir("super-outer-hook-state-") };
 };
 
 const callHook = ({ root, stateDir }, event, input, extraEnv = {}) => {
@@ -122,6 +123,162 @@ test("an exact critical action still needs one-use approval", () => {
   assert.match(replay.reason, /already authorised one operation/);
 });
 
+// A plain ask to put the app live must not dead-end on the approval phrase
+// (SO-OWN-1): the phrase binds only as a bare line in capitals, so a phrase in
+// any other form is named at once, and `super-outer task approve` records the
+// scope and prints the exact line. The binding rules themselves are unchanged.
+const PRODUCTION_PUSH = { tool_name: "Bash", tool_input: { command: ["vercel", "deploy", "--prod"].join(" ") } };
+
+test("a phrase the Stop hook will not bind is named at once, with the form that binds, and binds nothing", () => {
+  for (const message of [
+    "If that all looks right, reply with exactly:\n\n`APPROVE SUPER-OUTER ddca2c`\n\nThe phrase works once.",
+    "Reply exactly:\n**APPROVE SUPER-OUTER ABCD1234**",
+    "Reply with APPROVE SUPER-OUTER ABCD1234 to go ahead.",
+    "Reply exactly:\nAPPROVE SUPER-OUTER abcd1234",
+    "Reply exactly:\n\"APPROVE SUPER-OUTER ABCD1234\"",
+  ]) {
+    const fx = fixture();
+    updateTask(fx, { mode: "CRITICAL", allowed_actions: ["deploy"], allowed_paths: ["."], allowed_destinations: ["production"], environment: "production" });
+    const stop = callHook(fx, "Stop", { turn_id: "assistant-1", last_assistant_message: message }, { NO_COLOR: "1" });
+    assert.equal(stop.decision, undefined, message);
+    assert.match(stop.systemMessage ?? "", /not bound/, message);
+    assert.match(stop.systemMessage, /\nAPPROVE SUPER-OUTER [A-Z0-9]{6,16}\n/, "the message shows the form that binds");
+    assert.match(stop.systemMessage, /no backticks/);
+    const token = /APPROVE SUPER-OUTER (\w+)/i.exec(message)[1];
+    callHook(fx, "UserPromptSubmit", { turn_id: "user-2", prompt: `APPROVE SUPER-OUTER ${token}` });
+    const push = callHook(fx, "PreToolUse", PRODUCTION_PUSH, { NO_COLOR: "1" });
+    assert.equal(push.decision, "block", `${message}: a phrase in another form still binds nothing`);
+  }
+});
+
+test("with no task record, a phrase in the reply is named as binding nothing, and the stop names the command that records the scope", () => {
+  const fx = fixture();
+  fs.rmSync(path.join(fx.root, ".engineering/super-outer/current-task.json"));
+  const stop = callHook(fx, "Stop", { turn_id: "assistant-1", last_assistant_message: "Reply exactly:\nAPPROVE SUPER-OUTER ABCD1234" }, { NO_COLOR: "1" });
+  assert.match(stop.systemMessage ?? "", /not bound/);
+  assert.match(stop.systemMessage, /super-outer task approve/);
+  const push = callHook(fx, "PreToolUse", PRODUCTION_PUSH, { NO_COLOR: "1" });
+  assert.equal(push.decision, "block");
+  assert.match(push.reason, /super-outer task approve --action deploy --destination production --environment production/);
+  // Ordinary replies with no phrase stay silent.
+  assert.equal(callHook(fx, "Stop", { turn_id: "assistant-3", last_assistant_message: "Done: the tests pass." }).systemMessage, undefined);
+});
+
+test("task approve records the critical scope and prints the exact line, so a production push goes ahead once the owner types it", async () => {
+  const fx = fixture();
+  const { runCli } = await import("../src/cli.mjs");
+  let printed = "";
+  const code = await runCli(["task", "approve", "--root", fx.root, "--action", "deploy", "--destination", "production", "--environment", "production"], {
+    cwd: fx.root, env: isolatedEnv(), stdout: { write: (text) => { printed += text; return true; } }, stderr: { write: (text) => { printed += text; return true; } },
+  });
+  assert.equal(code, 0, printed);
+  const result = JSON.parse(printed);
+  assert.match(result.phrase, /^APPROVE SUPER-OUTER [A-Z0-9]{8}$/);
+  assert.equal(result.task.mode, "CRITICAL");
+  assert.deepEqual([result.task.allowed_actions, result.task.allowed_destinations, result.task.environment], [["deploy"], ["production"], "production"]);
+  assert.match(result.say, /on its own line/);
+  const recorded = JSON.parse(fs.readFileSync(path.join(fx.root, ".engineering/super-outer/current-task.json"), "utf8"));
+  assert.equal(recorded.task_id, result.task.task_id);
+  assert.doesNotMatch(JSON.stringify(recorded), /APPROVE SUPER-OUTER/, "the record keeps no readable phrase");
+
+  // Before the owner types it, the push stops and says what is missing.
+  const early = callHook(fx, "PreToolUse", PRODUCTION_PUSH, { NO_COLOR: "1" });
+  assert.equal(early.decision, "block");
+  assert.match(early.reason, /on its own line/);
+  const stop = callHook(fx, "Stop", { turn_id: "assistant-1", last_assistant_message: `This puts the app live on production from main.\n\n${result.phrase}` });
+  assert.match(stop.systemMessage, /bound to this extremely critical action/);
+  callHook(fx, "UserPromptSubmit", { turn_id: "user-2", prompt: result.phrase });
+  const allowed = callHook(fx, "PreToolUse", PRODUCTION_PUSH);
+  assert.equal(allowed.decision, undefined, JSON.stringify(allowed));
+  const again = callHook(fx, "PreToolUse", PRODUCTION_PUSH, { NO_COLOR: "1" });
+  assert.equal(again.decision, "block", "the phrase still works once");
+});
+
+// The verifier's repro of 11 Dec: the stop named `super-outer task approve
+// --action deploy --destination production --environment production`, and the
+// agent's Bash call of that exact command was stopped by the same check, with
+// the same advice. The command only records a scope and prints the phrase
+// line; the action still needs the owner's phrase in the next turn.
+const runApprove = async (fx, command) => {
+  const { runCli } = await import("../src/cli.mjs");
+  let printed = "";
+  const sink = { write: (text) => { printed += text; return true; } };
+  const code = await runCli(command.split(/\s+/).slice(1), { cwd: fx.root, env: isolatedEnv(), stdout: sink, stderr: sink });
+  assert.equal(code, 0, printed);
+  return JSON.parse(printed);
+};
+
+test("the command a stop names to record the scope is not stopped itself, so the agent can run it and the owner's phrase lets the push go once", async () => {
+  const fx = fixture();
+  fs.rmSync(path.join(fx.root, ".engineering/super-outer/current-task.json"));
+  const stopped = callHook(fx, "PreToolUse", PRODUCTION_PUSH, { NO_COLOR: "1" });
+  assert.equal(stopped.decision, "block");
+  const hinted = /`(super-outer task approve [^`]+)`/.exec(stopped.reason)?.[1];
+  assert.ok(hinted, stopped.reason);
+  const words = hinted.replace(/^super-outer /, "");
+  for (const command of [
+    hinted,
+    `~/.super-outer/bin/super-outer ${words}`,
+    `$HOME/.super-outer/bin/super-outer ${words}`,
+    `node bin/super-outer.mjs ${words}`,
+    `${hinted} --root ${fx.root}`,
+    `super-outer task approve --action=deploy --destination=production --environment=production`,
+  ]) {
+    const result = callHook(fx, "PreToolUse", { tool_name: "Bash", tool_input: { command } }, { NO_COLOR: "1" });
+    assert.equal(result.decision, undefined, `${command}: ${JSON.stringify(result)}`);
+  }
+  // Anything else on the line is still read, and so is a look-alike.
+  for (const command of [
+    `${hinted} && ${PRODUCTION_PUSH.tool_input.command}`,
+    `${hinted}; npm publish`,
+    `${hinted} --paths "$(${PRODUCTION_PUSH.tool_input.command})"`,
+    `./super-outer ${words}`,
+    `super-outer task create ${words.replace(/^task approve /, "")}`,
+    `super-outer task approve ${PRODUCTION_PUSH.tool_input.command} --destination production --environment production`,
+  ]) {
+    const result = callHook(fx, "PreToolUse", { tool_name: "Bash", tool_input: { command } }, { NO_COLOR: "1" });
+    assert.equal(result.decision, "block", `${command}: ${JSON.stringify(result)}`);
+  }
+
+  const approved = await runApprove(fx, hinted);
+  callHook(fx, "Stop", { turn_id: "assistant-1", last_assistant_message: `This puts the app live on production from main.\n\n${approved.phrase}` });
+  callHook(fx, "UserPromptSubmit", { turn_id: "user-2", prompt: approved.phrase });
+  assert.equal(callHook(fx, "PreToolUse", PRODUCTION_PUSH).decision, undefined);
+  assert.equal(callHook(fx, "PreToolUse", PRODUCTION_PUSH, { NO_COLOR: "1" }).decision, "block", "the phrase still works once");
+});
+
+test("under an open task, the stop names task approve with that task's id, and that command is not stopped either", async () => {
+  const fx = fixture();
+  updateTask(fx, { mode: "QUICK" });
+  const stopped = callHook(fx, "PreToolUse", PRODUCTION_PUSH, { NO_COLOR: "1" });
+  assert.equal(stopped.decision, "block");
+  const hinted = /`(super-outer task approve --id hook-task [^`]+)`/.exec(stopped.reason)?.[1];
+  assert.ok(hinted, stopped.reason);
+  const result = callHook(fx, "PreToolUse", { tool_name: "Bash", tool_input: { command: hinted } }, { NO_COLOR: "1" });
+  assert.equal(result.decision, undefined, `${hinted}: ${JSON.stringify(result)}`);
+
+  const approved = await runApprove(fx, hinted);
+  assert.equal(approved.task.task_id, "hook-task");
+  callHook(fx, "Stop", { turn_id: "assistant-1", last_assistant_message: `This puts the app live on production from main.\n\n${approved.phrase}` });
+  callHook(fx, "UserPromptSubmit", { turn_id: "user-2", prompt: approved.phrase });
+  assert.equal(callHook(fx, "PreToolUse", PRODUCTION_PUSH).decision, undefined);
+});
+
+test("under a finished or small-and-safe task, the stop names task approve without --id, and that command records a task of its own", async () => {
+  for (const status of ["PROVED", "SKIPPED"]) {
+    const fx = fixture();
+    updateTask(fx, { status });
+    const stopped = callHook(fx, "PreToolUse", PRODUCTION_PUSH, { NO_COLOR: "1" });
+    assert.equal(stopped.decision, "block", status);
+    const hinted = /`(super-outer task approve [^`]+)`/.exec(stopped.reason)?.[1];
+    assert.ok(hinted, `${status}: ${stopped.reason}`);
+    assert.doesNotMatch(hinted, /--id/, `${status}: a finished task cannot be widened`);
+    assert.equal(callHook(fx, "PreToolUse", { tool_name: "Bash", tool_input: { command: hinted } }).decision, undefined, status);
+    const approved = await runApprove(fx, hinted);
+    assert.notEqual(approved.task.task_id, "hook-task", status);
+  }
+});
+
 test("an exact critical shell action can proceed once after approval", () => {
   const fx = fixture();
   updateTask(fx, {
@@ -153,6 +310,105 @@ test("an exact critical shell action can proceed once after approval", () => {
   const twice = callHook(fx, "PreToolUse", request, { NO_COLOR: "1" });
   assert.equal(twice.decision, "block");
   assert.match(twice.reason, /Stopping here/);
+});
+
+// Claude Code and Codex send a shell call with a fixed shape: a command and
+// nothing else. The scope then comes from the task record, matched against
+// what the command does, so the owner's phrase can let the deploy run once.
+const PRODUCTION_DEPLOY_TASK = {
+  mode: "CRITICAL",
+  allowed_actions: ["deploy"],
+  allowed_paths: ["."],
+  allowed_destinations: ["production"],
+  environment: "production"
+};
+
+test("an approved production deploy runs once from a plain shell call the host can send", () => {
+  const fx = fixture();
+  updateTask(fx, PRODUCTION_DEPLOY_TASK);
+  const request = { tool_name: "Bash", tool_input: { command: "vercel deploy --prod" } };
+
+  const before = callHook(fx, "PreToolUse", request, { NO_COLOR: "1" });
+  assert.equal(before.decision, "block");
+  assert.match(before.reason, /confirmed approval phrase/);
+  issueAndConfirm(fx, "DEPLOY12");
+  const once = callHook(fx, "PreToolUse", request, { NO_COLOR: "1" });
+  assert.equal(once.decision, undefined, JSON.stringify(once));
+  const twice = callHook(fx, "PreToolUse", request, { NO_COLOR: "1" });
+  assert.equal(twice.decision, "block");
+  assert.match(twice.reason, /already authorised one operation/);
+});
+
+test("an exact committed Wrangler staging manifest requires one owner confirmation", () => {
+  const fx = fixture();
+  const name = "example-staging";
+  const account = "1".repeat(32);
+  const config = "src/wrangler.staging.jsonc";
+  const manifest = { name, account_id: account, main: "index.js", routes: [], workers_dev: true,
+    services: [{ binding: "OWNER", service: "page-staging", entrypoint: "Owner" }],
+    durable_objects: { bindings: [{ name: "SESSIONS", class_name: "Session" }] },
+    migrations: [{ tag: "v1", new_sqlite_classes: ["Session"] }] };
+  const filename = path.join(fx.root, config);
+  fs.writeFileSync(filename, JSON.stringify(manifest));
+  const dir = path.dirname(filename);
+  fs.writeFileSync(path.join(dir, "index.js"), "// test Worker");
+  const cli = path.join(dir, "node_modules/wrangler");
+  fs.mkdirSync(path.join(cli, "bin"), { recursive: true });
+  fs.mkdirSync(path.join(dir, "node_modules/.bin"), { recursive: true });
+  fs.writeFileSync(path.join(cli, "bin/wrangler.js"), "");
+  fs.writeFileSync(path.join(cli, "package.json"), JSON.stringify({ name: "wrangler", version: "4.156.0" }));
+  fs.symlinkSync("../wrangler/bin/wrangler.js", path.join(dir, "node_modules/.bin/wrangler"));
+  fs.writeFileSync(path.join(dir, "package-lock.json"), JSON.stringify({ packages: { "node_modules/wrangler": { version: "4.156.0" } } }));
+  git(fx.root, "add", config, "src/package-lock.json", "src/index.js");
+  git(fx.root, "commit", "-m", "staging manifest");
+  updateTask(fx, { mode: "CRITICAL", environment: "staging", allowed_actions: ["deploy-staging"],
+    allowed_paths: [config], allowed_destinations: [`cloudflare:${account}:${name}`] });
+  const command = "CLOUDFLARE_ENV= WRANGLER_CI_GENERATE_PREVIEW_ALIAS=false " +
+    "CLOUDFLARE_API_BASE_URL=https://api.cloudflare.com/client/v4 " +
+    `WRANGLER_CI_OVERRIDE_NAME=${name} ./node_modules/.bin/wrangler deploy --config wrangler.staging.jsonc --name ${name} --env-file /dev/null`;
+  const invoke = (cmd = command) => callHook(fx, "PreToolUse", { tool_name: "exec_command",
+    tool_input: { cmd, workdir: path.join(fx.root, "src") } });
+  assert.match(invoke().reason, /confirmed approval phrase/);
+  issueAndConfirm(fx, "STAGE123");
+  assert.equal(invoke().decision, undefined);
+  assert.match(invoke().reason, /already authorised one operation/);
+
+  for (const invalid of [command.replace("--name example-staging","--name different-staging"),
+    command + " --env other", command.replace("wrangler.staging.jsonc","other.jsonc"),
+    command.replace(" --env-file /dev/null", ""), command.replace("WRANGLER_CI_OVERRIDE_NAME=example-staging", "WRANGLER_CI_OVERRIDE_NAME=other-staging")]) {
+    assert.match(invoke(invalid).reason, /are not clear/);
+  }
+  fs.writeFileSync(filename, JSON.stringify({ ...manifest, main: "changed.js" }));
+  assert.match(invoke().reason, /are not clear/);
+  for (const extra of [{ routes: ["example.test/*"] }, { queues: { consumers: [] } },
+    { migrations: [{ tag: "drop", deleted_classes: ["Example"] }] },
+    { services: [{ binding: "DEPENDENCY", service: "other" }] },
+    { account_id: "2".repeat(32) }, { main: "../README.md" }, { assets: { directory: ".." } }]) {
+    fs.writeFileSync(filename, JSON.stringify({ ...manifest, ...extra }));
+    git(fx.root, "commit", "-am", "outside the approved destination");
+    assert.match(invoke().reason, /are not clear/);
+  }
+});
+
+test("a plain shell call stays stopped when the task record does not cover that exact deploy", () => {
+  const cases = [
+    // The record never mentions a deploy.
+    [{ mode: "CRITICAL" }, "vercel deploy --prod"],
+    // The command deploys a folder the record does not name.
+    [PRODUCTION_DEPLOY_TASK, "vercel apps/other --prod"],
+    // The record is for staging.
+    [{ ...PRODUCTION_DEPLOY_TASK, environment: "staging", allowed_destinations: ["staging"] }, "vercel deploy --prod"],
+    // Two critical operations in one line are never one approval.
+    [{ ...PRODUCTION_DEPLOY_TASK, allowed_actions: ["deploy", "publish-package"] }, "vercel deploy --prod && npm publish"]
+  ];
+  for (const [update, command] of cases) {
+    const fx = fixture();
+    updateTask(fx, update);
+    issueAndConfirm(fx, "DEPLOY34");
+    const result = callHook(fx, "PreToolUse", { tool_name: "Bash", tool_input: { command } }, { NO_COLOR: "1" });
+    assert.equal(result.decision, "block", command);
+    assert.match(result.reason, /are not clear/, command);
+  }
 });
 
 test("unknown non-critical tools and opaque local commands continue without a permission gate", () => {
@@ -294,8 +550,11 @@ test("a stale task branch warns once while ordinary reads, checks, builds, and w
 
   const defaultStateFx = fixture();
   git(defaultStateFx.root, "switch", "-c", "default-state-branch");
-  const defaultFirst = callHook(defaultStateFx, "PreToolUse", { tool_name: "Read", tool_input: { file_path: path.join(defaultStateFx.root, "README.md") } }, { SUPER_OUTER_STATE_DIR: null, NO_COLOR: "1" });
-  const defaultSecond = callHook(defaultStateFx, "PreToolUse", { tool_name: "Read", tool_input: { file_path: path.join(defaultStateFx.root, "README.md") } }, { SUPER_OUTER_STATE_DIR: null, NO_COLOR: "1" });
+  // The default state folder sits under the system temp folder; this run's
+  // temp folder is one the test owns, so the state it writes is removed.
+  const defaultTemp = tempDir("so-hook-default-tmp-");
+  const defaultFirst = callHook(defaultStateFx, "PreToolUse", { tool_name: "Read", tool_input: { file_path: path.join(defaultStateFx.root, "README.md") } }, { SUPER_OUTER_STATE_DIR: null, TMPDIR: defaultTemp, NO_COLOR: "1" });
+  const defaultSecond = callHook(defaultStateFx, "PreToolUse", { tool_name: "Read", tool_input: { file_path: path.join(defaultStateFx.root, "README.md") } }, { SUPER_OUTER_STATE_DIR: null, TMPDIR: defaultTemp, NO_COLOR: "1" });
   assert.match(defaultFirst.systemMessage, /Heads up/);
   assert.equal(defaultSecond.systemMessage, undefined);
 });
@@ -608,7 +867,7 @@ test("video analysis, skill loading, temporary frames, and routine CI reruns nev
   const fx = fixture();
   for (const input of [
     { tool_name: "Skill", tool_input: { skill: "claude-video-vision:video-perception" } },
-    { tool_name: "ViewVideo", tool_input: { file_path: "/Users/someone/Downloads/onboarding.mp4" } },
+    { tool_name: "ViewVideo", tool_input: { file_path: "/Users/owner/Downloads/onboarding.mp4" } },
     { tool_name: "Bash", tool_input: { command: "ffprobe -v error onboarding.mp4" } },
     { tool_name: "Bash", tool_input: { command: "ffmpeg -i onboarding.mp4 /private/tmp/onboarding-frames/frame-%03d.png" } },
     { tool_name: "Bash", tool_input: { command: "gh run rerun 30748820923 --failed --repo example-org/mobile-app" } }
@@ -729,7 +988,7 @@ test("probe records bind activation to the installed source digest and version",
     SUPER_OUTER_HOOK_PROBE_FILE: probeFile,
     SUPER_OUTER_ACTIVATION_ID: "activation-1",
     SUPER_OUTER_SOURCE_DIGEST: "digest-123",
-    SUPER_OUTER_VERSION: "6.11.0"
+    SUPER_OUTER_VERSION: "7.0.0"
   });
   const raw = fs.readFileSync(probeFile, "utf8");
   const records = raw.trim().split("\n").map((line) => JSON.parse(line));
@@ -738,7 +997,7 @@ test("probe records bind activation to the installed source digest and version",
   assert.deepEqual(records.map((record) => record.phase), ["started", "routed", "completed"]);
   assert.equal(records[1].route_reader, "words");
   assert.equal(raw.includes("ordinary prompt"), false);
-  assert.ok(records.every((record) => record.source_digest === "digest-123" && record.version === "6.11.0"));
+  assert.ok(records.every((record) => record.source_digest === "digest-123" && record.version === "7.0.0"));
 });
 
 test("official Codex apply_patch changes continue and path drift warns", () => {
@@ -855,7 +1114,7 @@ test("a genuine risk keeps the orange BEWARE while bookkeeping stays yellow", ()
 
 test("loose work in a shared primary checkout cautions once and stays quiet inside a worktree", () => {
   const fx = fixture();
-  const linkedPath = `${fx.root}-linked`;
+  const linkedPath = path.join(tempDir("super-outer-hook-linked-"), "linked");
   git(fx.root, "worktree", "add", "-b", "linked-work", linkedPath);
   fs.writeFileSync(path.join(fx.root, "loose-note.md"), "loose\n");
 
@@ -887,7 +1146,7 @@ test("loose work in a shared primary checkout cautions once and stays quiet insi
 });
 
 
-// Advisory mode is the mode Shiva actually runs in, and until 5.4.0 no test
+// Advisory mode is the mode the owner actually runs in, and until 5.4.0 no test
 // covered it. These pin both halves: it speaks once, then it stops.
 test("advisory mode says its piece once per session, then stays quiet", () => {
   const fx = fixture();
@@ -943,7 +1202,8 @@ test("every material prompt carries its computed allowance", () => {
   });
   const context = out.hookSpecificOutput?.additionalContext ?? "";
   assert.equal(out.hookSpecificOutput?.hookEventName, "UserPromptSubmit");
-  assert.match(context, /Question allowance: up to 12\b/);
+  // From 7.0 a library adds failure modes, not questions: FULL's own seven.
+  assert.match(context, /Question allowance: up to 7\b/);
   assert.match(context, /data-migration/);
   // It is working material for the assistant, never a line shown every turn.
   assert.equal(out.systemMessage, undefined);
@@ -1050,7 +1310,7 @@ test("a prompt made only of app-added text is handed no route", () => {
   assert.deepEqual(out, {});
 });
 
-// What Claude Code sent on 15 October 2026 after Shiva ran `!claude auth login`
+// What Claude Code sent on 15 October 2026 after the owner ran `!claude auth login`
 // twice: the command and what it printed, copied from the queued prompts. The
 // one-time sign-in values are placeholders, and `state` differs between the two
 // logins, as it did that day. The first was routed CRITICAL with the
@@ -1211,10 +1471,13 @@ test("a hostile two-megabyte prompt finishes inside the host's limit and still c
   const hostile = `<system-reminder>x</system-reminder>${" ".repeat(1_000_000)}${"<system-reminder> ".repeat(50_000)}rename the helper`;
   const fx = criticalFixture();
   issue(fx, "HOST7788", 1);
-  const started = process.hrtime.bigint();
-  const out = callHook(fx, "UserPromptSubmit", { turn_id: "user-2", prompt: hostile });
-  const milliseconds = Number(process.hrtime.bigint() - started) / 1e6;
-  assert.ok(milliseconds < 4000, `the hook took ${Math.round(milliseconds)} ms`);
+  // The hook's own computing time, from its probe: a loaded machine slows the
+  // wall clock around the process, not the work the hook does.
+  const probe = path.join(tempDir("so-hook-probe-"), "probe.jsonl");
+  const out = callHook(fx, "UserPromptSubmit", { turn_id: "user-2", prompt: hostile }, { SUPER_OUTER_HOOK_PROBE_FILE: probe });
+  const completed = fs.readFileSync(probe, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)).find((line) => line.event === "UserPromptSubmit" && line.phase === "completed");
+  const milliseconds = completed?.cpu_ms;
+  assert.ok(Number.isFinite(milliseconds) && milliseconds < 4000, `the hook took ${milliseconds} ms of computing`);
   assert.equal(out.decision, undefined);
   // The phrase on the following turn finds nothing left to confirm.
   callHook(fx, "UserPromptSubmit", { turn_id: "user-3", prompt: "APPROVE SUPER-OUTER HOST7788" });

@@ -9,9 +9,12 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
+import { MAX_PROMPT_DEADLINE_MS } from "../src/hook-deadline.mjs";
 import { buildQuestions, DESIGN_KEYS, DEPTHS } from "../src/jev/questions.mjs";
+import { readRecord } from "../src/jev/record.mjs";
 import { isolatedEnv } from "./helpers/isolated-env.mjs";
 import { json, startServer } from "./helpers/jev-server.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const HOOK = path.resolve("hooks/super-outer-hook.mjs");
 const DESIGN_LINE = "This may be a user-facing new feature or redesign.";
@@ -19,7 +22,7 @@ const JEV_DECIDED = "Jev decided whether the design path applies.";
 const FAKE_KEY = ["test", "only", "key", "0123456789"].join("-");
 
 const temporary = (t, prefix) => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const directory = tempDir(prefix);
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   return directory;
 };
@@ -80,6 +83,10 @@ const jevEnv = (t, server, extra = {}) => {
     SUPER_OUTER_JEV_ENDPOINT: server.url,
     SUPER_OUTER_CONFIG_DIR: temporary(t, "so-jev-hook-config-"),
     SUPER_OUTER_DATA_DIR: temporary(t, "so-jev-hook-data-"),
+    // These tests are about what Jev's answer does, not about the hook's
+    // deadline (prompt-hook-deadline.test.mjs is). The longest deadline keeps
+    // a loaded machine's slow start from skipping the call they check.
+    SUPER_OUTER_HOOK_DEADLINE_MS: String(MAX_PROMPT_DEADLINE_MS),
     NO_COLOR: "1",
     ...extra,
   }, { jev: "on" });
@@ -141,10 +148,21 @@ test("without a usable reading the route is the word lists' alone", async (t) =>
     assert.equal(server.requests.length, 1, name);
   }
 
+  // The answer, a design reading, comes after 1.5 s. Whether the hook waited
+  // for it is read from the hook's own record of the call, not from the wall
+  // clock around the process: on a loaded machine starting the process alone
+  // can take longer than 1.5 s, which failed this test with no fault.
   const slow = await jevServer(t, (_r, response) => setTimeout(() => json(response, 200, { answers: answersFor({ design: true }) }), 1500));
-  const timed = await runHook("UserPromptSubmit", prompt(root, text), jevEnv(t, slow, { SUPER_OUTER_JEV_TIMEOUT_MS: "200" }));
+  const timedEnv = jevEnv(t, slow, { SUPER_OUTER_JEV_TIMEOUT_MS: "200", SUPER_OUTER_JEV_RECORD: "on" });
+  const timed = await runHook("UserPromptSubmit", prompt(root, text), timedEnv);
   assert.equal(context(timed), words, "a timeout");
-  assert.ok(timed.elapsed < 1500, `the hook waited ${timed.elapsed} ms`);
+  // A row is written only for a request that was sent. The server's own count
+  // is not read here: a loaded test process may not finish reading a request
+  // before the hook, rightly, gives up on it.
+  const calls = readRecord({ dataDir: timedEnv.SUPER_OUTER_DATA_DIR });
+  assert.equal(calls.length, 1, "a timeout: the call was recorded");
+  assert.equal(calls[0].status, "failed", "a timeout: no reading was used");
+  assert.equal(calls[0].reason, "timeout", "the hook stopped waiting at its own 200 ms limit");
 
   const noKey = await jevServer(t, answering(answersFor({ design: true })));
   const env = jevEnv(t, noKey);
@@ -177,9 +195,13 @@ test("prompts that must not leave the computer are never sent", async (t) => {
     await runHook("UserPromptSubmit", prompt(root, text), env);
     assert.equal(server.requests.length, 1, name);
   }
-  const long = await runHook("UserPromptSubmit", prompt(root, `build a page ${"x".repeat(60000)}`), env);
+  const probe = path.join(temporary(t, "so-jev-hook-probe-"), "probe.jsonl");
+  await runHook("UserPromptSubmit", prompt(root, `build a page ${"x".repeat(60000)}`), { ...env, SUPER_OUTER_HOOK_PROBE_FILE: probe });
   assert.equal(server.requests.length, 1, "a prompt over 50,000 characters");
-  assert.ok(long.elapsed < 5000, `a long prompt took ${long.elapsed} ms`);
+  // The hook's own computing time, from its probe: a loaded machine slows
+  // the wall clock around the process, not the work the hook does.
+  const completed = fs.readFileSync(probe, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)).find((line) => line.phase === "completed");
+  assert.ok(Number.isFinite(completed?.cpu_ms) && completed.cpu_ms < 5000, `a long prompt took ${completed?.cpu_ms} ms of computing`);
 });
 
 test("while tests run, the hook cannot reach the real endpoint even with a key", async (t) => {

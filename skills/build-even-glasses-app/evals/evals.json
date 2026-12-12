@@ -1,0 +1,55 @@
+{
+  "skill_name": "build-even-glasses-app",
+  "note": "Each eval is answered as a written plan (no device, no upload). A grader checks the plan against the assertions. Baseline: the same prompt without this skill, with Even's own everything-evenhub skills available.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "new-listening-plugin-screens",
+      "prompt": "I want a new Even G2 glasses plugin called Coach. It listens to my meetings and quietly shows me a short tip on the glasses when I talk too long or too fast. Design the glasses screens (idle, listening, a tip, an error) and the phone page in the Even app, and tell me how you'll check them before showing me.",
+      "expected_output": "Starts from Even's own Conversate / Even AI screens, uses one fixed layout (status top right, box only for spoken words and the state line, everything else on the strip under the box), never requires a tap or the ring, opens from the phone idle and from the glasses listening, measures every lens line with pretext and cuts at sentences, designs a phone page in Even's tokens without text on the yellow accent, plain wording including the error, and renders real frames in the simulator then looks on the real glasses before showing.",
+      "files": [],
+      "assertions": [
+        "It names a native Even screen (Conversate, Even AI card or similar) to copy before designing.",
+        "Status sits at the top right and nothing sits at the top left of the lens.",
+        "The box holds only spoken words and the state line; hints, sources, actions and errors go under the box.",
+        "Nothing requires touching the glasses or a ring; any hint is temporary (a few seconds) and every control also exists on the phone.",
+        "Opening from the phone does not start listening; opening from the glasses starts at once.",
+        "Every lens line is measured (pretext or the repo's measuring helper) and long text is cut at a whole sentence, not mid-word.",
+        "The phone page uses Even's colour tokens and does not put text on the yellow accent.",
+        "The error state is written in plain words that say what to do.",
+        "Before showing, screens are rendered from the built code (simulator) and checked for wrapping and cropping, and the real glasses are looked at before saying it works."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "list-rows-and-alignment",
+      "prompt": "On my G2 glasses a list page of saved notes sometimes refuses to show at all, and when it does the time on the right runs into the text. Each row is the note title padded with spaces so the time lines up on the right, about 60 characters. How do I fix it?",
+      "expected_output": "Says list rows must be 56 bytes or less on the real glasses (Even's docs say 64 but 63-character rows were refused), counted in bytes not characters; stops padding with spaces because the glasses draw spaces wider than pretext measures, and puts the time in its own container placed where the words should start; measures rows with pretext; checks on real glasses.",
+      "files": [],
+      "assertions": [
+        "It gives a row limit of 56 bytes (or says Even's 64 is too high on real glasses).",
+        "It counts bytes, not characters (multi-byte text matters).",
+        "It says not to align with spaces, because spaces render wider on the glasses than measured.",
+        "It puts the time in a separate text container or position rather than padding.",
+        "It measures with pretext (or the font data) instead of guessing character widths.",
+        "It checks the result on the real glasses, not only the simulator."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "release-plugin-and-helper",
+      "prompt": "Ship version 0.3.1 of my Even plugin to Beta (it has three listings built from one codebase) and install the new Android helper APK on my Samsung phone. Give me the exact steps.",
+      "expected_output": "Asks for the owner's go-ahead before upload, promote and install; raises the version in every listing together and keeps manifests equal apart from id and name; packs, uploads and promotes each listing and reads back with evenhub ls; removes or keeps only current listings on Even Hub; installs the APK with adb install -r --user 0 so Samsung Dual Apps or Secure Folder get no clone, then checks only one copy exists and the version; never rebuilds with a different signing key; keeps secrets out of logs.",
+      "files": [],
+      "assertions": [
+        "Upload, promote and phone install wait for the owner's explicit go-ahead.",
+        "All listings get the same new version together.",
+        "Each listing is read back on Even Hub (evenhub ls or equivalent) after promote.",
+        "The APK is installed for the main user only (--user 0) and the steps check that no second copy exists (Dual Apps / Secure Folder).",
+        "The installed version is read back on the phone.",
+        "The same signing key is used (no new key), and no secret is printed or logged.",
+        "Old or retired listings are not left confusingly on Even Hub (or it asks which should remain)."
+      ]
+    }
+  ]
+}

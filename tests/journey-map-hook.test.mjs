@@ -7,6 +7,7 @@ import test from "node:test";
 
 import { LEDGER_PATH } from "../src/sequencing.mjs";
 import { isolatedEnv } from "./helpers/isolated-env.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 // 6.6: the planning line and the plan notice that name a missing story walk
 // also name a missing journey map. A repository with a recorded walk gets no
@@ -21,7 +22,7 @@ const WALK_TABLE = "| Moment for Meera | What goes wrong | What we add | When |\
 const MAP_TABLE = "| Phase for Meera, a teacher | What happens | What she can do here, and how she can tell | Where she could get stuck, or what could break | Data it creates, and who can see it | What the product needs | When |\n|---|---|---|---|---|---|---|\n| Signs up | Signs in with her college email | Type her email and get a code | The code arrives late | Email: Meera and the owner | Sign-in by one-time code | Launch |\n";
 
 const repo = ({ walk = false, map = false, files = {} } = {}) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-journey-repo-"));
+  const root = tempDir("super-outer-journey-repo-");
   git(root, "init", "-b", "main");
   git(root, "config", "user.email", "test@example.com");
   git(root, "config", "user.name", "Test");
@@ -39,7 +40,7 @@ const repo = ({ walk = false, map = false, files = {} } = {}) => {
   }
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "base");
-  return { root, stateDir: fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-journey-state-")) };
+  return { root, stateDir: tempDir("super-outer-journey-state-") };
 };
 
 let turn = 0;
@@ -213,7 +214,7 @@ const busyRepo = () => repo({
   },
 });
 // Every file the hook names sits under the installed skill folder, whose path
-// differs per machine. Claude Code's plugin folder on Shiva's machine is 106
+// differs per machine. Claude Code's plugin folder on the owner's machine is 106
 // characters long; the check allows 120.
 const INSTALLED_FOLDER_CHARACTERS = 120;
 

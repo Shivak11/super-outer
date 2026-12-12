@@ -14,6 +14,7 @@ Contents:
 - [What the package must show](#what-the-package-must-show)
 - [The first rendered slice](#the-first-rendered-slice)
 - [Who makes it](#who-makes-it)
+- [The owner's own rules for product screens](#the-owners-own-rules-for-product-screens)
 - [Render real frames](#render-real-frames)
 - [Versions and staleness](#versions-and-staleness)
 - [External references](#external-references)
@@ -125,6 +126,33 @@ branch, and it never edits product source on the build branch. Files from a
 human designer are accepted as the package when their provenance is recorded:
 their decisions carry `designer` provenance with the designer as decider, and
 the manifest names the source files.
+
+## The owner's own rules for product screens
+
+An owner may have a design plugin that holds their own rules for drawing
+product screens. Look in the session's skill list for
+`super-design:design-product-screens` and `super-design:restyle-product-screens`
+(in Codex, `$design-product-screens` and `$restyle-product-screens`). When
+either is listed, load it before any frame is drawn:
+
+- `design-product-screens` for a new screen or flow, a redesign, mockups for
+  review, or a mockup of a web page;
+- `restyle-product-screens` when existing screens or mockups take a new look
+  and keep what they do.
+
+Give the `design-prototyper` the reference files that skill names, and have it
+draw to them. Run that skill's usability sweep on the rendered frames, with a
+reviewer who drew nothing, before the owner sees the package. The
+`experience-reviewer` still reviews the built screens later, against the
+manifest.
+
+Super-outer still decides whether a package is required, and this file still
+defines the folder, `manifest.json`, the form of the mockup
+([mockup-stacks.md](mockup-stacks.md)) and the record of the owner's
+acceptance. Where the plugin and this file disagree on those, this file holds;
+on how a screen is thought out, drawn and checked, the plugin's rules hold.
+When neither skill is listed, carry on with this file alone and do not mention
+the plugin.
 
 ## Render real frames
 

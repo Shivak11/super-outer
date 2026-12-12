@@ -1,7 +1,7 @@
 /**
  * The environment a test hands to a process it starts.
  *
- * A test process inherits the developer's environment, and on Shiva's machine
+ * A test process inherits the developer's environment, and on the owner's machine
  * that environment can hold an OpenRouter key. From 5.8.0 the prompt hook can
  * send a typed request to OpenRouter, so a test that passed the environment
  * through unchanged could send test prompts under a real account. This helper
@@ -12,6 +12,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { tempDir } from "./temp-dir.mjs";
 
 export const JEV_VARIABLES = Object.freeze([
   "OPENROUTER_API_KEY",
@@ -28,9 +29,9 @@ export const JEV_VARIABLES = Object.freeze([
 let emptyFolders = null;
 const folders = () => {
   if (emptyFolders) return emptyFolders;
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), "so-isolated-env-"));
+  const base = tempDir("so-isolated-env-");
   process.on("exit", () => fs.rmSync(base, { recursive: true, force: true }));
-  emptyFolders = { config: path.join(base, "config"), data: path.join(base, "data"), home: path.join(base, "home") };
+  emptyFolders = { config: path.join(base, "config"), data: path.join(base, "data"), home: path.join(base, "home"), kitData: path.join(base, "kit-data"), kitConfig: path.join(base, "kit-config") };
   return emptyFolders;
 };
 
@@ -39,12 +40,19 @@ export function isolatedEnv(extra = {}, { jev = "off" } = {}) {
   for (const name of JEV_VARIABLES) delete env[name];
   env.SUPER_OUTER_CONFIG_DIR = folders().config;
   env.SUPER_OUTER_DATA_DIR = folders().data;
-  // The shared hook leaves Cursor events to an installed Cursor bridge, which
-  // it looks for under this home. Shiva's own home has one, so a test that
-  // looked there would pass or fail depending on the computer. Advisory mode
-  // is a personal setting too, and it turns every refusal into a notice.
+  // Any install state a check reads comes from this throwaway home, never the
+  // developer's own, so a test cannot pass or fail by the computer it runs on.
+  // Advisory mode is a personal setting too (removed below), and it turns
+  // every refusal into a notice.
   env.SUPER_OUTER_INSTALL_HOME = folders().home;
+  // The harness kit (super-outer doctor, self-update, ledger) keeps its registry, self-update state and ledgers
+  // under these; a test must never write them into the real home, and never starts a self-update.
+  env.HARNESS_KIT_DATA_HOME = folders().kitData;
+  env.HARNESS_KIT_CONFIG_HOME = folders().kitConfig;
+  env.HARNESS_KIT_SELF_UPDATE = "off";
   delete env.SUPER_OUTER_ENFORCEMENT;
+  // A longer prompt-hook deadline is a per-test choice (src/hook-deadline.mjs).
+  delete env.SUPER_OUTER_HOOK_DEADLINE_MS;
   if (jev === "off") env.SUPER_OUTER_JEV = "off";
   return { ...env, ...extra };
 }

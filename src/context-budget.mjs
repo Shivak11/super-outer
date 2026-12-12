@@ -2,9 +2,8 @@
  * Keeps the text the prompt hook hands to the assistant within a budget.
  *
  * Claude Code replaces a hook's added context with a file path and a
- * 2,000-character preview once it passes 10,000 characters, and Cursor's CLI
- * discards the whole text above the same length. Everything after the preview
- * is then lost, and the lines that hold a build or name a dependency sat near
+ * 2,000-character preview once it passes 10,000 characters. Everything after
+ * the preview is then lost, and the lines that hold a build or name a dependency sat near
  * the end. With 6.8.0 a realistic CRITICAL request reached 10,935 characters
  * from a 120-character install folder.
  *
@@ -61,6 +60,8 @@ export const PRIORITY = Object.freeze([
   "adoption",      // a new dependency or integration
   // The rest, roughly by how much the turn loses without them. The skill
   // holds the procedures behind most of these.
+  "tier",          // the review tier, the checks it pays for and any short walk (7.0)
+  "named",         // protected words the request only names, so no protected floor
   "allowance",     // the question allowance
   "specialists",   // the specialists selected
   "prototype",     // the experiment track

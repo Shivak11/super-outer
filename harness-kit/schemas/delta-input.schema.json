@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harness-kit/schemas/delta-input.schema.json",
+  "title": "Harness kit: delta review input",
+  "description": "What a follow-up review starts from: the earlier run's findings with their stable ids, the base..head diff, and the map from paths to the surfaces a check covers (journeys, cabinet seats, breaker probes, writing sections). `kit delta plan` reads this and decides delta or full; it never judges a finding itself.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "project", "check", "tier", "base", "head", "previous", "diff", "surfaces", "shared_core", "ignore", "history", "policy"],
+  "properties": {
+    "schema": { "const": "harness-kit/delta-input@1" },
+    "project": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "check": { "type": "string", "pattern": "^[a-z0-9][a-z0-9:._-]{0,63}$" },
+    "tier": { "enum": ["T0", "T1", "T2", "T3"] },
+    "base": { "description": "The head commit of the run being built on.", "$ref": "#/$defs/sha" },
+    "head": { "$ref": "#/$defs/sha" },
+    "base_is_ancestor": { "description": "Filled by the caller from git (merge-base --is-ancestor base head). false forces a full run.", "type": "boolean" },
+    "previous": {
+      "description": "The earlier run, or null when there is none (forces a full run).",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object", "additionalProperties": false, "required": ["ledger_line", "findings"],
+          "properties": {
+            "ledger_line": { "type": "string", "pattern": "^L-[a-z0-9]{6,12}-[a-f0-9]{8}$" },
+            "findings": { "type": "array", "items": { "$ref": "#/$defs/previousFinding" } }
+          }
+        }
+      ]
+    },
+    "diff": {
+      "type": "object", "additionalProperties": false, "required": ["files"],
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["path", "status"],
+            "properties": {
+              "path": { "$ref": "#/$defs/repoPath" },
+              "status": { "description": "git name-status letter: Added, Modified, Deleted, Renamed, Copied, Type change.", "enum": ["A", "M", "D", "R", "C", "T"] },
+              "old_path": { "$ref": "#/$defs/repoPath" },
+              "additions": { "type": "integer", "minimum": 0 },
+              "deletions": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "patch_ref": { "description": "Local file holding the full patch, for the reviewer.", "type": "string", "pattern": "^(~/|/)" }
+      }
+    },
+    "surfaces": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "name", "paths"],
+        "properties": {
+          "id": { "$ref": "#/$defs/surfaceId" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "paths": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/glob" } },
+          "journeys": { "type": "array", "items": { "type": "string" } },
+          "seats": { "type": "array", "items": { "type": "string" } },
+          "probes": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "surfaces_map_file": { "description": "Repo path of the surface map; if the diff touches it, the run is full.", "$ref": "#/$defs/repoPath" },
+    "shared_core": { "type": "array", "items": { "$ref": "#/$defs/glob" } },
+    "ignore": { "description": "Paths that select no surface and do not count as unmapped (docs, notes).", "type": "array", "items": { "$ref": "#/$defs/glob" } },
+    "history": {
+      "type": "object", "additionalProperties": false, "required": ["deltas_since_full", "last_full"],
+      "properties": {
+        "deltas_since_full": { "type": "integer", "minimum": 0 },
+        "last_full": { "oneOf": [{ "type": "null" }, { "type": "string", "pattern": "^L-[a-z0-9]{6,12}-[a-f0-9]{8}$" }] }
+      }
+    },
+    "policy": {
+      "type": "object", "additionalProperties": false, "required": ["max_deltas"],
+      "properties": {
+        "max_deltas": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "force_full": { "type": "boolean" }
+      }
+    }
+  },
+  "$defs": {
+    "sha": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+    "surfaceId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9:._-]*$" },
+    "repoPath": { "type": "string", "minLength": 1, "pattern": "^(?!/)[^\\u0000]+$" },
+    "glob": { "type": "string", "minLength": 1, "pattern": "^(?!/)[A-Za-z0-9._@*?{},/-]+$" },
+    "previousFinding": {
+      "type": "object", "additionalProperties": false, "required": ["id", "title", "severity", "status", "surface"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^F-[a-f0-9]{10}$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "severity": { "enum": ["important", "nit", "pre-existing"] },
+        "status": { "enum": ["new", "open", "partly-fixed", "fixed", "carried"] },
+        "surface": { "oneOf": [{ "$ref": "#/$defs/surfaceId" }, { "type": "null" }] },
+        "paths": { "description": "Repo paths the finding was seen in; a change to one re-checks it even off its surface.", "type": "array", "items": { "$ref": "#/$defs/repoPath" } },
+        "real": { "type": ["boolean", "null"] },
+        "p99": { "type": ["boolean", "null"] }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema": "harness-kit/delta-input@1",
+      "project": "Owner/example-app",
+      "check": "cabinet",
+      "tier": "T1",
+      "base": "1111111111111111111111111111111111111111",
+      "head": "2222222222222222222222222222222222222222",
+      "base_is_ancestor": true,
+      "previous": {
+        "ledger_line": "L-mj2k0a9z-11112222",
+        "findings": [
+          { "id": "F-aaaaaaaaaa", "title": "Checkout button hidden on phone", "severity": "important", "status": "open", "surface": "checkout", "paths": ["src/checkout/Button.tsx"] },
+          { "id": "F-bbbbbbbbbb", "title": "Profile photo upload fails silently", "severity": "important", "status": "open", "surface": "profile" }
+        ]
+      },
+      "diff": { "files": [{ "path": "src/checkout/Button.tsx", "status": "M", "additions": 4, "deletions": 2 }] },
+      "surfaces": [
+        { "id": "checkout", "name": "Checkout", "paths": ["src/checkout/**"], "seats": ["careless-phone-user"] },
+        { "id": "profile", "name": "Profile", "paths": ["src/profile/**"], "journeys": ["edit-profile"] }
+      ],
+      "shared_core": ["src/lib/**", "package.json"],
+      "ignore": ["docs/**", "**/*.md"],
+      "history": { "deltas_since_full": 1, "last_full": "L-mj2k0a9z-11112222" },
+      "policy": { "max_deltas": 3 }
+    }
+  ]
+}

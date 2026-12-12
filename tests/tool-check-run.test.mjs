@@ -13,9 +13,10 @@ import { answerRow, auditVerdict, markShown, mcpOwnership, mergeRecord, ownerOf,
 import { maxSatisfying, specKind } from "../src/semver-lite.mjs";
 import { readLock, readStack, readToolCheck } from "../src/stack-facts.mjs";
 import { sessionStartLine } from "../src/session-start.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const NOW = new Date("2026-10-25T09:00:00Z");
-const tmp = (prefix) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+const tmp = (prefix) => tempDir(prefix);
 const project = (files) => {
   const root = tmp("so-tc-");
   for (const [name, text] of Object.entries(files)) {

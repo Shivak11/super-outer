@@ -1,22 +1,17 @@
+// The managed guidance block in host instruction files.
+
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-
-import {
-  renderManagedGuidance,
-  planManagedGuidance,
-  applyManagedGuidance,
-  removeManagedGuidance,
-  managedGuidanceVersion,
-  BEGIN_MARKER,
-  END_MARKER,
-} from "../src/managed-guidance.mjs";
+import { applyManagedGuidance, BEGIN_MARKER, END_MARKER, managedGuidanceVersion, planManagedGuidance, removeManagedGuidance, renderManagedGuidance } from "../src/managed-guidance.mjs";
 import { SUPER_OUTER_VERSION } from "../src/constants.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
+{
 const tmpFile = (contents = null) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "so-guidance-"));
+  const dir = tempDir("so-guidance-");
   const file = path.join(dir, "CLAUDE.md");
   if (contents !== null) fs.writeFileSync(file, contents);
   return file;
@@ -45,9 +40,9 @@ test("a later install replaces only the block, never the surrounding file", () =
   applyManagedGuidance(file, "5.4.0");
   fs.appendFileSync(file, "\n## My own section after the block\n\nalso keep me\n");
 
-  applyManagedGuidance(file, "6.11.0");
+  applyManagedGuidance(file, "7.0.0");
   const after = fs.readFileSync(file, "utf8");
-  assert.match(after, /installed guidance \(v6\.11\.0\)/);
+  assert.match(after, /installed guidance \(v7\.0\.0\)/);
   assert.doesNotMatch(after, /v5\.4\.0/);
   assert.match(after, /keep me/);
   assert.match(after, /My own section after the block/);
@@ -88,8 +83,8 @@ test("version skew is detectable from the file itself", () => {
   const file = tmpFile("# Mine\n");
   applyManagedGuidance(file, "5.4.0");
   assert.equal(managedGuidanceVersion(file), "5.4.0");
-  applyManagedGuidance(file, "6.11.0");
-  assert.equal(managedGuidanceVersion(file), "6.11.0");
+  applyManagedGuidance(file, "7.0.0");
+  assert.equal(managedGuidanceVersion(file), "7.0.0");
   assert.equal(managedGuidanceVersion(path.join(os.tmpdir(), "definitely-absent-so.md")), null);
 });
 
@@ -103,7 +98,7 @@ test("re-running an install makes no change once the block is current", () => {
 });
 
 /**
- * Shiva's own machine keeps `## Super-outer — my own additions` beside the
+ * The owner's own machine keeps `## Super-outer — my own additions` beside the
  * managed block. That is notes, not a competing guidance section: the block
  * must still install and the notes must survive.
  */
@@ -116,3 +111,44 @@ test("personal notes headed Super-outer do not block the block", () => {
   assert.match(text, /Never lose this line\./);
   assert.match(text, /## Super-outer — installed guidance/);
 });
+}
+
+{
+// Joins a list item's wrapped lines (a newline followed by indentation) into one line.
+const oneLine = (text) => text.replace(/\n {2,}/g, " ");
+
+test("the installed guidance tells the host to run doctor once when no route line came with material work", () => {
+  const block = oneLine(renderManagedGuidance());
+  // The block is read even when hooks are skipped, so a silent plugin now reports itself.
+  assert.match(block, /- For material work, if no Super-outer route line came with the request, run `~\/\.super-outer\/bin\/super-outer doctor` once and tell the owner its one-line result\./);
+});
+
+test("the doctor line names the installed launcher, which exists whether or not `super-outer` is on the PATH", () => {
+  assert.match(renderManagedGuidance(), /~\/\.super-outer\/bin\/super-outer doctor/);
+});
+
+test("the block stays a short list inside its markers, with the doctor line as one point", () => {
+  const block = renderManagedGuidance();
+  assert.ok(block.startsWith(BEGIN_MARKER) && block.endsWith(END_MARKER));
+  // Each point is one list item; its wrapped lines are joined before counting.
+  const points = oneLine(block).split("\n").filter((line) => line.startsWith("- "));
+  assert.equal(points.length, 5, "four standing rules and the doctor line");
+  assert.equal(points.filter((line) => line.includes("doctor")).length, 1);
+  assert.ok(block.split("\n").length <= 30, "every session of every project loads this block, so it stays short");
+});
+
+test("an update replaces an older block with one that has the doctor line", () => {
+  const file = path.join(tempDir("so-guidance-doctor-"), "AGENTS.md");
+  const older = [
+    "# Mine", "", BEGIN_MARKER, "<!-- Written by the Super-outer installer. Edits inside this block are replaced. -->", "",
+    "## Super-outer — installed guidance (v6.7.0)", "", "- For material engineering work, use the `super-outer` skill.", "", END_MARKER, "", "## After", "", "keep me", "",
+  ].join("\n");
+  fs.writeFileSync(file, older);
+  const plan = applyManagedGuidance(file);
+  assert.equal(plan.action, "replace");
+  const text = fs.readFileSync(file, "utf8");
+  assert.match(oneLine(text), /run `~\/\.super-outer\/bin\/super-outer doctor` once/);
+  assert.match(text, /^# Mine\n/);
+  assert.match(text, /## After\n\nkeep me\n$/);
+});
+}

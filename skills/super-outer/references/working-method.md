@@ -14,6 +14,7 @@ Contents:
 - [Say it once, and make it worth reading](#say-it-once-and-make-it-worth-reading)
 - [Name the altitude of each step](#name-the-altitude-of-each-step)
 - [Learn from a correction](#learn-from-a-correction)
+- [Before writing in a shared checkout](#before-writing-in-a-shared-checkout)
 
 ## Anticipate what the work implies
 
@@ -45,11 +46,10 @@ Maintenance work — a rename, a typo, reordering comments — never summons an
 archetype. A protected domain still outranks that exemption: renaming a column
 on the payments table is payments work.
 
-A matched archetype raises the ceiling to twelve, above every ordinary tier.
-Before the thing exists is the one moment when asking is cheapest and a wrong
-assumption is most expensive. The raise is a ceiling, never a quota: the floor
-stays at one, and a question invented to reach twelve is the ceremony this tool
-removed. For `FOCUSED` work and above, run the [engineering approach](engineering-approach.md) stage next.
+A matched archetype adds failure modes, not questions: the depth's own
+allowance stands (from 7.0; it used to raise the ceiling to twelve). Check each
+mode against the repository and report what it already answers; ask only what
+is left, within the allowance. For `FOCUSED` work and above, run the [engineering approach](engineering-approach.md) stage next.
 
 ## Settle the life of what a change creates
 
@@ -209,3 +209,21 @@ session. Fix the instruction, file or assumption that caused the mistake in the
 same piece of work, store each lesson once in one shape, and retire a
 workaround when the weakness it covered is gone. The procedure is in
 [learning-loop.md](learning-loop.md).
+
+## Before writing in a shared checkout
+
+[SKILL.md](../SKILL.md#begin-with-evidence) step 2 points here. It holds on
+every route, before the first file is written.
+
+- Read every root contributor file, such as `AGENTS.md`, `CONTRIBUTING.md` and
+  `CLAUDE.md`, because the one that governs commits may not be loaded yet.
+  Search them for commit rules and the file types about to be written, and
+  before any force-add into an ignored path, check the files already tracked
+  there.
+- Before writing in a linked worktree, run `git worktree list --porcelain` and
+  `git status --short` in each sibling. Compare changed paths with the task's
+  intended files. For an unexpected overlap, snapshot the foreign files and
+  diff at detection, read the changes, and establish which session continues
+  before editing those files. Continue independent work. Ownership agreed
+  under one orchestrator already resolves this; separate worktrees alone do
+  not.

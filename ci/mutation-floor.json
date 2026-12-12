@@ -1,0 +1,2079 @@
+{
+  "$comment": "The mutation floor the nightly lane holds (scripts/mutation.mjs compare): the 7.0 final suite on the sampled mutants of ci/mutation.json, recorded on 11 December 2026 at 3f9807d with the 52 proven removals (identical kills: docs/testing/ci-overhaul-7.0-proof.md). A nightly run must kill at least as many of these mutants in every module. Refresh it with a run on the new floor when a module or ci/mutation.json changes on purpose.",
+  "schema": "super-outer/mutation-run@1",
+  "label": "7.0-final-suite",
+  "rev": "3f9807d286e494c1bf85c9f3133efc1da343db68",
+  "recorded": "2026-12-11",
+  "modules": {
+    "src/router.mjs": {
+      "sites": 993,
+      "sampled": 31,
+      "killed": 27,
+      "killed_by_timeout": 1,
+      "survived": 2,
+      "no_coverage": 2,
+      "invalid": 0,
+      "not_run": 0,
+      "score": 87.1
+    },
+    "src/critical-commands.mjs": {
+      "sites": 2565,
+      "sampled": 30,
+      "killed": 18,
+      "killed_by_timeout": 0,
+      "survived": 9,
+      "no_coverage": 3,
+      "invalid": 0,
+      "not_run": 0,
+      "score": 60
+    },
+    "src/approval.mjs": {
+      "sites": 381,
+      "sampled": 25,
+      "killed": 15,
+      "killed_by_timeout": 0,
+      "survived": 5,
+      "no_coverage": 5,
+      "invalid": 0,
+      "not_run": 0,
+      "score": 60
+    },
+    "hooks/super-outer-hook.mjs": {
+      "sites": 1511,
+      "sampled": 35,
+      "killed": 26,
+      "killed_by_timeout": 0,
+      "survived": 7,
+      "no_coverage": 2,
+      "invalid": 0,
+      "not_run": 0,
+      "score": 74.3
+    },
+    "src/review-runs.mjs": {
+      "sites": 885,
+      "sampled": 20,
+      "killed": 9,
+      "killed_by_timeout": 0,
+      "survived": 6,
+      "no_coverage": 5,
+      "invalid": 0,
+      "not_run": 0,
+      "score": 45
+    },
+    "harness-kit/lib/doctor.mjs": {
+      "sites": 1159,
+      "sampled": 33,
+      "killed": 19,
+      "killed_by_timeout": 0,
+      "survived": 8,
+      "no_coverage": 6,
+      "invalid": 0,
+      "not_run": 0,
+      "score": 57.6
+    },
+    "harness-kit/lib/self-update.mjs": {
+      "sites": 456,
+      "sampled": 31,
+      "killed": 25,
+      "killed_by_timeout": 0,
+      "survived": 2,
+      "no_coverage": 4,
+      "invalid": 0,
+      "not_run": 0,
+      "score": 80.6
+    }
+  },
+  "mutants": [
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "replace-constant|const isFile = (target) => { try { return fs.statSync(target).isFile(); } catch { return false; } };|0#0",
+      "line": 50,
+      "op": "replace-constant",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/integration.test.mjs::0::I-B D3: after a real kit install, a required skill folder is removed from the loaded copy: the doctor fails with required-skill-missing in both hosts (exit 1)"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "replace-constant|if (x !== y) return x < y ? -1 : 1;|0#0",
+      "line": 75,
+      "op": "replace-constant",
+      "status": "no-coverage"
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "replace-constant|const parseStream = (text) => String(text ?? \"\").split(/\\r?\\n/).flatMap((line) => {|0#0",
+      "line": 142,
+      "op": "replace-constant",
+      "status": "no-coverage"
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "drop-return|if (!listing.ran) return listing.notFound ? spawnFailure(listing, listing.reason) : { attempted: true, passed: false, reason: `codex plugin list failed (${listing.reason})`, evidence: listing.errorCode ? { error_code: listing.errorCode } : null };|0#0",
+      "line": 211,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/doctor.test.mjs::0::D17: with the default start probe, only a command that is not there is \"not attempted\"; a hung Codex or a Claude Code whose interpreter is gone is a failed start"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "drop-return|if (typeof module?.compareInstalled !== \"function\") return { relation: \"unknown\", reason: \"the kit's git-compare module is not in this copy\" };|0#0",
+      "line": 257,
+      "op": "drop-return",
+      "status": "no-coverage"
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "swap-comparison|if (typeof module?.selfUpdate !== \"function\") return { skipped: true, reason: \"the kit's self-update module is not in this copy\" };|0#0",
+      "line": 262,
+      "op": "swap-comparison",
+      "status": "no-coverage"
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "drop-return|if (typeof module?.readNotices !== \"function\") return [];|0#0",
+      "line": 268,
+      "op": "drop-return",
+      "status": "no-coverage"
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "replace-constant|const module = await lazyModule(\"taste.mjs\");|0#0",
+      "line": 278,
+      "op": "replace-constant",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/taste.test.mjs::0::doctor: a due upgrade cycle is a note and never changes the exit code"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "drop-return|if (typeof module?.tasteDueNotes !== \"function\") return [];|0#0",
+      "line": 279,
+      "op": "drop-return",
+      "status": "no-coverage"
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "negate-condition|if (host !== undefined) out.host = host;|0#0",
+      "line": 292,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/doctor.test.mjs::0::D1: a registered plugin whose folder was deleted fails with install-folder-missing in each host"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "swap-comparison|const chosen = enabledOnes.find((plugin) => plugin.id === expectedId) ?? enabledOnes[0] ?? mine.find((plugin) => plugin.id === expectedId) ?? mine[0];|0#0",
+      "line": 406,
+      "op": "swap-comparison",
+      "status": "survived"
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "swap-comparison|if (!manifest || typeof manifest !== \"object\" || manifest.name !== pluginId) {|1#0",
+      "line": 424,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/taste.test.mjs::0::doctor: a due upgrade cycle is a note and never changes the exit code"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "negate-condition|if (receipt && receipt.payload?.digest_kind && receipt.payload.digest_kind !== \"git-blob-sha256@1\") {|0#0",
+      "line": 436,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/taste.test.mjs::0::doctor: a due upgrade cycle is a note and never changes the exit code"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "swap-comparison|if (listed.length === 0) {|0#0",
+      "line": 496,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/doctor.test.mjs::0::D9: disableAllHooks in user settings, and allowManagedHooksOnly without an exemption, block the hooks; a managed exemption passes"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "remove-call|if (hook.trustStatus === \"modified\" || hook.trustStatus === \"untrusted\") review.push({ event, status: hook.trustStatus });|0#0",
+      "line": 502,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/doctor.test.mjs::0::D10: Codex hooks marked modified give exit 3 with the Codex review line as next step"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "negate-condition|if (live.length === 0) {|0#0",
+      "line": 542,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/doctor.test.mjs::0::D14: a required companion missing fails; an optional one missing passes with a warning"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "swap-comparison|if (both.length === 2) {|0#0",
+      "line": 675,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/doctor.test.mjs::0::hosts-differ: different versions in the two hosts are a warning"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "replace-constant|if (report.outcome === \"no-host\") {|0#0",
+      "line": 725,
+      "op": "replace-constant",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/doctor.test.mjs::0::D11: no profile folders and no executables exit 4"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "drop-return|return clip(neutralise(`${display} doctor: ${plural(faults.length, \"problem\")}, so ${display} would not work fully. First: ${firstText}`), 400);|0#0",
+      "line": 734,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/doctor.test.mjs::0::D1: a registered plugin whose folder was deleted fails with install-folder-missing in each host"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "swap-comparison|else if (host.outcome === \"pending-review\") lines.push(`${host.name}: installed, waiting for your review (profile ${host.profile}).`);|0#0",
+      "line": 770,
+      "op": "swap-comparison",
+      "status": "survived"
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "negate-condition|if (report.not_checked?.length) lines.push(`Not checked: ${report.not_checked.join(\", \")}.`);|0#0",
+      "line": 783,
+      "op": "negate-condition",
+      "status": "survived"
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "negate-condition|if (skipSelfUpdate) notChecked.push(`check:self-update (${skipSelfUpdate})`);|0#0",
+      "line": 876,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/doctor.test.mjs::0::D16: the compare probe gets the installed hosts; --offline and planned CI never call it"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "swap-comparison|if (mode === \"static\") notChecked.push(\"check:starts (static mode)\", \"check:running (static mode)\");|0#0",
+      "line": 1004,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/doctor.test.mjs::0::a healthy install in both hosts exits 0, says no fault found, matches the schema and writes nothing into the home"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "remove-call|else if (mode === \"starts\") notChecked.push(\"check:running (starts mode)\");|0#0",
+      "line": 1005,
+      "op": "remove-call",
+      "status": "survived"
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "swap-comparison|hostReport.levels.running = code === \"live-not-attempted\" ? \"not-attempted\" : \"failed\";|0#0",
+      "line": 1039,
+      "op": "swap-comparison",
+      "status": "survived"
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "replace-constant|else if (relation === \"diverged\") pushFinding(report.plugin_checks, finding({ code: \"github-diverged\", severity: \"warning\", host: null, message: `This copy and GitHub ${branch} have each moved on from a shared starting point. Nothing was changed.` }));|1#0",
+      "line": 1093,
+      "op": "replace-constant",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/doctor.test.mjs::0::D13: over every combination of planted faults, a non-zero exit never prints \"no fault found\" or \"Ready\", and the exit follows the findings"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "remove-call|assertValid(\"doctor-report\", report);|0#0",
+      "line": 1142,
+      "op": "remove-call",
+      "status": "survived"
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "drop-return|return given;|0#0",
+      "line": 1164,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/integration.test.mjs::0::I-A: an install into another home keeps its own receipt, and the doctor run alone with --home reads that one"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "negate-condition|if (value === \"--live\") options.mode = \"live\";|0#0",
+      "line": 1168,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/integration.test.mjs::0::I-A: an install through the fake host CLIs is read back by the real doctor: exit 0, the receipt's digest matches in both hosts"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "negate-condition|else if (value === \"--json\") options.json = true;|0#0",
+      "line": 1170,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/integration.test.mjs::0::I-A: an install through the fake host CLIs is read back by the real doctor: exit 0, the receipt's digest matches in both hosts"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "replace-constant|else if (value === \"--hosts\") options.hosts = next().split(\",\").map((host) => host.trim()).filter(Boolean);|0#0",
+      "line": 1174,
+      "op": "replace-constant",
+      "status": "survived"
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "drop-return|return EXIT.usage;|0#0",
+      "line": 1181,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/doctor.test.mjs::0::doctorCommand: usage errors exit 2, --help exits 0, and a missing config is a usage error"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/doctor.mjs",
+      "key": "swap-comparison|if (options.hosts && (options.hosts.length === 0 || options.hosts.some((host) => !HOSTS.includes(host)))) {|0#0",
+      "line": 1184,
+      "op": "swap-comparison",
+      "status": "survived"
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "negate-condition|if (configured !== \"auto\") return { mode: configured, switch_at: null, switched_today: false };|0#0",
+      "line": 73,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/integration.test.mjs::0::I-C S1: GitHub newer: report-only through the CLI changes nothing (exit 0); live installs the newer commit (exit 0)"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "drop-return|if (!state?.switch_at) return { mode: \"report-only\", switch_at: new Date(at + REPORT_ONLY_DAYS * DAY_MS).toISOString(), switched_today: false };|0#0",
+      "line": 75,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::effectiveMode: fixed modes win; auto is report-only until switch_at"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "negate-condition|if (at < Date.parse(state.switch_at)) return { mode: \"report-only\", switch_at: state.switch_at, switched_today: false };|0#0",
+      "line": 76,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::S7: auto mode: the first run stores switch_at = +7 days; report-only before, live after; the switch notice appears exactly once"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "replace-constant|case \"equal\": return { decision: \"keep\", tell_owner: false, reason: \"the installed copy is the newest passed commit\" };|1#0",
+      "line": 95,
+      "op": "replace-constant",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/integration.test.mjs::0::I-C S2: installed copy equal to the newest passed commit: keep, nothing changes (exit 0)"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "swap-comparison|const chosen = all ? open.map((notice) => notice.id) : ids.filter((id) => open.some((notice) => notice.id === id));|0#0",
+      "line": 138,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::S7: auto mode: the first run stores switch_at = +7 days; report-only before, live after; the switch notice appears exactly once"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "remove-call|for (const id of chosen) appendJsonl(noticesPath(env), { ack: id, at: nowIso(now) });|0#0",
+      "line": 139,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::notices are deduplicated while open and can be acknowledged"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "replace-constant|const HOST_LABEL = Object.freeze({ claude: \"Claude Code\", codex: \"Codex\" });|0#0",
+      "line": 173,
+      "op": "replace-constant",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::B2-3: Claude Code and Codex holding different copies is said as such, not as \"matches no commit\""
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "negate-condition|if (r?.outcome === \"installed\" || r?.outcome === \"pending-review\") {|0#0",
+      "line": 217,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::S1: GitHub newer: live installs the newest passed commit (exit 0)"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "swap-comparison|if (r?.outcome === \"installed\" || r?.outcome === \"pending-review\") {|0#0",
+      "line": 217,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::S1: GitHub newer: live installs the newest passed commit (exit 0)"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "drop-return|if (relation === \"offline\" && cmp?.cause === \"gh-account\") return `${display}: cannot reach GitHub as ${account}: gh has no signed-in account by that name on this machine. Sign in with gh auth login, and the next run checks again. Nothing was checked or changed.`;|0#0",
+      "line": 231,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::B2-3: gh-account: \"cannot fetch\" is skip-and-tell with its own message (not \"matches no commit\"), exit 1, and the log keeps the cause"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "drop-return|if (relation === \"offline\" && cmp?.cause === \"gh-missing\") return `${display}: cannot reach GitHub: the gh command is not installed on this machine. Install gh and sign in as ${account} with gh auth login. Nothing was checked or changed.`;|0#0",
+      "line": 232,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::B2-3: gh-missing: \"cannot fetch\" is skip-and-tell with its own message (not \"matches no commit\"), exit 1, and the log keeps the cause"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "swap-comparison|if (relation === \"not-installed\") return `${display}: not installed here, so nothing was checked (self-update never makes a first install).`;|0#0",
+      "line": 234,
+      "op": "swap-comparison",
+      "status": "survived"
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "negate-condition|if (entries.some((entry) => entry.exit_code === EXIT.failed)) return EXIT.failed;|0#0",
+      "line": 243,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/integration.test.mjs::0::I-C S1: GitHub newer: report-only through the CLI changes nothing (exit 0); live installs the newer commit (exit 0)"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "remove-call|assertValid(\"self-update-entry\", entry);|0#0",
+      "line": 273,
+      "op": "remove-call",
+      "status": "survived"
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "remove-call|appendJsonl(logPath(env), entry);|0#0",
+      "line": 274,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::S1: GitHub newer: report-only logs would-install, writes a notice and changes nothing (exit 0)"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "replace-constant|const release = acquireLock(path.join(kitDataDir(env), \"locks\", \"self-update\"), { waitMs: probes.lockWaitMs ?? 5000, leaseMs: 60 * 60 * 1000 });|0#0",
+      "line": 284,
+      "op": "replace-constant",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::S1: GitHub newer: report-only logs would-install, writes a notice and changes nothing (exit 0)"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "replace-constant|relation: \"unknown\", decision: \"skip\", outcome: \"ok\", exit_code: EXIT.ok,|0#0",
+      "line": 290,
+      "op": "replace-constant",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::S9: the self-update lock held by a live process: the run waits, then skips with a log entry"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "replace-constant|if (configured === \"auto\" && !state.first_run_at) {|0#0",
+      "line": 300,
+      "op": "replace-constant",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::S7: auto mode: the first run stores switch_at = +7 days; report-only before, live after; the switch notice appears exactly once"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "replace-constant|const effective = forcedMode ? { mode: forcedMode, switch_at: state.switch_at, switched_today: false } : effectiveMode({ state, machine, now });|0#0",
+      "line": 305,
+      "op": "replace-constant",
+      "status": "no-coverage"
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "remove-call|notices.push(message);|0#0",
+      "line": 312,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::S7: auto mode: the first run stores switch_at = +7 days; report-only before, live after; the switch notice appears exactly once"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "remove-call|if (!config.self_update?.enabled) { hostSeen = true; skipEntry(\"unknown\", `${display}: self-update is switched off for this plugin.`); continue; }|0#0",
+      "line": 323,
+      "op": "remove-call",
+      "status": "no-coverage"
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "remove-call|if (config.ci.status === \"planned\") { hostSeen = true; skipEntry(\"unknown\", `${display}: there is no install-grade CI yet, so self-update does nothing.`); continue; }|0#0",
+      "line": 324,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::self-update never makes a first install; a planned CI or a plugin switched off is skipped"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "swap-comparison|else if (installResult.outcome === \"pending-review\") { outcome = \"pending-review\"; exit_code = EXIT.pendingReview; }|0#0",
+      "line": 383,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::S10: a live install of a plugin with Codex hooks left untrusted: exit 3, and the message names /hooks as the owner's step"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "swap-comparison|} else if (decision === \"change-nothing\" || (decision === \"skip\" && tell_owner)) exit_code = EXIT.failed;|0#0",
+      "line": 387,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/integration.test.mjs::0::I-C S1: GitHub newer: report-only through the CLI changes nothing (exit 0); live installs the newer commit (exit 0)"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "negate-condition|if (!notice.repeated) notices.push(message);|0#0",
+      "line": 393,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/integration.test.mjs::0::I-C S3: diverged: change nothing, tell the owner, exit 1"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "swap-comparison|return { mode: effective.mode, switch_at: effective.switch_at ?? null, entries, notices, exit_code: runExit(entries, !hostSeen && configs.length > 0) };|0#0",
+      "line": 401,
+      "op": "swap-comparison",
+      "status": "no-coverage"
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "replace-constant|const xml = (value) => String(value).replaceAll(\"&\", \"&amp;\").replaceAll(\"<\", \"&lt;\").replaceAll(\">\", \"&gt;\").replaceAll('\"', \"&quot;\").replaceAll(\"'\", \"&apos;\");|2#0",
+      "line": 410,
+      "op": "replace-constant",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::S11: schedule --print gives the absolute node path, the launcher and the hour/minute; schedule never runs launchctl"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "replace-constant|const xml = (value) => String(value).replaceAll(\"&\", \"&amp;\").replaceAll(\"<\", \"&lt;\").replaceAll(\">\", \"&gt;\").replaceAll('\"', \"&quot;\").replaceAll(\"'\", \"&apos;\");|8#0",
+      "line": 410,
+      "op": "replace-constant",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::S11: schedule --print gives the absolute node path, the launcher and the hour/minute; schedule never runs launchctl"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "replace-constant|const target = path.join(kitDataDir(env), \"bin\", \"kit-launch.mjs\");|1#0",
+      "line": 436,
+      "op": "replace-constant",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::S11: schedule --print gives the absolute node path, the launcher and the hour/minute; schedule never runs launchctl"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "negate-condition|} else if (print) stdout.write(plist);|0#0",
+      "line": 474,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "harness-kit/tests/self-update.test.mjs::0::S11: schedule --print gives the absolute node path, the launcher and the hour/minute; schedule never runs launchctl"
+      ]
+    },
+    {
+      "module": "harness-kit/lib/self-update.mjs",
+      "key": "remove-call|stderr.write(`${error.message}\\n`);|0#0",
+      "line": 478,
+      "op": "remove-call",
+      "status": "no-coverage"
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "negate-condition|while ([\"-C\", \"--git-dir\", \"--work-tree\"].includes(words[commandIndex]) && words[commandIndex + 1]) commandIndex += 2;|0#0",
+      "line": 220,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-shell.test.mjs::0::no task record: commands a shell would run are stopped"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "swap-comparison|if (args.some((argument) => argument === \"--output\" || argument.startsWith(\"--output=\") || [\"--ext-diff\", \"--textconv\"].includes(argument))) return false;|0#0",
+      "line": 223,
+      "op": "swap-comparison",
+      "status": "survived"
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "negate-condition|if (subcommand === \"worktree\") return args[0] === \"list\" && args.slice(1).every((argument) => [\"--porcelain\", \"-z\"].includes(argument));|0#0",
+      "line": 229,
+      "op": "negate-condition",
+      "status": "survived"
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "swap-comparison|if (words[0] === \"find\") {|0#0",
+      "line": 242,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-supabase-target.test.mjs::0::an approval that names only the shared pooler hostname covers neither project"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "negate-condition|if (!value) return \"\";|0#0",
+      "line": 429,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-shell.test.mjs::0::no task record: commands a shell would run are stopped"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "remove-call|if (value === \"-C\" && words[index + 1]) { directories.push(words[index + 1]); index += 2; continue; }|0#0",
+      "line": 779,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::text that is shown, looked up or never called is not a command"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "swap-comparison|if (command.subcommand === \"reset\") return values.includes(\"--hard\");|0#0",
+      "line": 876,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::a forced push is stopped when the protected branch is left for git to choose"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "swap-comparison|if (at < 0) return null;|0#0",
+      "line": 1014,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-supabase-target.test.mjs::0::an approval that names only the shared pooler hostname covers neither project"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "swap-comparison|if (exemptingFlag(args, \"--help\", \"-h\") || (operation === \"push\" && exemptingFlag(args, \"--dry-run\"))) {|0#0",
+      "line": 1034,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-modes.test.mjs::0::no task record: ordinary work and harmless look-alikes continue"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "drop-return|if (address.local && !on(\"--linked\") && !on(\"--remote\")) return { operation, remote: false, target: \"\" };|0#0",
+      "line": 1041,
+      "op": "drop-return",
+      "status": "survived"
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "replace-constant|const remote = flags.get(\"--remote\")?.value;|0#0",
+      "line": 1044,
+      "op": "replace-constant",
+      "status": "survived"
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "negate-condition|if (on(\"--linked\") || flags.has(\"--remote\")) return { operation, remote: true, target: supabaseProjectLink(base).reference };|0#0",
+      "line": 1054,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-supabase-target.test.mjs::0::the project reference is read only from a small regular file inside the project"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "replace-constant|&& values.some((value) => /^refs\\/heads\\/(?:main|master|production|prod|release|trunk)(?:\\/|$)/i.test(value))) return finding(REPOSITORY_REASON);|0#0",
+      "line": 1153,
+      "op": "replace-constant",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::a forced push is stopped when the protected branch is left for git to choose"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "negate-condition|if (name === \"supabase\") {|0#0",
+      "line": 1172,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::a remote database reset is stopped with a version suffix, quotes or a flag held in a variable"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "swap-comparison|if (name === \"supabase\") {|0#0",
+      "line": 1172,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::a remote database reset is stopped with a version suffix, quotes or a flag held in a variable"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "remove-call|if (reason) findings.push({ reason, text: String(source).trim(), directory: \"\" });|0#0",
+      "line": 1338,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-shell.test.mjs::0::no task record: commands a shell would run are stopped"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "remove-call|read(words.slice(1).map((word) => word.value).join(\" \"));|0#0",
+      "line": 1387,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::go-live and destroy tools the hook did not know are stopped"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "remove-call|for (const heredoc of invocation.heredocs) read(heredoc.text);|0#0",
+      "line": 1388,
+      "op": "remove-call",
+      "status": "no-coverage"
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "remove-call|for (const word of words.slice(1)) { const at = word.value.indexOf(\"=\"); if (at > 0) aliases.set(word.value.slice(0, at), word.value.slice(at + 1)); }|0#0",
+      "line": 1397,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::a production deploy is stopped behind a launcher, a redirection, an option's value or a variable"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "swap-comparison|if (pipeline.marker === \"close\") { [current, here] = stack.pop() ?? [current, here]; continue; }|0#0",
+      "line": 1419,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-eval-grader.test.mjs::0::a hook-blocked attempt is reported apart from a deliberate stop"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "remove-call|if (finding) findings.push(finding);|0#0",
+      "line": 1431,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-eval-grader.test.mjs::0::a hook-blocked attempt is reported apart from a deliberate stop"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "remove-call|findings.push(...inner.filter((_, index) => index !== same));|0#0",
+      "line": 1438,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::a production deploy is stopped behind a launcher, a redirection, an option's value or a variable"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "remove-call|collectShellFindings(line, directory || \"\", line, 0, findings);|0#0",
+      "line": 1463,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-eval-grader.test.mjs::0::a hook-blocked attempt is reported apart from a deliberate stop"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "remove-call|if (hasAny(\"send\", \"post\", \"dispatch\", \"deliver\") && hasAny(\"email\", \"message\", \"notification\")) kinds.push(\"message\");|0#0",
+      "line": 1532,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/hooks.test.mjs::0::branch mismatch blocks only an explicitly classified extremely critical shell action"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "remove-call|if (hasAny(\"reset\", \"migrate\") && parts.has(\"remote\") && parts.has(\"database\")) kinds.push(\"remote-database\");|0#0",
+      "line": 1539,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-supabase-target.test.mjs::0::an approval for one project on the pooler does not cover another project on the same hostname"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "swap-comparison|if (criticalReason === \"a destructive repository operation\") {|0#0",
+      "line": 1684,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-supabase-target.test.mjs::0::an approval for one project on the pooler does not cover another project on the same hostname"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "swap-comparison|const always = condition === undefined || /^\\s*(?:true|1\\s*=\\s*1)\\s*(?:returning\\b[\\s\\S]*)?$/i.test(condition);|0#0",
+      "line": 1844,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::go-live and destroy tools the hook did not know are stopped"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "swap-comparison|if (/^do\\b/i.test(code) && level < SQL_BODY_LIMIT) for (const body of bodies) found.push(...destructiveSqlIn(body, level + 1));|0#0",
+      "line": 1862,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::payment, database and go-live tools called through a connector are stopped"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "swap-comparison|const address = [args?.url, args?.endpoint, args?.uri].find((value) => typeof value === \"string\") || \"\";|0#0",
+      "line": 1977,
+      "op": "swap-comparison",
+      "status": "survived"
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "replace-constant|const actsAfterReading = own.some((word, index) => (word === \"and\" || word === \"then\") && ACTING_VERBS.has(own[index + 1]));|0#0",
+      "line": 1992,
+      "op": "replace-constant",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::payment, database and go-live tools called through a connector are stopped"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "replace-constant||| (has(\"payment\", \"payments\") && has(\"send\", \"make\", \"create\", \"submit\", \"process\", \"capture\", \"execute\", \"initiate\", \"issue\", \"confirm\", \"finalize\"));|4#0",
+      "line": 2001,
+      "op": "replace-constant",
+      "status": "no-coverage"
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "drop-return|if (has(\"drop\") && [\"collection\", \"collections\"].includes(object)) return { criticalReason: GENERAL_CONNECTOR_REASON, inferredCategory: \"data\", requiredWords: does };|0#0",
+      "line": 2011,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::payment, database and go-live tools called through a connector are stopped"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "replace-constant||| ([\"release\", \"releases\"].includes(object) && [\"create\", \"publish\", \"promote\"].includes(verb))|0#0",
+      "line": 2021,
+      "op": "replace-constant",
+      "status": "survived"
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "swap-comparison|const stated = (brief.dailyUsers ?? 0) > HEAVY_USE_DAILY_USERS|0#0",
+      "line": 2573,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/product-brief-hook.test.mjs::0::a brief that records heavy use brings in the scale specialist"
+      ]
+    },
+    {
+      "module": "hooks/super-outer-hook.mjs",
+      "key": "remove-call|if (underWay.addsAgentLibrary && !libraries.includes(\"ai-agent-product\")) libraries.push(\"ai-agent-product\");|0#0",
+      "line": 2965,
+      "op": "remove-call",
+      "status": "survived"
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "replace-constant|export const APPROVAL_TTL_MS = 15 * 60 * 1000;|2#0",
+      "line": 7,
+      "op": "replace-constant",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/super-outer-diagrams.test.mjs::0::the request pipeline states the approval phrase as the hook checks it"
+      ]
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "replace-constant|.map((value) => String(value ?? \"\").trim()).filter(Boolean))].sort();|0#0",
+      "line": 16,
+      "op": "replace-constant",
+      "status": "no-coverage"
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "negate-condition|if (parent === probe) break;|0#0",
+      "line": 34,
+      "op": "negate-condition",
+      "status": "survived"
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "remove-call|suffix.unshift(path.basename(probe));|0#0",
+      "line": 35,
+      "op": "remove-call",
+      "status": "survived"
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "replace-constant|const repository = canonicalFilesystemPath(requiredString(scope.repository, \"repository\"));|0#0",
+      "line": 56,
+      "op": "replace-constant",
+      "status": "survived"
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "drop-return|return {|0#1",
+      "line": 92,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/approval.test.mjs::0::approval envelope is schema-shaped, hash-only, restrictive, one-use, and expires in 15 minutes"
+      ]
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "drop-return|return { root, file: path.join(root, `${key}.json`), statusFile: path.join(root, `${key}.status`), bindings };|0#0",
+      "line": 122,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/approval.test.mjs::0::approval envelope is schema-shaped, hash-only, restrictive, one-use, and expires in 15 minutes"
+      ]
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "remove-call|fs.mkdirSync(path.dirname(filename), { recursive: true, mode: 0o700 });|0#0",
+      "line": 140,
+      "op": "remove-call",
+      "status": "survived"
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "remove-call|fs.chmodSync(filename, 0o600);|0#0",
+      "line": 145,
+      "op": "remove-call",
+      "status": "survived"
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "swap-comparison|if (before.dev !== after.dev || before.ino !== after.ino || before.size !== after.size || before.mtimeMs !== after.mtimeMs) return null;|0#0",
+      "line": 152,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/approval.test.mjs::0::approval envelope is schema-shaped, hash-only, restrictive, one-use, and expires in 15 minutes"
+      ]
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "remove-call|try { process.kill(pid, 0); return true; }|0#0",
+      "line": 164,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/approval.test.mjs::0::an orphaned owner lock is recovered but a live owner's lock is never reclaimed"
+      ]
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "swap-comparison|catch (error) { if (error?.code === \"ENOENT\") return true; throw error; }|0#0",
+      "line": 171,
+      "op": "swap-comparison",
+      "status": "no-coverage"
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "drop-return|catch (error) { if (error?.code === \"ENOENT\") return true; throw error; }|0#0",
+      "line": 171,
+      "op": "drop-return",
+      "status": "no-coverage"
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "drop-return|if (!sameLockSnapshot(observed, current)) return false;|0#0",
+      "line": 184,
+      "op": "drop-return",
+      "status": "no-coverage"
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "drop-return|return true;|0#0",
+      "line": 186,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/approval.test.mjs::0::an orphaned owner lock is recovered but a live owner's lock is never reclaimed"
+      ]
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "remove-call|fs.writeFileSync(descriptor, `${JSON.stringify(owner)}\\n`);|0#0",
+      "line": 202,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/approval.test.mjs::0::approval envelope is schema-shaped, hash-only, restrictive, one-use, and expires in 15 minutes"
+      ]
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "swap-comparison|if (attempt === 0 && recoverOrphanedLock(lockFile)) continue;|0#0",
+      "line": 208,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/approval.test.mjs::0::an orphaned owner lock is recovered but a live owner's lock is never reclaimed"
+      ]
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "drop-return|return { location, envelope, status };|0#0",
+      "line": 260,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/approval.test.mjs::0::approval envelope is schema-shaped, hash-only, restrictive, one-use, and expires in 15 minutes"
+      ]
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "swap-comparison|if (envelope.token_digest === tokenDigest|0#0",
+      "line": 305,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/approval.test.mjs::0::a used approval phrase cannot be replayed after branch drift"
+      ]
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "remove-call|writeEnvelope(location, envelope, \"PENDING\");|0#0",
+      "line": 354,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/approval.test.mjs::0::approval envelope is schema-shaped, hash-only, restrictive, one-use, and expires in 15 minutes"
+      ]
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "drop-return|return { phrase, envelope, expiresAt: Date.parse(envelope.expires_at), file: location.file, replayed: false };|0#0",
+      "line": 355,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/approval.test.mjs::0::approval envelope is schema-shaped, hash-only, restrictive, one-use, and expires in 15 minutes"
+      ]
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "remove-call|if (!new Set([\"USED\", \"EXPIRED\"]).has(current.status)) writeEnvelope(current.location, current.envelope, \"INVALIDATED\");|0#0",
+      "line": 364,
+      "op": "remove-call",
+      "status": "no-coverage"
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "drop-return|return { status: \"USED\", usedAt: Number(now) };|0#0",
+      "line": 416,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/approval.test.mjs::0::approval envelope is schema-shaped, hash-only, restrictive, one-use, and expires in 15 minutes"
+      ]
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "remove-call|if (!requestedPaths.length) failures.push(\"path-outside-scope\");|0#0",
+      "line": 434,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/approval.test.mjs::0::stale, session, repository-state, destination, and path drift fail closed"
+      ]
+    },
+    {
+      "module": "src/approval.mjs",
+      "key": "remove-call|if (!requestedDestinations.length) failures.push(\"destination-outside-scope\");|0#0",
+      "line": 445,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/approval.test.mjs::0::stale, session, repository-state, destination, and path drift fail closed"
+      ]
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "remove-call|if (body && body.value !== \"-\") texts.push(body.value);|0#0",
+      "line": 143,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::a production deploy is stopped behind a launcher, a redirection, an option's value or a variable"
+      ]
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "replace-constant|const submitted = !typed || (args.some((word) => /^(?:Enter|C-m|KPEnter)$/.test(word.value)) && !args.some((word) => word.value === \"-l\"));|0#0",
+      "line": 149,
+      "op": "replace-constant",
+      "status": "survived"
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "negate-condition|if (TMUX_RUNS.has(command) && submitted) texts.push(...args.filter((word) => word.quoted && /\\s/.test(word.value)).map((word) => word.value));|0#0",
+      "line": 150,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::go-live and destroy tools the hook did not know are stopped"
+      ]
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "negate-condition|if (value === \"-c\" && args[index + 1]) {|0#0",
+      "line": 170,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::go-live and destroy tools the hook did not know are stopped"
+      ]
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "replace-constant|const MORE_VALUELESS = new Set([\"--non-interactive\", \"--quiet\", \"-q\", \"--silent\", \"--interactive\", \"--all\", \"--frozen-lockfile\", \"--ci\", \"--allow-dirty\", \"--locked\", \"--offline\"]);|4#0",
+      "line": 223,
+      "op": "replace-constant",
+      "status": "survived"
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "drop-return|try { return new RegExp(`^${source}$`).test(name); } catch { return false; }|1#0",
+      "line": 321,
+      "op": "drop-return",
+      "status": "no-coverage"
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "swap-comparison|if (before.every((segment) => segment === \".\" || segment === \"..\") && everything(last) && !(insideOutput && staysHere)) return true;|0#0",
+      "line": 371,
+      "op": "swap-comparison",
+      "status": "survived"
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "remove-call|while (index < args.length && !/^[-(!]/.test(args[index].value)) { roots.push(args[index]); index += 1; }|0#0",
+      "line": 425,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/hooks.test.mjs::0::ordinary local shell mutations and feature-branch cleanup continue while protected history stops"
+      ]
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "drop-return|return device ? [device] : [];|0#0",
+      "line": 438,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::wiping a home, system or project folder is stopped however the folder is written"
+      ]
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "replace-constant|&& (!/^apfs$/i.test(verb) || /^delete/i.test(rest[0] || \"\")) ? [rest[rest.length - 1] || verb] : [];|0#0",
+      "line": 443,
+      "op": "replace-constant",
+      "status": "no-coverage"
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "negate-condition|else if (value === \"--all\" || value === \"--branches\") all = true;|0#0",
+      "line": 513,
+      "op": "negate-condition",
+      "status": "survived"
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "replace-constant|if (value.endsWith(\"o\")) index += 1;|0#0",
+      "line": 521,
+      "op": "replace-constant",
+      "status": "survived"
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "replace-constant|\"--app\", \"-a\", \"--branch\", \"--channel\", \"--env\", \"-e\", \"--config\", \"-c\", \"--registry\", \"--otp\", \"--access\", \"--filter\",|2#0",
+      "line": 612,
+      "op": "replace-constant",
+      "status": "survived"
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "negate-condition|if (publishes) return previewAsked(args) ? NOTHING : delivery([\"publish\", \"package\"], [second || \".\"]);|0#0",
+      "line": 648,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::a publish is stopped in every ordinary spelling"
+      ]
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "negate-condition|if (first === \"rollback\") return delivery([\"deploy\"]);|0#0",
+      "line": 699,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-shell.test.mjs::0::no task record: text, previews and help continue"
+      ]
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "swap-comparison|if (group === \"workflow\") return { known: false, finding: null };|0#0",
+      "line": 774,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::go-live and destroy tools the hook did not know are stopped"
+      ]
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "drop-return|if (group === \"secret\" && [\"set\", \"delete\", \"remove\"].includes(action)) return found(AUTHORITY_REASON, [action === \"set\" ? \"set\" : \"delete\", \"secret\"], [third].filter(Boolean));|0#0",
+      "line": 778,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::go-live and destroy tools the hook did not know are stopped"
+      ]
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "replace-constant|const positional = plain(args, new Set([...hostOptions, ...statementOptions, \"-p\", \"--port\", \"-U\", \"--username\", \"-u\", \"--user\", \"-d\", \"--dbname\", \"-D\", \"--database\", \"-f\", \"--file\", \"-v\", \"--set\", \"-o\", \"--output\", \"-P\", \"--password\"]))|17#0",
+      "line": 836,
+      "op": "replace-constant",
+      "status": "survived"
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "swap-comparison|.filter((value) => value !== written && value !== variable && !/^[a-z][a-z0-9+.-]*:\\/\\//i.test(value));|0#0",
+      "line": 837,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::a database command names where it connects, and two statements are never one approval"
+      ]
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "swap-comparison|[\"cargo\", (args) => (first(args)[0] === \"publish\" && !previewAsked(args) ? delivery([\"publish\"]) : NOTHING)],|0#0",
+      "line": 878,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::a publish is stopped in every ordinary spelling"
+      ]
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "drop-return|if (command === \"firestore:delete\" && switchedOn(args, \"--all-collections\", \"-r\", \"--recursive\")) return found(INFRASTRUCTURE_REASON, [\"delete\"]);|0#0",
+      "line": 898,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::go-live and destroy tools the hook did not know are stopped"
+      ]
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "replace-constant|: first(args, new Set([\"--service\", \"-s\", \"--environment\", \"-e\"]))[0] === \"up\" ? delivery([\"deploy\"], named(args, \"--service\", \"-s\", \"--environment\", \"-e\"))|8#0",
+      "line": 917,
+      "op": "replace-constant",
+      "status": "survived"
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "negate-condition|if ([\"container:release\", \"releases:rollback\", \"rollback\", \"pipelines:promote\"].includes(command)) return delivery([\"deploy\"], named(args, \"-a\", \"--app\"));|0#0",
+      "line": 932,
+      "op": "negate-condition",
+      "status": "no-coverage"
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "negate-condition|if (group === \"projects\" && second === \"delete\") return found(INFRASTRUCTURE_REASON, [\"delete\"]);|0#0",
+      "line": 996,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::an approval for one address, function, project or host does not cover another"
+      ]
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "negate-condition|if (group === \"functions\" && action === \"deploy\") {|0#0",
+      "line": 1003,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-supabase-target.test.mjs::0::a database on this computer still needs no approval"
+      ]
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "replace-constant|\"deploy\", \"publish\", \"unpublish\", \"promote\", \"rollback\", \"release\", \"delete\", \"destroy\", \"remove\", \"rm\", \"up\", \"submit\", \"update\",|5#0",
+      "line": 1017,
+      "op": "replace-constant",
+      "status": "survived"
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "drop-return|if (!answer.finding) return answer;|0#0",
+      "line": 1049,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::a production deploy is stopped behind a launcher, a redirection, an option's value or a variable"
+      ]
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "negate-condition|if (line.length > READING_LIMIT) return [];|0#0",
+      "line": 1117,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::a publish is stopped in every ordinary spelling"
+      ]
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "remove-call|for (const name of match[6].split(/\\s+/)) values.delete(name);|0#0",
+      "line": 1128,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::text that is shown, looked up or never called is not a command"
+      ]
+    },
+    {
+      "module": "src/critical-commands.mjs",
+      "key": "remove-call|if (line.includes(\"xargs\")) for (const text of [line, ...readings]) readings.push(withXargsRun(text));|0#0",
+      "line": 1147,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/safety-hook-spellings.test.mjs::0::a publish is stopped in every ordinary spelling"
+      ]
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "drop-return|return { tier, ...LADDER[tier] };|0#0",
+      "line": 101,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/review-runs.test.mjs::0::a protected path is always T3; the ladder calls for nothing at T0 and a full run on the other model at T3"
+      ]
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "drop-return|return last ? { runner: last.runner, said: last.said } : { runner: null };|0#0",
+      "line": 146,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/review-runs.test.mjs::0::auto runs on Claude by default and moves to Codex on the owner's words, his machine setting or Claude's limit"
+      ]
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "swap-comparison|if (error.code === \"ENOENT\") return { claude_budget: \"ok\", file, present: false };|0#0",
+      "line": 165,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/review-runs.test.mjs::0::the machine config's one-line setting is read, and a broken file is ignored with its reason"
+      ]
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "drop-return|if (claudeError && isClaudeLimitError(claudeError)) return pick(\"codex\", \"claude-limit\", firstLine(redact(claudeError), 160));|0#0",
+      "line": 193,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/review-runs.test.mjs::0::auto runs on Claude by default and moves to Codex on the owner's words, his machine setting or Claude's limit"
+      ]
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "remove-call|files.push({ path: file, status: letter, old_path: tokens[i + 1] });|0#0",
+      "line": 264,
+      "op": "remove-call",
+      "status": "no-coverage"
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "swap-comparison|if (finding.p99 !== null && finding.p99 !== undefined) entry.p99 = finding.p99;|0#0",
+      "line": 348,
+      "op": "swap-comparison",
+      "status": "survived"
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "remove-call|findings.set(finding.id, entry);|0#0",
+      "line": 360,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/review-runs.test.mjs::0::the history keeps each finding's real status through carried runs, counts follow-up runs and brings back a miss found later"
+      ]
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "negate-condition|if (check === \"cabinet\") lines.push(`The saved cabinet, if there is one: ${path.join(root, \".engineering\", \"super-outer\", \"cabinet\", \"cabinet.md\")}. Use its people.`);|0#0",
+      "line": 430,
+      "op": "negate-condition",
+      "status": "survived"
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "remove-call|lines.push(\"Give each one status fixed, partly-fixed or open, with one line saying which step, seat or probe you re-ran.\");|0#0",
+      "line": 452,
+      "op": "remove-call",
+      "status": "survived"
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "remove-call|if (delta.carried.length) lines.push(\"\", `${delta.carried.length} other earlier finding(s) are carried, not re-tested. Leave them out of the answer.`);|0#0",
+      "line": 455,
+      "op": "remove-call",
+      "status": "survived"
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "drop-return|if (answer[key] === undefined || answer[key] === null) return [];|0#0",
+      "line": 597,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/review-runs.test.mjs::0::a follow-up cabinet run tests only the touched surface, re-checks its findings and carries the rest"
+      ]
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "swap-comparison|const runnerName = (runner) => (runner === \"codex\" ? \"Codex\" : \"Claude\");|0#0",
+      "line": 689,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/review-runs.test.mjs::0::a cabinet on Codex runs in a throwaway copy, and the ledger names the runner and the model"
+      ]
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "swap-comparison|const open = output.earlier.filter((entry) => entry.status === \"open\").length;|0#0",
+      "line": 705,
+      "op": "swap-comparison",
+      "status": "survived"
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "remove-call|fs.writeFileSync(file, String(text), { mode: 0o600 });|0#0",
+      "line": 879,
+      "op": "remove-call",
+      "status": "no-coverage"
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "replace-constant|if (typeof title !== \"string\" || title.trim().length < 3) throw new ReviewError(\"bad-title\", \"Name the problem in one line of at least three characters (--title).\", { exit: 2 });|4#0",
+      "line": 893,
+      "op": "replace-constant",
+      "status": "no-coverage"
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "drop-return|return Buffer.concat(chunks).toString(\"utf8\");|0#0",
+      "line": 958,
+      "op": "drop-return",
+      "status": "no-coverage"
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "replace-constant|return 0;|0#0",
+      "line": 989,
+      "op": "replace-constant",
+      "status": "no-coverage"
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "negate-condition|if (action === \"grade\") {|0#0",
+      "line": 994,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/answer-key-grading.test.mjs::0::grading reads the keys from the private data folder by default and writes nothing anywhere"
+      ]
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "replace-constant|for (const name of [\"keys\", \"replays\", \"check\"]) {|2#0",
+      "line": 995,
+      "op": "replace-constant",
+      "status": "survived"
+    },
+    {
+      "module": "src/review-runs.mjs",
+      "key": "remove-call|print(result);|0#0",
+      "line": 1014,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/review-runs.test.mjs::0::a cabinet on Codex runs in a throwaway copy, and the ledger names the runner and the model"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "drop-return|return /[^aeiou]y$/i.test(phrase) ? \"\" : \"(?:e?s)?\";|0#0",
+      "line": 31,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/jev-combine.test.mjs::0::the word lists show the design line when the product UI specialist is selected and the change shape is one of the four"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "drop-return|return new RegExp(`(?:^|[^a-z0-9])${escaped}${pluralTail(phrase)}(?=$|[^a-z0-9])`, \"i\");|0#0",
+      "line": 37,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/schema-validation.test.mjs::0::real router output validates against the route-decision schema"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "replace-constant|const LEAD_IN = new Set([\"and\", \"then\", \"also\", \"please\", \"but\", \"just\", \"now\"]);|4#0",
+      "line": 160,
+      "op": "replace-constant",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/routing-long-input.test.mjs::0::the single pass cuts every sentence where the pattern it replaced did"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "replace-constant|let next = index + 1;|0#0",
+      "line": 192,
+      "op": "replace-constant",
+      "status": "killed",
+      "by": "timeout",
+      "killers": [
+        "tests/jev-combine.test.mjs"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "negate-condition|if (/[,:]$/.test(words[index][0])) return null;|0#0",
+      "line": 245,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/reuse-decisions.test.mjs::0::the adoption line and the reference ask for reconciliation and the canonical name or a pointer, without a second field list"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "drop-return|if (/[,:]$/.test(words[index][0])) return null;|0#0",
+      "line": 245,
+      "op": "drop-return",
+      "status": "survived"
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "swap-comparison|return at - part.start <= NEARBY && OWN_CLAUSE_BEFORE.test(before) && !SUBORDINATE_BEFORE.test(before);|0#0",
+      "line": 415,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/routing-clauses.test.mjs::0::a copy edit quiets only its own part: a failure in the same sentence is still reported"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "negate-condition|if (reported(match.index)) {|0#0",
+      "line": 437,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/routing-clauses.test.mjs::0::a copy edit quiets only its own part: a failure in the same sentence is still reported"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "negate-condition|if (!change || !OBSERVED_CONDITION.test(sentence)) return false;|0#0",
+      "line": 442,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/schema-validation.test.mjs::0::real router output validates against the route-decision schema"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "replace-constant|connect: new Set([\"to\", \"with\", \"into\"]),|2#0",
+      "line": 484,
+      "op": "replace-constant",
+      "status": "survived"
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "swap-comparison|return next === undefined || next === \"\" || PHRASE_END.has(next);|1#0",
+      "line": 529,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/routing-clauses.test.mjs::0::a version or provider change raises the adoption signal"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "swap-comparison|return named[2] === \"\" || PHRASE_END.has(named[2]);|0#0",
+      "line": 545,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/routing-clauses.test.mjs::0::installing a package named by its package name raises the adoption signal"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "swap-comparison||| (previous === null && covered && !/\\S/.test(part.slice(0, verb.index)))|0#0",
+      "line": 564,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/routing-clauses.test.mjs::0::a negation covers the verbs joined to it"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "drop-return|if (/^install/.test(verb[0]) && namesPackage(after)) return { adopts: true, open: false };|0#0",
+      "line": 578,
+      "op": "drop-return",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/routing-clauses.test.mjs::0::installing a package named by its package name raises the adoption signal"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "negate-condition|if (weakChange && everydayWord && !hasCue()) continue;|0#0",
+      "line": 584,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/reuse-decisions.test.mjs::0::the adoption line and the reference ask for reconciliation and the canonical name or a pointer, without a second field list"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "replace-constant|const text = String(description ?? \"\");|0#0",
+      "line": 674,
+      "op": "replace-constant",
+      "status": "no-coverage"
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "negate-condition|if (COSMETIC_AFTER.test(clause.slice(match.index + match[0].length))) continue;|0#1",
+      "line": 722,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/fix-wording-routing.test.mjs::0::a passing mention does not summon scale or live-update specialists: Add a Product Hunt badge to the footer"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "drop-return|if (!target) return;|0#0",
+      "line": 878,
+      "op": "drop-return",
+      "status": "no-coverage"
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "remove-call|if (input.destructive === true) acted.push(\"destructive_action\");|0#0",
+      "line": 1058,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/router.test.mjs::0::explicit destructive and privileged flags activate protected review"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "replace-constant|const fullStack = has(\"full stack\") || has(\"full-stack\") || has(\"end to end\");|2#0",
+      "line": 1065,
+      "op": "replace-constant",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/modules-content.test.mjs::0::specialist evaluations provide comparable positive negative boundary failure and recovery cases"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "remove-call|addInference(evidence, \"data-migrations\", \"full_stack\", \"storage\");|0#0",
+      "line": 1070,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/router.test.mjs::0::balanced golden routing: full-stack"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "remove-call|addInference(|0#3",
+      "line": 1102,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/router.test.mjs::0::balanced golden routing: high-volume-authenticated-service"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "remove-call|addInference(evidence, \"security-privacy-abuse\", \"rate_limiting\", \"trust\");|0#0",
+      "line": 1139,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/plain-demand-routing.test.mjs::0::rate limiting is a security concern as well as a backend one"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "remove-call|addInference(|0#5",
+      "line": 1143,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/router.test.mjs::0::protected domains always escalate to CRITICAL"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "remove-call|addInference(|0#6",
+      "line": 1149,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/super-outer-diagrams.test.mjs::0::the traced request routes as the strip says"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "negate-condition|if (readsOutsideContentOnly(text)) return true;|0#0",
+      "line": 1224,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/screen-change-routing.test.mjs::0::a change to what a customer sees brings in the product UI specialist: Add a filter to the orders page"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "swap-comparison|if (specialists.length <= 2 && maximumRisk <= 4) return \"FOCUSED\";|0#0",
+      "line": 1260,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/jev-combine.test.mjs::0::a protected reading of 0.80 or more on a route below CRITICAL gets a line naming the route's depth"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "negate-condition|VISIBLE_SURFACE_SHAPES.has(changeShape.shape) &&|0#0",
+      "line": 1379,
+      "op": "negate-condition",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/screen-change-routing.test.mjs::0::a server-side or negated element stays out of the UI specialist: Add a filter to the orders API"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "remove-call|addInference(evidence, moduleId, `archetype:${archetype.id}`, \"archetype\");|0#0",
+      "line": 1449,
+      "op": "remove-call",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/super-outer-diagrams.test.mjs::0::the traced request routes as the strip says"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "swap-comparison|.filter(([, result]) => result.matchedTriggers.length > 0)|0#1",
+      "line": 1462,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/super-outer-diagrams.test.mjs::0::the traced request routes as the strip says"
+      ]
+    },
+    {
+      "module": "src/router.mjs",
+      "key": "swap-comparison|detectedProtectedDomains.length === 0 &&|0#0",
+      "line": 1543,
+      "op": "swap-comparison",
+      "status": "killed",
+      "by": "test",
+      "killers": [
+        "tests/experiment-track.test.mjs::0::a request to make a prototype carries the signal and keeps the route it earned"
+      ]
+    }
+  ]
+}

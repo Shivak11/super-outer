@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { HOST_BLOCK_TAGS, TYPED_WRAPPER_TAGS, typedText } from "../src/host-blocks.mjs";
+import { cpuMs } from "./helpers/cpu-time.mjs";
 
 // The reminder the Claude desktop app put in front of "yes, start the offline
 // build" on 2026-09-20. It is copied from that prompt, not written for the test.
@@ -67,7 +68,7 @@ test("a message from a teammate agent is not the user's request", () => {
   assert.equal(typedText(`${teammate}\n\nrename the helper`), "rename the helper");
 });
 
-// What Claude Code sent the hook on 15 October 2026 after Shiva ran
+// What Claude Code sent the hook on 15 October 2026 after the owner ran
 // `!claude auth login`: the command he ran and what it printed. It was routed
 // CRITICAL with the authentication checklist. Copied from the queued prompt;
 // only the one-time sign-in values are replaced. The output arrives with its
@@ -215,9 +216,8 @@ test("hostile prompts are handled in well under the five seconds the host allows
     `${"<command-args>".repeat(40_000)}rename the helper${"</command-args>".repeat(40_000)}`
   ];
   for (const [index, prompt] of hostile.entries()) {
-    const started = process.hrtime.bigint();
-    const typed = typedText(prompt);
-    const milliseconds = Number(process.hrtime.bigint() - started) / 1e6;
+    let typed;
+    const milliseconds = cpuMs(() => { typed = typedText(prompt); });
     assert.ok(typed.includes("rename the helper"), `input ${index} lost the typed words`);
     assert.ok(milliseconds < 1500, `input ${index} took ${Math.round(milliseconds)} ms`);
   }

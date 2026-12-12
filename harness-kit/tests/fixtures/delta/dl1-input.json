@@ -1,0 +1,39 @@
+{
+  "schema": "harness-kit/delta-input@1",
+  "project": "Owner/example-shop",
+  "check": "cabinet",
+  "tier": "T1",
+  "base": "1111111111111111111111111111111111111111",
+  "head": "2222222222222222222222222222222222222222",
+  "base_is_ancestor": true,
+  "previous": {
+    "ledger_line": "L-mj2k3b7c-33334444",
+    "findings": [
+      { "id": "F-aaaaaaaaaa", "title": "Pay button hidden under the keyboard on phones", "severity": "important", "status": "open", "surface": "checkout", "paths": ["src/checkout/PayButton.tsx"], "real": true, "p99": true },
+      { "id": "F-bbbbbbbbbb", "title": "Order total ignores the discount code", "severity": "important", "status": "open", "surface": "checkout", "real": true, "p99": false },
+      { "id": "F-cccccccccc", "title": "Profile photo upload fails silently", "severity": "important", "status": "open", "surface": "profile", "real": true, "p99": false },
+      { "id": "F-dddddddddd", "title": "Double tap on Pay charges the card twice", "severity": "important", "status": "open", "surface": "checkout", "real": true, "p99": true },
+      { "id": "F-eeeeeeeeee", "title": "Monthly report download uses the old CSV helper", "severity": "nit", "status": "open", "surface": "reports", "paths": ["src/reports/Download.tsx", "src/checkout/csv-export.ts"], "real": true, "p99": false }
+    ]
+  },
+  "diff": {
+    "files": [
+      { "path": "src/checkout/PayButton.tsx", "status": "M", "additions": 6, "deletions": 2 },
+      { "path": "src/checkout/Total.tsx", "status": "M", "additions": 3, "deletions": 1 },
+      { "path": "src/checkout/csv-export.ts", "status": "D", "additions": 0, "deletions": 41 },
+      { "path": "src/checkout/discount-codes.ts", "status": "R", "old_path": "src/checkout/discount.ts" },
+      { "path": "docs/checkout-notes.md", "status": "M", "additions": 2, "deletions": 0 }
+    ]
+  },
+  "surfaces": [
+    { "id": "checkout", "name": "Checkout", "paths": ["src/checkout/**"], "journeys": ["pay-for-an-order"], "seats": ["careless-phone-user"], "probes": ["double-tap-pay"] },
+    { "id": "profile", "name": "Profile", "paths": ["src/profile/**"], "journeys": ["edit-profile"] },
+    { "id": "search", "name": "Search", "paths": ["src/search/**"], "probes": ["empty-query"] },
+    { "id": "reports", "name": "Monthly reports", "paths": ["src/reports/**"], "journeys": ["download-monthly-report"] }
+  ],
+  "surfaces_map_file": "review/surfaces.json",
+  "shared_core": ["src/lib/**", "package.json"],
+  "ignore": ["docs/**", "**/*.md"],
+  "history": { "deltas_since_full": 1, "last_full": "L-mj2k0a9z-11112222" },
+  "policy": { "max_deltas": 3 }
+}

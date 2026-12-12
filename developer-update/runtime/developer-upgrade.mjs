@@ -7,25 +7,37 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const VERSION = "6.11.0";
+export const VERSION = "7.0.0";
 export const MARKETPLACE = "super-outer-developer-update";
 /** This runtime's rollback can undo one named install, including one that was cut off before it finished. */
 export const RECOVERS_NAMED_TRANSACTION = true;
-export const PAYLOAD_DIGEST = "dc4ad6f1a36116385d61b4eb3a2fd3d16ad9432f1d03f9ccc39056e0bd35b89d";
+export const PAYLOAD_DIGEST = "f66c0b4af17cd47ccf6274b5f98efb7e1cb5c9e5bcd0ab7e9212dd54e4660c62";
 const MINIMUM_NODE_MAJOR = 22;
 /**
  * The optional plugins that ship beside the core, keyed by plugin name. The
  * person installing chooses components; a component names the plugins it
- * brings and the hosts each one runs on.
+ * brings and the hosts each one runs on. From 7.0 the public package ships
+ * none, and the machinery stays for a later optional part.
  */
-export const OPTIONAL_PLUGINS = Object.freeze({
-  "super-outer-learning": Object.freeze({ component: "skills", hosts: Object.freeze(["claude", "codex"]) }),
-});
-export const COMPONENTS = Object.freeze(["skills"]);
+export const OPTIONAL_PLUGINS = Object.freeze({});
+/**
+ * Optional plugins this package used to ship and no longer does. The learning
+ * plugin (Brief me and Meditate) retired in 7.0. An install removes this
+ * package's own copy from every host, as it removes an optional plugin nobody
+ * chose; a copy from another marketplace is left alone.
+ */
+export const RETIRED_PLUGINS = Object.freeze(["super-outer-learning"]);
+export const COMPONENTS = Object.freeze([]);
 export const DEFAULT_COMPONENTS = COMPONENTS;
+/**
+ * Words an earlier installer saved or offered for a part that is retired.
+ * They are still accepted, so `--components skills` and a saved choice keep
+ * working, and they bring nothing.
+ */
+const RETIRED_COMPONENTS = Object.freeze(["skills"]);
 const COMPONENTS_FILE = ".super-outer/components.json";
 const CORE_PLUGIN = "super-outer";
-const MANAGED_PLUGINS = Object.freeze([CORE_PLUGIN, ...Object.keys(OPTIONAL_PLUGINS)]);
+const MANAGED_PLUGINS = Object.freeze([CORE_PLUGIN, ...Object.keys(OPTIONAL_PLUGINS), ...RETIRED_PLUGINS]);
 const SUPPORTED_PLATFORMS = Object.freeze(["darwin", "linux"]);
 const ROLE_FILES = Object.freeze([
   "benchmark-researcher.toml",
@@ -89,8 +101,9 @@ const sha256 = (value) => crypto.createHash("sha256").update(value).digest("hex"
 const sha256File = (filename) => sha256(fs.readFileSync(filename));
 
 /**
- * Accepts "skills", "both", "none" or an array, and
- * returns the chosen components sorted, so a saved choice compares exactly.
+ * Accepts "none", "both" or an array, and returns the chosen components
+ * sorted, so a saved choice compares exactly. "skills", the retired learning
+ * skills, is accepted and dropped.
  */
 export const normalizeComponents = (value) => {
   if (value === undefined || value === null) return null;
@@ -98,13 +111,14 @@ export const normalizeComponents = (value) => {
     ? value.map(String)
     : String(value).split(",").map((part) => part.trim().toLowerCase()).filter(Boolean);
   // A saved choice of none is an empty list; typed text must name something.
-  if (!Array.isArray(value) && parts.length === 0) throw new Error("Give --components a value: skills or none.");
+  if (!Array.isArray(value) && parts.length === 0) throw new Error("Give --components a value: none. This release has no optional part.");
   const chosen = new Set();
   for (const part of parts) {
     if (part === "none") continue;
     if (part === "both" || part === "all") COMPONENTS.forEach((component) => chosen.add(component));
     else if (COMPONENTS.includes(part)) chosen.add(part);
-    else throw new Error(`Unknown component: ${part}. Use skills or none.`);
+    else if (RETIRED_COMPONENTS.includes(part)) continue;
+    else throw new Error(`Unknown component: ${part}. This release has no optional part, so use none.`);
   }
   return [...chosen].sort();
 };
@@ -117,7 +131,7 @@ const parseArguments = (values) => {
     else if (value === "--json") args.json = true;
     else if (value === "--components") {
       const choice = values[++index];
-      if (choice === undefined || choice.trim() === "" || choice.startsWith("--")) throw new Error("Give --components a value: skills or none.");
+      if (choice === undefined || choice.trim() === "" || choice.startsWith("--")) throw new Error("Give --components a value: none. This release has no optional part.");
       args.components = normalizeComponents(choice);
     }
     else if (["--home", "--bundle"].includes(value)) args[value.slice(2)] = values[++index];
@@ -384,7 +398,8 @@ const wantedOptional = ({ host, components }) => Object.entries(OPTIONAL_PLUGINS
 /**
  * A host is valid when the core plugin is active exactly once from the
  * reviewed payload, each chosen optional plugin is active exactly once from
- * this package, and no unchosen optional plugin from this package is active.
+ * this package, and no unchosen or retired optional plugin from this package
+ * is active.
  * A same-named plugin from another marketplace counts against a chosen one,
  * because two active copies of one plugin would both run.
  */
@@ -411,14 +426,21 @@ const inspectHost = ({ host, home, bundle, components = [] }) => {
     };
   }
   const optionalValid = Object.values(optional).every((entry) => entry.valid);
+  const retired = {};
+  for (const name of RETIRED_PLUGINS) {
+    const ours = listing.records.filter((record) => pluginIdentity(record) === name && recordMarketplace(record) === MARKETPLACE);
+    retired[name] = { active: ours.filter(recordActive).length, valid: !ours.some(recordActive), records: ours };
+  }
+  const retiredValid = Object.values(retired).every((entry) => entry.valid);
   return {
     ...listing,
     records,
     active,
     exact,
     optional,
+    retired,
     coreValid: active.length === 1 && exact.length === 1,
-    valid: !listing.present || (active.length === 1 && exact.length === 1 && optionalValid),
+    valid: !listing.present || (active.length === 1 && exact.length === 1 && optionalValid && retiredValid),
   };
 };
 
@@ -452,6 +474,8 @@ const installHost = ({ host, home, marketplaceRoot, bundle, components }) => {
       }
     }
   }
+  // A retired plugin loses this package's copy; another source's stays.
+  for (const entry of Object.values(before.retired)) removals.push(...entry.records);
   for (const record of removals) {
     removePlugin({
       host,
@@ -497,7 +521,7 @@ export const readComponents = (home) => {
     if (!Array.isArray(saved)) throw new Error("components is not a list");
     return normalizeComponents(saved);
   } catch {
-    throw new Error(`The saved choice in ~/${COMPONENTS_FILE} cannot be read. Choose again with --components skills or none.`);
+    throw new Error(`The saved choice in ~/${COMPONENTS_FILE} cannot be read. Choose again with --components none.`);
   }
 };
 
@@ -747,6 +771,9 @@ export const verifyDeveloperUpgrade = async ({ home: requestedHome, bundleRoot =
     for (const [name, entry] of Object.entries(inspected.optional)) {
       if (inspected.present && !entry.valid) failures.push(`${host}-${name}-${entry.chosen ? "not-exactly-one-verified" : "still-active"}`);
     }
+    for (const [name, entry] of Object.entries(inspected.retired)) {
+      if (inspected.present && !entry.valid) failures.push(`${host}-${name}-retired-but-still-active`);
+    }
   }
   if (components.length > 0 && JSON.stringify(saved) !== JSON.stringify(components)) failures.push("component-choice-not-recorded");
   if (!hosts.claude.present && !hosts.codex.present) failures.push("no-supported-host-found");
@@ -917,7 +944,7 @@ export const installDeveloperUpgrade = async ({ home: requestedHome, bundleRoot 
     atomicJson(targetPath(home, ".super-outer/developer-upgrade-receipt.json"), receipt);
     atomicText(targetPath(home, ".super-outer/developer-upgrade-receipt.txt"), [
       `Super-outer v${VERSION} is installed.`,
-      `Optional parts: ${describeComponents(components)}.`,
+      `Optional parts: ${describeComponents(components, { claudePresent: hostBefore.claude.present })}.`,
       "OUTER 2.1 and v3 are inactive and retained in separate recovery archives.",
       "The repository's own design system remains authoritative.",
       "Cursor was not read or changed.",
@@ -993,8 +1020,11 @@ export const rollbackDeveloperUpgrade = async ({ home: requestedHome, bundleRoot
   return { rolledBack: true, idempotent: false, transaction: record.id, restoredTargets: record.targets.length, legacyArchivesRetained: true };
 };
 
-/** The chosen components in words a person reads in the receipt. */
-export const describeComponents = (components = []) => (components.includes("skills") ? "the learning skills" : "none");
+/**
+ * The chosen components in words a person reads in the receipt. The public
+ * package ships no optional part, so a choice always reads as none.
+ */
+export const describeComponents = (components = []) => (components.length > 0 ? components.join(", ") : "none");
 
 const plainResult = (command, result) => {
   if (command === "install") {
@@ -1002,7 +1032,7 @@ const plainResult = (command, result) => {
       ? `Super-outer v${VERSION} was already the only active version. Nothing needed changing.`
       : [
           `Super-outer v${VERSION} is installed globally.`,
-          `Optional parts installed: ${describeComponents(result.components)}.`,
+          `Optional parts installed: ${describeComponents(result.components, { claudePresent: result.hosts?.claude?.present })}.`,
           "OUTER 2.1 and v3 are inactive but safely retained.",
           "The repository's own design system remains authoritative.",
           "Cursor was not touched.",

@@ -2,7 +2,6 @@
 name: dimension-reviewer
 description: Reviews one engineering dimension named by the Super-outer router, such as security, reliability, cost, accessibility, observability or AI evaluation, independently of the builder, and returns one specialist result without editing the repository.
 tools: Read, Grep, Glob, Bash
-model: sonnet
 ---
 
 # Dimension Reviewer

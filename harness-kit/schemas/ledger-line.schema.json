@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harness-kit/schemas/ledger-line.schema.json",
+  "title": "Harness kit: one review-ledger line",
+  "description": "One line per review run, CI run or trigger run, appended to ~/.local/share/<ledger name>/reviews/ledger.jsonl (mode 0600). It records what ran and what it found, never the content reviewed: gold sets, drafts, transcripts and reports are referenced by local path only. Lines are never edited; a later line refers to an earlier one by id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "at", "project", "kind", "tier", "check", "model", "host", "runner", "base", "head", "outcome", "findings", "minutes", "cost", "ci_minutes"],
+  "properties": {
+    "schema": { "const": "harness-kit/ledger-line@1" },
+    "id": { "$ref": "#/$defs/lineId" },
+    "at": { "$ref": "#/$defs/dateTime" },
+    "project": {
+      "description": "The project reviewed: a GitHub owner/repo, or a short local name when it has none.",
+      "type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[A-Za-z0-9._/@-]+$"
+    },
+    "project_key": { "description": "First 16 hex of sha256 of the project's absolute checkout path, as the gearbox history uses.", "type": "string", "pattern": "^[a-f0-9]{16}$" },
+    "plugin": { "description": "The plugin whose check ran.", "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "kind": { "enum": ["review", "delta-review", "ci", "trigger", "grade"] },
+    "tier": { "description": "The review ladder tier of the change, when known.", "enum": ["T0", "T1", "T2", "T3", null] },
+    "check": {
+      "description": "Which check ran, e.g. breaker, cabinet, code-review, verifier, writer-review, ci-required, ci-release, ci-nightly, trigger-test, answer-key-replay.",
+      "type": "string", "pattern": "^[a-z0-9][a-z0-9:._-]{0,63}$"
+    },
+    "model": { "description": "The model id the check ran on, as reported; null when not known.", "type": ["string", "null"], "maxLength": 80 },
+    "host": { "enum": ["claude", "codex", "ci", "local", "other"] },
+    "runner": { "enum": ["claude", "codex", "github-actions", "local", "other"] },
+    "base": { "$ref": "#/$defs/shaOrNull" },
+    "head": { "$ref": "#/$defs/shaOrNull" },
+    "outcome": {
+      "description": "completed: the check ran to its end. environment-blocked: the harness or machine stopped it (see env_reports); its findings are not product findings. aborted: stopped by a limit. failed: the check itself broke.",
+      "enum": ["completed", "environment-blocked", "aborted", "failed"]
+    },
+    "findings": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/finding" } },
+    "minutes": { "description": "Wall-clock minutes the check took.", "type": "number", "minimum": 0 },
+    "cost": {
+      "type": "object", "additionalProperties": false, "required": ["usd", "source"],
+      "properties": {
+        "usd": { "type": ["number", "null"], "minimum": 0 },
+        "tokens": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "input": { "type": "integer", "minimum": 0 },
+            "output": { "type": "integer", "minimum": 0 },
+            "cached_input": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "source": { "description": "reported: the host or API said so. estimated: computed from tokens. unknown: nothing reliable.", "enum": ["reported", "estimated", "unknown"] }
+      }
+    },
+    "ci_minutes": { "description": "Sum of the CI job minutes for this change (kind ci), or null.", "type": ["number", "null"], "minimum": 0 },
+    "ci": {
+      "type": "object", "additionalProperties": false, "required": ["repo", "run_id", "run_attempt", "lane", "jobs"],
+      "properties": {
+        "repo": { "type": "string", "pattern": "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$" },
+        "run_id": { "type": "integer", "minimum": 1 },
+        "run_attempt": { "type": "integer", "minimum": 1 },
+        "lane": { "enum": ["required", "release", "nightly", "mixed"] },
+        "over_budget": { "type": "boolean" },
+        "jobs": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "minutes", "conclusion"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "minutes": { "type": "number", "minimum": 0 },
+              "os": { "enum": ["macos", "linux", "windows", "unknown"] },
+              "conclusion": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "delta": {
+      "type": "object", "additionalProperties": false, "required": ["of", "mode", "full_reason", "deltas_since_full"],
+      "properties": {
+        "of": { "description": "The ledger line id of the run this one builds on.", "oneOf": [{ "$ref": "#/$defs/lineId" }, { "type": "null" }] },
+        "mode": { "enum": ["delta", "full"] },
+        "full_reason": { "enum": [null, "no-previous", "base-not-ancestor", "tier-T3", "shared-core-touched", "surfaces-map-changed", "unmapped-paths", "delta-limit", "asked"] },
+        "deltas_since_full": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "trigger": {
+      "type": "object", "additionalProperties": false, "required": ["run_id", "cases", "pass_rate", "takeovers", "gate_met"],
+      "properties": {
+        "run_id": { "type": "string", "minLength": 1 },
+        "cases": { "type": "integer", "minimum": 0 },
+        "pass_rate": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "takeovers": { "type": "integer", "minimum": 0 },
+        "gate_met": { "type": "boolean" }
+      }
+    },
+    "env_reports": {
+      "description": "Fingerprints of environment reports filed during this run (report-env), kept apart from findings.",
+      "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^E-[a-f0-9]{16}$" }
+    },
+    "refs": {
+      "description": "Local files that hold the private detail. Paths only; never content.",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "report": { "$ref": "#/$defs/localPath" },
+        "transcript": { "$ref": "#/$defs/localPath" },
+        "gold": { "$ref": "#/$defs/localPath" },
+        "answer_key": { "$ref": "#/$defs/localPath" },
+        "delta_output": { "$ref": "#/$defs/localPath" }
+      }
+    },
+    "note": { "type": "string", "maxLength": 280 }
+  },
+  "$defs": {
+    "lineId": { "type": "string", "pattern": "^L-[a-z0-9]{6,12}-[a-f0-9]{8}$" },
+    "findingId": { "type": "string", "pattern": "^F-[a-f0-9]{10}$" },
+    "dateTime": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?(Z|[+-][0-9]{2}:[0-9]{2})$" },
+    "shaOrNull": { "oneOf": [{ "type": "string", "pattern": "^[a-f0-9]{40}$" }, { "type": "null" }] },
+    "localPath": { "description": "An absolute path or one starting with ~/ on the machine that ran the check.", "type": "string", "pattern": "^(~/|/)[^\\u0000]*$", "maxLength": 400 },
+    "finding": {
+      "type": "object", "additionalProperties": false, "required": ["id", "title", "severity", "real", "p99", "status", "surface"],
+      "properties": {
+        "id": { "description": "Stable across rounds: given once at first sighting (ledger.newFindingId) and copied forward by every later round.", "$ref": "#/$defs/findingId" },
+        "title": { "description": "One short line naming the defect; no quotes from private material.", "type": "string", "minLength": 3, "maxLength": 160 },
+        "severity": { "description": "important: the owner's p99 bar, or a stuck or undeletable item. nit: capped at five per run. pre-existing: there before this change.", "enum": ["important", "nit", "pre-existing"] },
+        "real": { "description": "Verified as a real defect (true), refuted (false), or not yet judged (null).", "type": ["boolean", "null"] },
+        "p99": { "description": "Would the owner meet it in about 1 session in 100 or more often?", "type": ["boolean", "null"] },
+        "status": { "enum": ["new", "open", "partly-fixed", "fixed", "carried"] },
+        "surface": { "description": "The surface id (delta map) the finding sits on, or null.", "type": ["string", "null"], "pattern": "^[a-z0-9][a-z0-9:._-]*$" },
+        "paths": { "description": "Repo paths the finding was seen in (relative, never absolute); the next delta re-checks it when one changes, even off its surface.", "type": "array", "maxItems": 50, "uniqueItems": true, "items": { "type": "string", "minLength": 1, "maxLength": 400, "pattern": "^(?!/)[^\\u0000]+$" } },
+        "stage": { "description": "Where in the check the finding was last seen, for recall per stage.", "enum": ["raw", "verified", "final"] },
+        "escaped": { "description": "True when the finding was missed by this run and found later; written by a grading line.", "type": "boolean" },
+        "regressed": { "type": "boolean" }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema": "harness-kit/ledger-line@1",
+      "id": "L-mj2k8x1a-3f9c0b1e",
+      "at": "2026-12-11T09:30:00.000Z",
+      "project": "Shivak11/super-writer",
+      "plugin": "super-outer",
+      "kind": "delta-review",
+      "tier": "T1",
+      "check": "cabinet",
+      "model": "claude-sonnet-5-5",
+      "host": "claude",
+      "runner": "claude",
+      "base": "928e34ebcf4467506b53621400baa2b899829eb9",
+      "head": "5c3d4b0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "outcome": "completed",
+      "findings": [
+        { "id": "F-0a1b2c3d4e", "title": "Saved draft does not reopen after restart", "severity": "important", "real": true, "p99": true, "status": "fixed", "surface": "resume-task", "stage": "final" }
+      ],
+      "minutes": 6.5,
+      "cost": { "usd": 0.82, "source": "reported" },
+      "ci_minutes": null,
+      "delta": { "of": "L-mj2k0a9z-11112222", "mode": "delta", "full_reason": null, "deltas_since_full": 1 },
+      "refs": { "report": "~/.local/share/super-outer/reviews/reports/L-mj2k8x1a-3f9c0b1e.md" }
+    }
+  ]
+}

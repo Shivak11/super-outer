@@ -1,0 +1,100 @@
+{
+  "$schema": "./harness-kit/schemas/kit-config.schema.json",
+  "schema_version": "1.0.0",
+  "kit": {
+    "role": "copy",
+    "upstream": { "repo": "Shivak11/super-outer", "tag_prefix": "harness-kit-v", "manifest_path": "harness-kit/manifest.json" }
+  },
+  "plugin": {
+    "id": "super-writer",
+    "display_name": "Super-writer",
+    "plugin_root": ".",
+    "version_files": [".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "package.json"],
+    "cli": "bin/super-writer.mjs"
+  },
+  "github": {
+    "repo": "Shivak11/super-writer",
+    "account": "Shivak11",
+    "branch": "main",
+    "visibility": "private",
+    "fetch": ["ssh", "https-gh"],
+    "ssh_url": "git@github.com:Shivak11/super-writer.git",
+    "compare": "api",
+    "public_mirror": null
+  },
+  "ci": {
+    "status": "planned",
+    "workflow_path": ".github/workflows/ci.yml",
+    "workflow_name": "CI",
+    "accepted_events": ["push", "workflow_dispatch"],
+    "required_jobs": ["Required", "Release (macos-latest)", "Release (ubuntu-latest)"],
+    "lanes": {
+      "required": { "budget_minutes": 5, "jobs": ["Required"] },
+      "release": { "budget_minutes": 15, "jobs": ["Release (macos-latest)", "Release (ubuntu-latest)"] },
+      "nightly": { "cron": "17 21 * * *" }
+    },
+    "budget_mode": "observe",
+    "test_groups": {
+      "kit": { "paths": ["harness-kit/**", "kit.config.json"], "tests": ["harness-kit/tests/*.test.mjs"], "boundary": true, "protects": "the shared kit copy" },
+      "boundary": { "paths": [], "tests": ["tests/boundary.*.test.mjs"], "boundary": true, "protects": "a review is tied to the exact text; a release packages the reviewed file only" },
+      "router": { "paths": ["src/router.mjs", "src/classifier.mjs", "src/registry.mjs"], "tests": ["tests/router.test.mjs", "tests/classifier.test.mjs"] },
+      "review": { "paths": ["src/review.mjs", "src/candidates.mjs", "src/checks.mjs", "agents/**", "adapters/**"], "tests": ["tests/review.test.mjs", "tests/reader-question.test.mjs", "tests/third-pass.test.mjs"] },
+      "artifact": { "paths": ["src/artifact.mjs", "src/docx.mjs", "src/zip.mjs", "src/release.mjs"], "tests": ["tests/artifact.test.mjs", "tests/package.test.mjs"] },
+      "session": { "paths": ["src/session.mjs", "src/store.mjs", "src/ledger.mjs", "src/contract.mjs"], "tests": ["tests/session.test.mjs", "tests/reconcile.test.mjs"] },
+      "hooks": { "paths": ["hooks/**", "src/hooks.mjs"], "tests": ["tests/hooks.test.mjs"] },
+      "cli": { "paths": ["bin/**", "src/cli.mjs"], "tests": ["tests/cli.test.mjs"] },
+      "skill-text": { "paths": ["skills/**", "shared/**"], "tests": ["tests/selling-copy.test.mjs", "tests/think-first-0.3.0.test.mjs", "tests/hardening.test.mjs"] }
+    },
+    "always": ["kit", "boundary"],
+    "shared_core": ["src/util.mjs", "package.json", "tests/helpers.mjs", ".github/workflows/**"],
+    "ignore": ["docs/**", "samples/**", "README.md", "evals/**"],
+    "commands": {
+      "selected": "node --test {files}",
+      "full": "node --test tests/*.test.mjs harness-kit/tests/*.test.mjs"
+    }
+  },
+  "install": {
+    "adapter": "host-marketplace",
+    "payload": {
+      "root": ".",
+      "include": [".claude-plugin/**", ".codex-plugin/**", "agents/**", "bin/**", "hooks/**", "shared/**", "skills/**", "src/**", "package.json", "README.md", "harness-kit/**", "kit.config.json", "adapters/codex/agents/**"],
+      "exclude": ["harness-kit/tests/**", "**/.DS_Store"]
+    },
+    "marketplace": { "name": "super-writer-local", "stage_root": "~/.local/share/super-writer/marketplaces", "category": "Writing" },
+    "hosts": {
+      "claude": { "plugin_id": "super-writer@super-writer-local", "manifest": ".claude-plugin/plugin.json", "loaded_from": "marketplace" },
+      "codex": {
+        "plugin_id": "super-writer@super-writer-local",
+        "manifest": ".codex-plugin/plugin.json",
+        "loaded_from": "cache",
+        "extra_files": [{ "from": "adapters/codex/agents/super-writer-reviewer.toml", "to": "agents/super-writer-reviewer.toml" }]
+      }
+    },
+    "after_install_check": "starts",
+    "legacy_sources": [
+      { "host": "claude", "kind": "directory-marketplace", "location": "~/.super-writer/marketplace" },
+      { "host": "codex", "kind": "directory-marketplace", "location": "~/.super-writer/marketplace" }
+    ]
+  },
+  "hooks": { "claude": true, "codex": true },
+  "skills": { "required": ["super-writer"], "optional": [] },
+  "companions": [
+    { "plugin": "shva", "required": false, "why": "super-writer calls shva's premise-led-work as its thinking method; without it the thinking plan uses super-writer's own rules." }
+  ],
+  "conflicts": [],
+  "binaries": [
+    { "name": "node", "required": true, "min_version": "22", "version_args": ["--version"], "why": "runs the hooks, the command and the kit" }
+  ],
+  "outside_skills": [],
+  "ledger": { "name": "super-writer" },
+  "delta": {
+    "max_deltas": 3,
+    "shared_core": ["src/review.mjs", "src/router.mjs", "shared/**", "package.json", "harness-kit/**"],
+    "ignore": ["docs/**", "samples/**", "README.md"]
+  },
+  "doctor": {
+    "canary": { "prompt": "Turn these notes into a short LinkedIn post about why our pilot slipped by two weeks.", "expect_skill": "super-writer" }
+  },
+  "self_update": { "enabled": true, "check_every_hours": 6, "max_commits": 10 },
+  "trigger": { "public_corpus": "evals/trigger/public-corpus.jsonl" }
+}

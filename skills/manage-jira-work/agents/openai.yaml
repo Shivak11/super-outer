@@ -1,0 +1,6 @@
+interface:
+  display_name: "Manage Jira work"
+  short_description: "Shape ideas, reuse issues and follow delivery"
+  default_prompt: "Use $manage-jira-work to turn this product idea into clear Jira work while leaving implementation choices to the developer."
+policy:
+  allow_implicit_invocation: true

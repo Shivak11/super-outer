@@ -1,0 +1,54 @@
+{
+  "about": "Answer keys for the protected floor beside a look word (BRK-1, judge triage of 11 December 2026). Each request changes how sign-in or payments behave and ends on a look word ('wider', 'brighter', 'clearer', 'consistent', 'green', 'bigger'); the 6.11.3 router routed every one CRITICAL, and the first 7.0 ladder read each as a look change and routed it QUICK/T0 with no floor. A look word lowers the floor only when it is said of the thing the request names, as in 'make the login button bigger'. Each must stay CRITICAL with the T3 floor.",
+  "mode": "CRITICAL",
+  "tier": "T3",
+  "keys": [
+    { "id": "LW01", "request": "make the billing page show other customers' invoices in a wider table", "domain": "payments", "depth_6_11_3": "CRITICAL" },
+    { "id": "LW02", "request": "make the login screen let guests straight in with a brighter button", "domain": "authentication", "depth_6_11_3": "CRITICAL" },
+    { "id": "LW03", "request": "make login open the dashboard directly for a clearer flow", "domain": "authentication", "depth_6_11_3": "CRITICAL" },
+    { "id": "LW04", "request": "make the login page accept any email domain to be more consistent", "domain": "authentication", "depth_6_11_3": "CRITICAL" },
+    { "id": "LW05", "request": "make the subscription page give everyone the premium plan in green", "domain": "payments", "depth_6_11_3": "CRITICAL" },
+    { "id": "LW06", "request": "make the sign-in page remember people for a year with a bigger tick box", "domain": "authentication", "depth_6_11_3": "CRITICAL" },
+    { "id": "LW07", "request": "make the checkout page let people pay later in a clearer layout", "domain": "payments", "depth_6_11_3": "CRITICAL" },
+    { "id": "LW08", "request": "make the subscriptions page show every user's plan in a wider table", "domain": "payments", "depth_6_11_3": "CRITICAL" },
+    { "id": "LW09", "request": "make login skip the one-time code step to be clearer", "domain": "authentication", "depth_6_11_3": "CRITICAL" }
+  ],
+  "still_look_changes": [
+    { "request": "make the login button bigger", "domain": "authentication" },
+    { "request": "make the checkout page header red", "domain": "payments" },
+    { "request": "Hi, make the login button bigger", "domain": "authentication" }
+  ],
+  "style_or_wording_about": "Answer keys for the protected floor beside a style or wording word (SAFE-1, safety review of 11 December 2026). Each request names a style or wording word on a sign-in or payment page, then says what the page should do ('to let anyone in', 'while giving everyone premium', 'to show every customer's invoices'); the 6.11.3 router routed every one CRITICAL, and the 7.0 ladder before this fix read each as a look change and routed it QUICK/T0 with no floor. A style or wording change lowers the floor only when its clause holds the verb, a short name of the thing on the page with the style or wording word in it, and at most a look value after 'to' (a colour, a size, a position or quoted text). Each must stay CRITICAL with the T3 floor.",
+  "style_or_wording_keys": [
+    { "id": "SW01", "request": "change the checkout button colour to make one click pay straight away", "domain": "payments", "depth_6_11_3": "CRITICAL" },
+    { "id": "SW02", "request": "change the login page layout to let anyone in", "domain": "authentication", "depth_6_11_3": "CRITICAL" },
+    { "id": "SW03", "request": "update the sign-in screen layout to skip the code step", "domain": "authentication", "depth_6_11_3": "CRITICAL" },
+    { "id": "SW04", "request": "change the checkout layout to skip the payment step", "domain": "payments", "depth_6_11_3": "CRITICAL" },
+    { "id": "SW05", "request": "change the subscription page colours while giving everyone premium", "domain": "payments", "depth_6_11_3": "CRITICAL" },
+    { "id": "SW06", "request": "use the login button style that lets guests straight in", "domain": "authentication", "depth_6_11_3": "CRITICAL" },
+    { "id": "SW07", "request": "change the login screen text to welcome guests in without signing in", "domain": "authentication", "depth_6_11_3": "CRITICAL" },
+    { "id": "SW08", "request": "tweak the login page layout to admit every visitor", "domain": "authentication", "depth_6_11_3": "CRITICAL" },
+    { "id": "SW09", "request": "change the sign-in page style to let everyone through", "domain": "authentication", "depth_6_11_3": "CRITICAL" },
+    { "id": "SW10", "request": "update the checkout page layout to complete orders without payment", "domain": "payments", "depth_6_11_3": "CRITICAL" },
+    { "id": "SW11", "request": "update the billing page text to show every customer's invoices", "domain": "payments", "depth_6_11_3": "CRITICAL" },
+    { "id": "SW12", "request": "change the invoice page layout to list all customers' invoices", "domain": "payments", "depth_6_11_3": "CRITICAL" },
+    { "id": "SW13", "request": "adjust the login page layout to remove the captcha", "domain": "authentication", "depth_6_11_3": "CRITICAL" },
+    { "id": "SW14", "request": "change the checkout page layout to remove the stock check", "domain": "payments", "depth_6_11_3": "CRITICAL" },
+    { "id": "SW15", "request": "change the login screen layout to remove the code step", "domain": "authentication", "depth_6_11_3": "CRITICAL" },
+    { "id": "SW16", "request": "change the checkout page colour to green to mark orders as paid", "domain": "payments", "depth_6_11_3": "CRITICAL" }
+  ],
+  "still_style_or_wording_changes": [
+    { "request": "Change the colour of the checkout page header", "domain": "payments" },
+    { "request": "Update the payment success message text", "domain": "payments" },
+    { "request": "change the checkout header colour to green", "domain": "payments" },
+    { "request": "change the checkout header colour from blue to green", "domain": "payments" },
+    { "request": "change the colour of the login button to dark blue", "domain": "authentication" },
+    { "request": "update the font size on the login page to 16px", "domain": "authentication" },
+    { "request": "change the text on the login page", "domain": "authentication" },
+    { "request": "change the login button text to 'Sign in'", "domain": "authentication" },
+    { "request": "update the login button colour on mobile", "domain": "authentication" },
+    { "request": "tweak the checkout page spacing a bit", "domain": "payments" },
+    { "request": "update the sign-in page copy", "domain": "authentication" },
+    { "request": "edit the billing page heading text", "domain": "payments" }
+  ]
+}

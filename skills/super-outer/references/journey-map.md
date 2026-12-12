@@ -186,8 +186,8 @@ words.
 - A `now` or `decide` mode becomes a row with its recommended answer, and is
   asked in that phase's round.
 - These questions are part of the journey interview and sit outside the
-  per-task question allowance. The twelve-question ceiling for a matched
-  library applies to work that has no journey interview.
+  per-task question allowance, which applies to work that has no journey
+  interview.
 
 ## What the map produces
 

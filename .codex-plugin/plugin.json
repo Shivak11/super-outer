@@ -1,6 +1,6 @@
 {
   "name": "super-outer",
-  "version": "6.11.0",
+  "version": "7.0.0",
   "description": "A plain-English translation layer for balanced, evidence-backed engineering",
   "author": {
     "name": "Dr. Shiva Kakkar",
@@ -16,7 +16,7 @@
   "interface": {
     "displayName": "Super-outer",
     "shortDescription": "Turns product intent into verified engineering.",
-    "longDescription": "Translates a product owner's intent into balanced engineering work across UI/UX, frontend, backend, data, security, scale, reliability, architecture, integrations, operations, AI, and delivery. It learns each repository's own system, recommends technical choices itself, and asks only consequential questions in ordinary English.",
+    "longDescription": "Translates the owner's product intent into balanced engineering work across UI/UX, frontend, backend, data, security, scale, reliability, architecture, integrations, operations, AI, and delivery. It learns each repository's own system, recommends technical choices itself, and asks only consequential questions in ordinary English.",
     "developerName": "Dr. Shiva Kakkar",
     "category": "Developer Tools",
     "capabilities": [

@@ -10,6 +10,7 @@ import fs from "node:fs";
 import test from "node:test";
 
 import { routeTask } from "../src/router.mjs";
+import { QUESTION_BUDGETS } from "../src/constants.mjs";
 import { combineRoute, wordsDesign } from "../src/jev/combine.mjs";
 import { readAnswers } from "../src/jev/reading.mjs";
 
@@ -63,19 +64,54 @@ const REVIEWED_CHANGES = {
   "build a Grafana dashboard for API latency": { mode: "FULL", archetypes: [] },
   "log the openai latency for every transcript call": { mode: "FOCUSED", archetypes: [] },
   "Investigate why the new editor is slow on long documents": { mode: "FOCUSED", archetypes: [] },
-  "add a tab where users can browse past interview questions": { mode: "QUICK", archetypes: [] },
+  // From 7.0 this one is also new behaviour on the review ladder (a new tab),
+  // so it rises from QUICK to FOCUSED; see the 7.0 rows below.
+  "add a tab where users can browse past interview questions": { mode: "FOCUSED", archetypes: [] },
   // On 2026-11-29 (6.8, C3) a request that adds or changes a dependency or a
   // connection began to bring in the integrations specialist for what it
   // does. Each sentence below gains that one specialist and no library; the
   // two that already had a specialist rise from QUICK to FOCUSED. The four
   // rows were frozen, with their reasons, before the router changed, in
   // tests/fixtures/routing/route-diff-expected-6.8.json, and
-  // tests/v68-routing-replay.test.mjs holds the router to that file.
+  // tests/routing-replay.test.mjs holds the router to that file.
   "add the package to the pnpm shared workspace": { mode: "FOCUSED", archetypes: [] },
   "build the docs panel plugin": { mode: "QUICK", archetypes: [] },
   "make a ghostwriter plugin for chatgpt": { mode: "QUICK", archetypes: [] },
   "hook up an mcp server so claude code can query our supabase while i debug, read only": { mode: "FOCUSED", archetypes: [] },
+  // From 7.0 (owner decision 10, review ladder) a request that adds behaviour
+  // (a state, an action, a setting, a queue, a data field, a command) is at
+  // least FOCUSED, and a change to CI or install paths is protected, so
+  // CRITICAL. Each row below rises; none falls, and no library or specialist
+  // changes. The probes the change was built for are in
+  // tests/fixtures/router/review-ladder-probes.json.
+  "Build a modal for confirming deletes": { mode: "FOCUSED", archetypes: [] },
+  "add a column to the dashboard table": { mode: "FOCUSED", archetypes: [] },
+  "add a filter to the inbox": { mode: "FOCUSED", archetypes: [] },
+  "create a view in postgres for the leaderboard": { mode: "FOCUSED", archetypes: [] },
+  "implement the inbox pattern for the outbox worker": { mode: "FOCUSED", archetypes: [] },
+  "support dark mode in the settings screen": { mode: "FOCUSED", archetypes: [] },
+  "add a profile section where people can edit their photo and bio": { mode: "FOCUSED", archetypes: [] },
+  "set up github actions to run tests on every PR": { mode: "CRITICAL", archetypes: [] },
+  "build a cli to export all recordings for a user": { mode: "FOCUSED", archetypes: [] },
+  "Add a modal that asks people to rate the app after their fifth recording": { mode: "FOCUSED", archetypes: [] },
+  "Create a Django view that exports CSV": { mode: "FOCUSED", archetypes: [] },
+  "Add a new GitHub Actions pipeline for the e2e tests": { mode: "CRITICAL", archetypes: [] },
+  "Add a button that lets people download everything we store about them": { mode: "FOCUSED", archetypes: [] },
+  // Also from 7.0 (review of 11 December, N3) a T3 that is not protected (a
+  // release, an upgrade, an overhaul) is at least FOCUSED, so its approach
+  // stage plans the test against the old behaviour. Both rows rise from QUICK;
+  // neither changes its library or specialist. A third row, "move it to 9:15",
+  // was read as a version upgrade; the upgrade words were fixed instead, and
+  // it keeps its 5.7.0 route.
+  "upgrade expo to sdk 54": { mode: "FOCUSED", archetypes: [] },
+  "/ship command for claude code - run tests, bump version, tag the release, push": { mode: "FOCUSED", archetypes: [] },
 };
+
+// From 7.0 a matched library no longer raises the question allowance to
+// twelve: every route's allowance is its depth's own. The 5.7.0 routes are
+// compared under that rule, so a changed allowance still shows up here when
+// the depth changed.
+const allowanceFor = (released5) => QUESTION_BUDGETS[released5.mode];
 
 const labelMisses = (item, archetypeIds) =>
   Object.entries(item.archetypes ?? {}).filter(([id, expected]) => archetypeIds.includes(id) !== expected).length;
@@ -101,7 +137,7 @@ test("the word lists alone still give every labelled sentence the route 5.7.0 ga
     const route = routeTask({ description: item.text });
     const before = released[item.text];
     if (route.mode !== before.mode || route.change_shape.activation !== before.activation
-      || route.question_budget !== before.question_budget || wordsDesign(route) !== before.design_line
+      || route.question_budget !== allowanceFor(before) || wordsDesign(route) !== before.design_line
       || route.archetypes.map((archetype) => archetype.id).join() !== before.archetypes.join()
       || route.selected_modules.join() !== before.selected_modules.join()) changed.push(item.text);
   }
@@ -109,7 +145,7 @@ test("the word lists alone still give every labelled sentence the route 5.7.0 ga
 });
 
 // Two configurations ship: 24 questions for most people, and 41 when the
-// private record is kept, as on Shiva's computer. Each has its own live answers.
+// private record is kept, as on the owner's computer. Each has its own live answers.
 for (const [name, suffix] of [["24 questions", ""], ["41 questions, with the record", "-record"]]) {
   const recorded = read(`./fixtures/jev/recorded-answers${suffix}.json`);
   const MEASURED = read(`./fixtures/jev/measured${suffix}.json`);
@@ -144,7 +180,7 @@ for (const [name, suffix] of [["24 questions", ""], ["41 questions, with the rec
       const before = released[item.text];
       if (before.activation && !route.change_shape.activation) losses.push(`activation: ${item.text}`);
       if (ORDER.indexOf(route.mode) < ORDER.indexOf(before.mode)) losses.push(`depth ${before.mode} to ${route.mode}: ${item.text}`);
-      if (route.question_budget < before.question_budget) losses.push(`allowance ${before.question_budget} to ${route.question_budget}: ${item.text}`);
+      if (route.question_budget < allowanceFor(before)) losses.push(`allowance ${allowanceFor(before)} to ${route.question_budget}: ${item.text}`);
       if (route.archetypes.map((archetype) => archetype.id).join() !== before.archetypes.join()) losses.push(`libraries changed: ${item.text}`);
     }
     assert.deepEqual(losses, []);

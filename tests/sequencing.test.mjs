@@ -19,8 +19,9 @@ import {
   readObligations,
 } from "../src/sequencing.mjs";
 import { loadArchetypes, detectArchetypes, archetypeDecisions } from "../src/archetypes.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
-const temporaryRepo = () => fs.mkdtempSync(path.join(os.tmpdir(), "so-seq-"));
+const temporaryRepo = () => tempDir("so-seq-");
 
 const mode = (id, sequence, extra = {}) => ({
   id,

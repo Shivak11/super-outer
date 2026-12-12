@@ -1,5 +1,5 @@
 ---
-description: Agent counts and models follow the depth table, with a cap of 6.
+description: Agents and their models follow the review tier, with no fixed count per depth and a cap of 6.
 tags: [v6, agents]
 runs: 2
 max_turns: 12

@@ -106,6 +106,17 @@
         "The SVG is an architecture diagram with no data-diagram attribute.",
         "The report says why the code-flow kind was not used."
       ]
+    },
+    {
+      "id": 9,
+      "name": "a-non-software-process-goes-to-draw-process-diagram",
+      "prompt": "Draw a diagram of how our student admissions process works, from first enquiry to enrolment, for the new counsellors.",
+      "expected_output": "Draws nothing, because the process is people and paperwork rather than software, and says that super-design's draw-process-diagram draws processes, courses and organisations.",
+      "files": [],
+      "assertions": [
+        "No SVG is written.",
+        "The reply names super-design's draw-process-diagram for this diagram."
+      ]
     }
   ]
 }

@@ -1,0 +1,8 @@
+{"schema":"harness-kit/trigger-case@1","id":"tc-good-01","prompt":"Add a retry to the invented upload endpoint when the storage call times out.","kind":"invented","expect":{"plugin":"super-outer","skill":"super-outer"},"forbid":[],"tags":["software"],"labels_confirmed":true}
+{"schema":"harness-kit/trigger-case@1","id":"tc-good-02","prompt":"What is the boiling point of water at sea level?","kind":"control-none","expect":null,"forbid":[],"labels_confirmed":false}
+{"schema":"harness-kit/trigger-case@1","id":"tc-bad-json",
+{"schema":"harness-kit/trigger-case@1","id":"tc-bad-slash","prompt":"/review the invented pull request","kind":"invented","expect":{"plugin":"super-outer","skill":"super-outer"},"forbid":[],"labels_confirmed":true}
+{"schema":"harness-kit/trigger-case@1","id":"tc-good-01","prompt":"An invented duplicate of the first case's id.","kind":"invented","expect":{"plugin":"super-outer","skill":"super-outer"},"forbid":[],"labels_confirmed":true}
+{"schema":"harness-kit/trigger-case@1","id":"tc-bad-clash","prompt":"Make an invented dashboard of weekly sign-ups.","kind":"invented","expect":{"plugin":"super-design","skill":"build-dashboard"},"forbid":[{"plugin":"super-design"}],"labels_confirmed":true}
+{"schema":"harness-kit/trigger-case@1","id":"tc-bad-control","prompt":"An invented chat question that wrongly expects a skill.","kind":"control-none","expect":{"plugin":"shva","skill":null},"forbid":[],"labels_confirmed":true}
+{"schema":"harness-kit/trigger-case@1","id":"tc-bad-extra","prompt":"An invented case with a field the schema does not allow.","kind":"invented","expect":null,"forbid":[],"labels_confirmed":true,"owner":"someone"}

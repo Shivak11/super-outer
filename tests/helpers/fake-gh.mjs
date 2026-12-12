@@ -19,7 +19,14 @@ import zlib from "node:zlib";
 import { crc32 } from "../../scripts/build-package.mjs";
 
 export const REPOSITORY = "Shivak11/super-outer";
-export const REQUIRED = ["Quality (macos-latest)", "Quality (ubuntu-latest)", "Node.js 24", "Hosts (macos-latest)", "Hosts (ubuntu-latest)"];
+// The jobs of a CI run that proves a commit for install (7.0 lanes): three
+// Required shards, three Release shards on each system and the two Hosts jobs.
+export const REQUIRED = [
+  "Required (1/3)", "Required (2/3)", "Required (3/3)",
+  "Release (macos-latest, 1/3)", "Release (macos-latest, 2/3)", "Release (macos-latest, 3/3)",
+  "Release (ubuntu-latest, 1/3)", "Release (ubuntu-latest, 2/3)", "Release (ubuntu-latest, 3/3)",
+  "Hosts (macos-latest)", "Hosts (ubuntu-latest)",
+];
 
 export const sha256 = (data) => crypto.createHash("sha256").update(data).digest("hex");
 

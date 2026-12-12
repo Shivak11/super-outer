@@ -29,3 +29,11 @@ three most recent versioned behaviours in the repository are switched on and
 which call paths reach them, and switch the new one on the same way. A switch
 placed somewhere new is missed by every existing path that never passes it.
 After the switch moves, regenerate saved fixtures and stored test saves.
+
+## When it is asked
+
+A new feature, an overhaul, a replacement or a cross-system change gets the
+activation question; maintenance never does. A bounded new feature is at least
+`FOCUSED`, and the others are `FULL`. Report an approved rollout contract
+already in the code as settled, and give several repositories one activation
+decision.

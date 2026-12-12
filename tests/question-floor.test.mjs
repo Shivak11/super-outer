@@ -19,7 +19,7 @@ const skill = readFileSync(join(root, "skills/super-outer/SKILL.md"), "utf8");
 const unwrapped = skill.replace(/\s+/g, " ");
 
 // Fix 1 — the trigger vocabulary dropped at v4.0.0 is what stopped Super-outer
-// engaging on the work Shiva actually asks for. These fail on v4.0.4.
+// engaging on the work the owner actually asks for. These fail on v4.0.4.
 test("engagement triggers name bug fixes, defects, regressions and refactors", () => {
   const description = (unwrapped.split("---")[1] ?? "").toLowerCase();
   for (const term of ["bug fix", "defect", "regression", "refactor"]) {

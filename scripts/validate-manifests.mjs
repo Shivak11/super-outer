@@ -98,9 +98,9 @@ if (existsSync(evalReferences)) {
 }
 
 // Optional plugins ship beside the core in the developer marketplace. Each needs
-// a Claude Code manifest; the learning skills also need a Codex one.
+// a Claude Code manifest, and a Codex one when it runs in Codex. The public
+// package ships none.
 const optionalPlugins = {
-  "super-outer-learning": { codex: true, skills: ["brief-me", "meditate"] },
 };
 for (const [name, expected] of Object.entries(optionalPlugins)) {
   const base = `optional/${name}`;

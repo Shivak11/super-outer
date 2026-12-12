@@ -15,7 +15,7 @@ heuristics, and the fallacies of distributed computing. They are ranked with
 the questions of failure mode and effects analysis: how often, how bad, and
 whether anyone would notice.
 
-They were checked against two samples of the author's own fixes:
+They were checked against two samples of the owner's own fixes:
 
 - **400 bug-fix commits** from five repositories (the Rehearsal app and
   backend, an OSINT scanner, a website and Super-outer), 29 October 2026. 145

@@ -88,10 +88,10 @@ const parseArguments = (values) => {
     }
     else if (value === "--components") {
       const choice = values[++index];
-      if (choice === undefined || choice.trim() === "" || choice.startsWith("--")) throw new Error("Give --components a value: skills or none.");
+      if (choice === undefined || choice.trim() === "" || choice.startsWith("--")) throw new Error("Give --components a value: none. This release has no optional part.");
       args.components = normalizeComponents(choice);
     }
-    else throw new Error(`Unknown option: ${value}. Use --ref <branch-or-tag>, --components <skills|none>, --from-local-dev, --home <directory> or --json.`);
+    else throw new Error(`Unknown option: ${value}. Use --ref <branch-or-tag>, --components none, --from-local-dev, --home <directory> or --json.`);
   }
   return args;
 };
@@ -122,6 +122,12 @@ const unpack = (packageFile) => {
   return path.join(destination, BUNDLE_DIRECTORY);
 };
 
+/** Removes the temporary folder `unpack` made for a bundle, once nothing needs it. */
+const removeUnpacked = (bundleRoot) => {
+  const folder = path.dirname(bundleRoot);
+  if (path.basename(folder).startsWith("super-outer-setup-")) fs.rmSync(folder, { recursive: true, force: true });
+};
+
 /** Build and unpack the same artifact a released zip would carry. */
 const prepareBundle = (root) => {
   const built = buildDeveloperPackage({ root, outputDir: path.join(root, "dist", "developer-update") });
@@ -145,13 +151,29 @@ export const setup = async ({ command = "install", home, root = ROOT, components
   const selectedHome = fs.realpathSync(path.resolve(home ?? os.homedir()));
   if (command !== "install") {
     // Verify and roll back work offline from the bundle the GitHub install kept; a local build stands in otherwise.
-    const kept = retainedBundleRoot({ home: selectedHome, destination: fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-kept-")) });
-    const bundleRoot = kept?.bundleRoot ?? prepareBundle(root).bundleRoot;
-    if (command === "verify") return { ...(await verifyDeveloperUpgrade({ home, bundleRoot, components })), command, bundle: kept ? "kept from the GitHub install" : "local build" };
-    if (hasRecoveryRecord(selectedHome)) return { ...(await rollbackGitHubInstall({ home: selectedHome, bundleRoot })), command };
-    return { ...(await rollbackDeveloperUpgrade({ home, bundleRoot, yes: true })), command };
+    // Both copies are temporary and go when the command ends, as the GitHub install's own copy does.
+    const keptFolder = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-kept-"));
+    let bundleRoot = null;
+    try {
+      const kept = retainedBundleRoot({ home: selectedHome, destination: keptFolder });
+      bundleRoot = kept?.bundleRoot ?? prepareBundle(root).bundleRoot;
+      if (command === "verify") return { ...(await verifyDeveloperUpgrade({ home, bundleRoot, components })), command, bundle: kept ? "kept from the GitHub install" : "local build" };
+      if (hasRecoveryRecord(selectedHome)) return { ...(await rollbackGitHubInstall({ home: selectedHome, bundleRoot })), command };
+      return { ...(await rollbackDeveloperUpgrade({ home, bundleRoot, yes: true })), command };
+    } finally {
+      if (bundleRoot) removeUnpacked(bundleRoot);
+      fs.rmSync(keptFolder, { recursive: true, force: true });
+    }
   }
   const { built, bundleRoot } = prepareBundle(root);
+  try {
+    return await installPrepared({ root, selectedHome, components, doctor, built, bundleRoot, command });
+  } finally {
+    removeUnpacked(bundleRoot);
+  }
+};
+
+const installPrepared = async ({ root, selectedHome, components, doctor, built, bundleRoot, command }) => {
   const installed = await installVerifiedBundle({
     home: selectedHome,
     bundleRoot,
@@ -160,7 +182,6 @@ export const setup = async ({ command = "install", home, root = ROOT, components
     live: false,
     project: process.cwd(),
     payloadDigest: built.payloadDigest,
-    cursor: false,
     rollBackOnHostFault: false,
   });
   if (installed.rolledBack) throw new Error(installed.reason);
@@ -199,7 +220,7 @@ const describe = (result) => {
   lines.push(result.idempotent
     ? `Super-outer ${VERSION} was already switched on. Nothing needed changing.`
     : `Super-outer ${VERSION} is switched on for ${hosts.join(" and ")}.`);
-  lines.push(`Optional parts: ${describeComponents(result.components)}.`);
+  lines.push(`Optional parts: ${describeComponents(result.components, { claudePresent: result.hosts?.claude?.present })}.`);
   for (const host of result.receipt?.hosts ?? []) {
     for (const id of host.replaced ?? []) {
       lines.push(`The copy of ${id.split("@")[0]} from ${id.split("@")[1] ?? "another source"} was replaced, so only one copy runs in ${host.host === "claude" ? "Claude Code" : "Codex"}.`);

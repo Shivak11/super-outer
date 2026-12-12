@@ -5,12 +5,13 @@ import path from "node:path";
 import test from "node:test";
 import { createProductionHostAdapter } from "../scripts/host-adapter.mjs";
 import { digestPackageTree } from "../scripts/build-package.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const staged = (home, host) => {
   const root = path.join(home, "staged", host);
   for (const manifest of [".claude-plugin", ".codex-plugin"]) {
     fs.mkdirSync(path.join(root, manifest), { recursive: true });
-    fs.writeFileSync(path.join(root, manifest, "plugin.json"), `${JSON.stringify({ name: "super-outer", version: "6.11.0" })}\n`);
+    fs.writeFileSync(path.join(root, manifest, "plugin.json"), `${JSON.stringify({ name: "super-outer", version: "7.0.0" })}\n`);
   }
   fs.mkdirSync(path.join(root, "hooks"), { recursive: true }); fs.writeFileSync(path.join(root, "hooks/hooks.json"), "{}\n");
   fs.mkdirSync(path.join(root, ".codex/agents"), { recursive: true });
@@ -45,11 +46,11 @@ const listOutput = (home, executable, args) => {
   const source = executable.includes("claude")
     ? path.join(home, ".super-outer/host-marketplaces/claude/plugins/super-outer")
     : path.join(home, "plugins/super-outer");
-  return `${JSON.stringify([{ name: "super-outer", version: "6.11.0", enabled: true, source }])}\n`;
+  return `${JSON.stringify([{ name: "super-outer", version: "7.0.0", enabled: true, source }])}\n`;
 };
 
 test("production adapter records official command evidence and requires both discovery and host hook probes", () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-host-adapter-"));
+  const home = tempDir("super-outer-host-adapter-");
   fs.mkdirSync(path.join(home, ".codex/agents"), { recursive: true });
   fs.writeFileSync(path.join(home, ".codex/agents/custom-reviewer.toml"), "name = \"custom_reviewer\"\n");
   fs.mkdirSync(path.join(home, ".agents/plugins"), { recursive: true });
@@ -106,7 +107,7 @@ test("production adapter records official command evidence and requires both dis
 });
 
 test("missing executable or partial hook proof returns BLOCKED without claiming activation", () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-host-blocked-"));
+  const home = tempDir("super-outer-host-blocked-");
   const missing = createProductionHostAdapter({
     home,
     commandRunner: () => ({ status: 1, stdout: "", stderr: "not found", error: "ENOENT" }),
@@ -118,7 +119,7 @@ test("missing executable or partial hook proof returns BLOCKED without claiming 
   assert.equal(missing.commands.length, 7);
   assert.ok(missing.commands.some((command) => command.id === "codex-probe"));
 
-  const partialHome = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-host-partial-"));
+  const partialHome = tempDir("super-outer-host-partial-");
   const partial = createProductionHostAdapter({
     home: partialHome,
     commandRunner: ({ executable, args, env }) => {
@@ -136,7 +137,7 @@ test("missing executable or partial hook proof returns BLOCKED without claiming 
 });
 
 test("each activation clears and nonce-binds probes so stale hook files cannot pass", () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-host-stale-probe-"));
+  const home = tempDir("super-outer-host-stale-probe-");
   const firstAdapter = createProductionHostAdapter({
     home,
     commandRunner: ({ executable, args, env }) => {
@@ -160,7 +161,7 @@ test("each activation clears and nonce-binds probes so stale hook files cannot p
 });
 
 test("host proof is blocked when either staged source differs from the activation digest", () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-host-source-drift-"));
+  const home = tempDir("super-outer-host-source-drift-");
   const input = activation(home, "activation-source-drift");
   fs.writeFileSync(path.join(input.staged.codex, "drift.txt"), "different source\n");
   const proof = createProductionHostAdapter({
@@ -177,7 +178,7 @@ test("host proof is blocked when either staged source differs from the activatio
 });
 
 test("known missing-account responses limit model proof but do not erase completed hook activation", () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-host-no-account-"));
+  const home = tempDir("super-outer-host-no-account-");
   const proof = createProductionHostAdapter({
     home,
     commandRunner: ({ executable, args, env }) => {
@@ -201,7 +202,7 @@ test("known missing-account responses limit model proof but do not erase complet
 });
 
 test("a hook start record without a nonce-bound completion cannot prove runtime activation", () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-host-start-only-"));
+  const home = tempDir("super-outer-host-start-only-");
   const proof = createProductionHostAdapter({
     home,
     commandRunner: ({ executable, args, env }) => {
@@ -226,12 +227,12 @@ test("a hook start record without a nonce-bound completion cannot prove runtime 
 
 test("discovery rejects disabled, stale-version, and source-mismatched plugin listings", () => {
   const variants = [
-    { name: "super-outer", version: "6.11.0", enabled: false },
+    { name: "super-outer", version: "7.0.0", enabled: false },
     { name: "super-outer", version: "3.0.0", enabled: true },
-    { name: "super-outer", version: "6.11.0", enabled: true, source: "/tmp/not-the-installed-source" },
+    { name: "super-outer", version: "7.0.0", enabled: true, source: "/tmp/not-the-installed-source" },
   ];
   for (const listed of variants) {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-host-bad-discovery-"));
+    const home = tempDir("super-outer-host-bad-discovery-");
     const proof = createProductionHostAdapter({
       home,
       commandRunner: ({ args, env }) => {
@@ -245,13 +246,13 @@ test("discovery rejects disabled, stale-version, and source-mismatched plugin li
   }
 });
 
-test("plain-text host discovery recognises the current 6.11.0 version", () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-host-text-discovery-"));
+test("plain-text host discovery recognises the current 7.0.0 version", () => {
+  const home = tempDir("super-outer-host-text-discovery-");
   const proof = createProductionHostAdapter({
     home,
     commandRunner: ({ args, env }) => {
       if (env.SUPER_OUTER_HOOK_PROBE_FILE) writeCompletedProbe(env.SUPER_OUTER_HOOK_PROBE_FILE, env);
-      return { status: 0, stdout: args.includes("list") ? "super-outer 6.11.0 enabled\n" : (env.SUPER_OUTER_ROUTE_RECEIPT ?? "ok\n"), stderr: "" };
+      return { status: 0, stdout: args.includes("list") ? "super-outer 7.0.0 enabled\n" : (env.SUPER_OUTER_ROUTE_RECEIPT ?? "ok\n"), stderr: "" };
     },
   }).activate(activation(home, "activation-text-discovery"));
   assert.equal(proof.status, "PASS");
@@ -265,7 +266,7 @@ test("a completed probe must bind the activation, source digest, and plugin vers
     { version: "3.0.0" },
     { phase: "started" },
   ]) {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-host-bad-probe-"));
+    const home = tempDir("super-outer-host-bad-probe-");
     const proof = createProductionHostAdapter({
       home,
       commandRunner: ({ executable, args, env }) => {
@@ -290,7 +291,7 @@ test("probe outcomes distinguish transport, provider, executable, and spoofed ac
     ["executable-failure", { status: 1, stdout: "Not logged in · Please run /login extra text", stderr: "" }],
   ];
   for (const [expectedOutcome, failure] of cases) {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-host-outcome-"));
+    const home = tempDir("super-outer-host-outcome-");
     const proof = createProductionHostAdapter({
       home,
       commandRunner: ({ executable, args, env }) => {
@@ -307,7 +308,7 @@ test("probe outcomes distinguish transport, provider, executable, and spoofed ac
 });
 
 test("native Codex roles never overwrite an unmanaged same-name role", () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-host-role-conflict-"));
+  const home = tempDir("super-outer-host-role-conflict-");
   const conflict = path.join(home, ".codex/agents/failure-scout.toml");
   fs.mkdirSync(path.dirname(conflict), { recursive: true });
   fs.writeFileSync(conflict, "name = \"my_failure_scout\"\n");
@@ -324,7 +325,7 @@ test("native Codex roles never overwrite an unmanaged same-name role", () => {
 
 test("an unrelated event or a stale model receipt cannot prove a material user prompt reached a host", (t) => {
   for (const missed of ["event", "receipt", "unexpected-tool"]) {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "so-material-prompt-"));
+    const home = tempDir("so-material-prompt-");
     t.after(() => fs.rmSync(home, { recursive: true, force: true }));
     const proof = createProductionHostAdapter({
       home,

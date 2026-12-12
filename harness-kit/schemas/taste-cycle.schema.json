@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harness-kit/schemas/taste-cycle.schema.json",
+  "title": "Harness kit: one taste-fit upgrade cycle",
+  "description": "One line of a plugin's taste store, cycles.<machine>.jsonl (DESIGN.md §17). Written by `kit taste cycle` when an upgrade cycle ends: the owner said go and the change shipped through GitHub, CI and install, or he declined it. The cadence counts from the last one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "at", "machine", "plugin", "outcome"],
+  "properties": {
+    "schema": { "const": "harness-kit/taste-cycle@1" },
+    "id": { "type": "string", "pattern": "^TY-[0-9a-f]{16}$" },
+    "at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$" },
+    "machine": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,30}$" },
+    "plugin": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "outcome": { "description": "shipped: the owner said go and the change went out through CI and install. declined: he said no; the cycle still counts.", "enum": ["shipped", "declined"] },
+    "summary": { "description": "Path of the one-page summary the owner read.", "oneOf": [{ "type": "string", "maxLength": 1024 }, { "type": "null" }] },
+    "version": { "oneOf": [{ "type": "string", "maxLength": 40 }, { "type": "null" }] },
+    "cases": { "description": "How many cases the cycle was built and replayed on.", "oneOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }] },
+    "note": { "oneOf": [{ "type": "string", "maxLength": 300 }, { "type": "null" }] }
+  }
+}

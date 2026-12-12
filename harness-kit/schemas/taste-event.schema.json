@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harness-kit/schemas/taste-event.schema.json",
+  "title": "Harness kit: one taste event (a piece shown to the owner for a verdict)",
+  "description": "One line of a plugin's taste store, events.<machine>.jsonl (DESIGN.md §17). Written by `kit taste record` when a plugin shows the owner something to approve or reject. It names the situation and the artifacts by path and hash. It never holds the artifact's content, a draft's text, a frame or a transcript.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "kind", "at", "machine", "plugin", "situation", "artifacts"],
+  "properties": {
+    "schema": { "const": "harness-kit/taste-event@1" },
+    "id": { "type": "string", "pattern": "^TE-[0-9a-f]{16}$" },
+    "kind": { "description": "shown: the plugin put this in front of the owner for a verdict.", "enum": ["shown"] },
+    "at": { "$ref": "#/$defs/iso" },
+    "machine": { "$ref": "#/$defs/machineId" },
+    "plugin": { "$ref": "#/$defs/pluginId" },
+    "skill": { "oneOf": [{ "$ref": "#/$defs/skillName" }, { "type": "null" }] },
+    "situation": { "$ref": "#/$defs/situation" },
+    "artifacts": {
+      "description": "What was shown, by path (and sha256 when it is a file). Never the content.",
+      "type": "array", "maxItems": 50,
+      "items": { "$ref": "#/$defs/artifact" }
+    },
+    "thread": { "description": "A stable name for one piece across its rounds, e.g. landing-hero. Rounds of one piece share it.", "oneOf": [{ "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$" }, { "type": "null" }] },
+    "round": { "description": "1 for the first showing of the piece, 2 for the next, and so on.", "oneOf": [{ "type": "integer", "minimum": 1, "maximum": 1000 }, { "type": "null" }] },
+    "note": { "description": "A short label for the owner's own reading (a title, not content).", "oneOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }] },
+    "session": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object", "additionalProperties": false, "required": ["host"],
+          "properties": {
+            "host": { "enum": ["claude", "codex"] },
+            "id": { "oneOf": [{ "type": "string", "maxLength": 120 }, { "type": "null" }] }
+          }
+        }
+      ]
+    },
+    "cwd": { "oneOf": [{ "type": "string", "maxLength": 1024 }, { "type": "null" }] }
+  },
+  "$defs": {
+    "iso": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$" },
+    "machineId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,30}$" },
+    "pluginId": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "skillName": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "text": { "oneOf": [{ "type": "string", "maxLength": 200 }, { "type": "null" }] },
+    "situation": {
+      "description": "The premise the verdict depends on (decision of 11 Dec): which plugin and skill, for which product and audience, with what purpose, on which surface, at which stage. Unknown parts are null.",
+      "type": "object", "additionalProperties": false,
+      "required": ["plugin", "skill", "product", "audience", "purpose", "surface", "stage"],
+      "properties": {
+        "plugin": { "oneOf": [{ "$ref": "#/$defs/pluginId" }, { "type": "null" }] },
+        "skill": { "oneOf": [{ "$ref": "#/$defs/skillName" }, { "type": "null" }] },
+        "product": { "$ref": "#/$defs/text" },
+        "audience": { "$ref": "#/$defs/text" },
+        "purpose": { "$ref": "#/$defs/text" },
+        "surface": { "$ref": "#/$defs/text" },
+        "stage": { "$ref": "#/$defs/text" },
+        "details": {
+          "description": "Other situation parts a labelled set carried (focus, channel, form), kept as they were.",
+          "type": "object", "maxProperties": 12,
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,30}$" },
+          "additionalProperties": { "type": "string", "maxLength": 200 }
+        },
+        "source": { "description": "recorded: from a shown event. inferred: from the session (plugin, skill, project folder). imported: from a labelled set.", "enum": ["recorded", "inferred", "imported"] }
+      }
+    },
+    "artifact": {
+      "type": "object", "additionalProperties": false, "required": ["path"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "sha256": { "oneOf": [{ "type": "string", "pattern": "^[0-9a-f]{64}$" }, { "type": "null" }] },
+        "kind": { "oneOf": [{ "type": "string", "pattern": "^[a-z][a-z0-9-]{0,30}$" }, { "type": "null" }] }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema": "harness-kit/taste-event@1",
+      "id": "TE-0123456789abcdef",
+      "kind": "shown",
+      "at": "2026-12-11T09:00:00.000Z",
+      "machine": "mini",
+      "plugin": "super-design",
+      "skill": "design-product-screens",
+      "situation": { "plugin": "super-design", "skill": "design-product-screens", "product": "example-app", "audience": "first-time visitors", "purpose": "sign up", "surface": "persuade", "stage": "first round", "source": "recorded" },
+      "artifacts": [{ "path": "/tmp/example/hero-a.png", "sha256": null, "kind": "frame" }],
+      "thread": "example-hero",
+      "round": 1,
+      "note": "Five hero looks",
+      "session": { "host": "claude", "id": "00000000-0000-4000-8000-000000000000" },
+      "cwd": "/tmp/example"
+    }
+  ]
+}

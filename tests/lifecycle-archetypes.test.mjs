@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { loadArchetypes, archetypeDecisions } from "../src/archetypes.mjs";
 import { routeTask } from "../src/router.mjs";
 import { auditQuestion } from "../src/question-audit.mjs";
-import { ARCHETYPE_QUESTION_BUDGET, SPECIALIST_BY_ID } from "../src/constants.mjs";
+import { QUESTION_BUDGETS, SPECIALIST_BY_ID } from "../src/constants.mjs";
 import { partitionBySequence } from "../src/sequencing.mjs";
 
 // 5.7.0 adds nine archetypes for the parts of a product's life that the first
@@ -438,10 +438,13 @@ test("no everyday sentence matches any of the nine lifecycle libraries", () => {
   }
 });
 
-test("a lifecycle feature request receives the twelve-question allowance", () => {
+// Until 7.0 a lifecycle library raised the allowance to twelve; from 7.0 it
+// adds its failure modes and the depth's own allowance stands.
+test("a lifecycle feature request keeps its depth's allowance", () => {
   for (const { featureRequests } of Object.values(lifecycleCases)) {
     for (const text of featureRequests) {
-      assert.equal(route(text).question_budget, ARCHETYPE_QUESTION_BUDGET, text);
+      const decision = route(text);
+      assert.equal(decision.question_budget, QUESTION_BUDGETS[decision.mode], text);
     }
   }
 });

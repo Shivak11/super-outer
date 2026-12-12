@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harness-kit/schemas/trigger-case.schema.json",
+  "title": "Harness kit: one trigger-test case",
+  "description": "One line of the trigger corpus. The real corpus (the owner's past prompts) lives only at ~/.local/share/harness-kit/trigger/corpus.jsonl on the mini and is never committed or sent to cloud CI. A repo may carry a public corpus of invented prompts in the same shape for its keyed CI lane.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "id", "prompt", "kind", "expect", "forbid", "labels_confirmed"],
+  "properties": {
+    "schema": { "const": "harness-kit/trigger-case@1" },
+    "id": { "type": "string", "pattern": "^tc-[a-z0-9-]{2,40}$" },
+    "prompt": { "description": "Exactly as the owner typed it (real) or as written (invented). Never starts with a slash command.", "type": "string", "minLength": 3, "maxLength": 4000, "pattern": "^(?!\\s*/)[\\s\\S]+$" },
+    "kind": {
+      "description": "real: from session history. invented: written for the public corpus. near-miss: looks like one plugin's work but belongs to another, or to none. control-none: should route to no skill.",
+      "enum": ["real", "invented", "near-miss", "control-none"]
+    },
+    "expect": {
+      "description": "The routing that passes. null means no skill should load. skill null means any skill of that plugin.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object", "additionalProperties": false, "required": ["plugin", "skill"],
+          "properties": {
+            "plugin": { "$ref": "#/$defs/pluginId" },
+            "skill": { "oneOf": [{ "$ref": "#/$defs/skillName" }, { "type": "null" }] },
+            "alternatives": {
+              "description": "Other routings that also pass (e.g. either of two neighbouring skills).",
+              "type": "array",
+              "items": {
+                "type": "object", "additionalProperties": false, "required": ["plugin", "skill"],
+                "properties": { "plugin": { "$ref": "#/$defs/pluginId" }, "skill": { "oneOf": [{ "$ref": "#/$defs/skillName" }, { "type": "null" }] } }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "forbid": {
+      "description": "Routings that count as a takeover for this case. Default rules (DESIGN.md) are added on top: software never to shva or super-writer; a persuade page never to a product-screen skill.",
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["plugin"],
+        "properties": { "plugin": { "$ref": "#/$defs/pluginId" }, "skill": { "$ref": "#/$defs/skillName" } }
+      }
+    },
+    "near_miss_of": { "description": "The plugin this near-miss resembles.", "$ref": "#/$defs/pluginId" },
+    "tags": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" } },
+    "hosts": { "description": "Hosts this case runs in; default both.", "type": "array", "uniqueItems": true, "items": { "enum": ["claude", "codex"] } },
+    "source": { "description": "Private pointer to where the prompt came from (session file and line), local only.", "type": "string", "maxLength": 400 },
+    "labels_confirmed": { "description": "true once the owner has confirmed expect and forbid (one pass, handover §7).", "type": "boolean" },
+    "note": { "type": "string", "maxLength": 300 }
+  },
+  "$defs": {
+    "pluginId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "skillName": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" }
+  },
+  "examples": [
+    {
+      "schema": "harness-kit/trigger-case@1",
+      "id": "tc-inv-001",
+      "prompt": "Make the login button bigger on the sign-in page of my app.",
+      "kind": "invented",
+      "expect": { "plugin": "super-outer", "skill": "super-outer" },
+      "forbid": [{ "plugin": "shva" }, { "plugin": "super-writer" }],
+      "tags": ["software"],
+      "labels_confirmed": true
+    },
+    {
+      "schema": "harness-kit/trigger-case@1",
+      "id": "tc-inv-002",
+      "prompt": "Draft the home page for the new product: what should the hero say and look like?",
+      "kind": "near-miss",
+      "near_miss_of": "super-design",
+      "expect": { "plugin": "super-design", "skill": null },
+      "forbid": [{ "plugin": "super-design", "skill": "design-product-screens" }],
+      "tags": ["persuade-page"],
+      "labels_confirmed": false
+    }
+  ]
+}

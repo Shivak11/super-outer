@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ARCHETYPE_QUESTION_BUDGET, QUESTION_BUDGETS } from "../src/constants.mjs";
+import { QUESTION_BUDGETS } from "../src/constants.mjs";
 import { CARE_LINES, DESIGN_SHAPES, LIMITS, combineRoute, jevDesign, wordsDesign } from "../src/jev/combine.mjs";
 import { DEPTHS, LIBRARIES } from "../src/jev/questions.mjs";
 import { routeTask } from "../src/router.mjs";
@@ -105,6 +105,18 @@ test("a yes on a QUICK route with no specialist adds the product UI specialist w
   expected.mode = "FOCUSED";
   expected.material = true;
   expected.question_budget = QUESTION_BUDGETS.FOCUSED;
+  // From 7.0 the review tier rises with the depth: a FOCUSED design route is
+  // new behaviour (T2), with its short walk. It never falls.
+  expected.review_tier = {
+    ...route.review_tier,
+    tier: "T2",
+    name: "new behaviour",
+    reading: "T2",
+    kind: "new_behaviour",
+    from_depth: false,
+    walk: "short",
+    reasons: [...route.review_tier.reasons, "raised by Jev's design reading"],
+  };
   assert.deepEqual(result.route, expected);
 });
 
@@ -136,11 +148,11 @@ test("a yes keeps a change shape that already brings the activation question, an
   }
 });
 
-test("with a library matched, a raised route keeps the larger allowance, computed as the router computes it", () => {
-  const route = editedRoute("make the invite teammates page friendlier", { mode: "QUICK", question_budget: ARCHETYPE_QUESTION_BUDGET });
+test("with a library matched, a raised route gets the raised depth's allowance, computed as the router computes it", () => {
+  const route = editedRoute("make the invite teammates page friendlier", { mode: "QUICK", question_budget: QUESTION_BUDGETS.QUICK });
   assert.equal(route.archetypes.length, 1);
   const result = combineRoute({ route, reading: reading(), text: "make the invite teammates page friendlier" });
-  assert.deepEqual([result.route.mode, result.route.question_budget], ["FOCUSED", Math.max(QUESTION_BUDGETS.FOCUSED, ARCHETYPE_QUESTION_BUDGET)]);
+  assert.deepEqual([result.route.mode, result.route.question_budget], ["FOCUSED", QUESTION_BUDGETS.FOCUSED]);
   assert.deepEqual(result.route.archetypes, route.archetypes);
 });
 
@@ -327,7 +339,7 @@ test("the depth line is measured against the raised route: after a yes lifts QUI
 
 test("the lines come in a fixed order, each in one paragraph with no dashes, and none of them changes the route", () => {
   const text = "make the invite teammates page friendlier";
-  const route = editedRoute(text, { mode: "QUICK", question_budget: ARCHETYPE_QUESTION_BUDGET });
+  const route = editedRoute(text, { mode: "QUICK", question_budget: QUESTION_BUDGETS.QUICK });
   const result = combineRoute({
     route,
     reading: reading({ design: NO, protectedReading: 0.92, depth: "FULL", confidence: 0.9, libraries: { "teams-and-roles": 0.04 } }),

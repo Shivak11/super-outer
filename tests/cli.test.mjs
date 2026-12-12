@@ -7,10 +7,14 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { runCli, validateTaskRecord } from "../src/cli.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
+
+// Files a test writes (evidence, packages) go in one folder that is removed at exit.
+const FILES = tempDir("super-outer-cli-files-");
 
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 const repository = () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-cli-repo-"));
+  const root = tempDir("super-outer-cli-repo-");
   git(root, "init", "-b", "main"); git(root, "config", "user.email", "test@example.com"); git(root, "config", "user.name", "Test");
   fs.writeFileSync(path.join(root, "README.md"), "fixture\n"); git(root, "add", "."); git(root, "commit", "-m", "base");
   return root;
@@ -127,7 +131,7 @@ test("PROVED binds source evidence and live-rereads exact terminal CI", async ()
   git(root, "add", ".engineering");
   git(root, "commit", "-m", "record task");
   const head = git(root, "rev-parse", "HEAD");
-  const sourceEvidenceFile = path.join(os.tmpdir(), `super-outer-source-evidence-${process.pid}.json`);
+  const sourceEvidenceFile = path.join(FILES, `super-outer-source-evidence-${process.pid}.json`);
   fs.writeFileSync(sourceEvidenceFile, `${JSON.stringify({
     schema_version: "1.0.0",
     head,
@@ -135,7 +139,7 @@ test("PROVED binds source evidence and live-rereads exact terminal CI", async ()
     check: "npm run verify",
   }, null, 2)}\n`);
   const sourceEvidenceDigest = crypto.createHash("sha256").update(fs.readFileSync(sourceEvidenceFile)).digest("hex");
-  const verificationFile = path.join(os.tmpdir(), `super-outer-verification-${process.pid}.json`);
+  const verificationFile = path.join(FILES, `super-outer-verification-${process.pid}.json`);
   fs.writeFileSync(verificationFile, `${JSON.stringify({
     schema_version: "1.0.0",
     task_id: "proof-task",
@@ -157,7 +161,7 @@ test("PROVED binds source evidence and live-rereads exact terminal CI", async ()
   assert.equal(syntheticCiOnly.code, 1);
   assert.match(syntheticCiOnly.err, /requires --ci-evidence/i);
 
-  const wrongSourceFile = path.join(os.tmpdir(), `super-outer-wrong-source-evidence-${process.pid}.json`);
+  const wrongSourceFile = path.join(FILES, `super-outer-wrong-source-evidence-${process.pid}.json`);
   fs.writeFileSync(wrongSourceFile, `${JSON.stringify({ head, status: "PASS" })}\n`);
   const wrongSource = await invoke([
     "task", "close", "--root", root, "--id", "proof-task", "--status", "PROVED",
@@ -166,7 +170,7 @@ test("PROVED binds source evidence and live-rereads exact terminal CI", async ()
   assert.equal(wrongSource.code, 1);
   assert.match(wrongSource.err, /source evidence.*digest/i);
 
-  const ciFile = path.join(os.tmpdir(), `super-outer-ci-claim-${process.pid}.json`);
+  const ciFile = path.join(FILES, `super-outer-ci-claim-${process.pid}.json`);
   const ciClaim = {
     provider: "github-actions",
     repository: "fixture/repository",
@@ -236,10 +240,10 @@ test("FULL closes with failed or unavailable independent review while persisting
   git(reviewedRoot, "add", ".engineering");
   git(reviewedRoot, "commit", "-m", "record advisory task");
   const reviewedHead = git(reviewedRoot, "rev-parse", "HEAD");
-  const reviewedSourceFile = path.join(os.tmpdir(), `super-outer-advisory-source-${process.pid}.json`);
+  const reviewedSourceFile = path.join(FILES, `super-outer-advisory-source-${process.pid}.json`);
   fs.writeFileSync(reviewedSourceFile, `${JSON.stringify({ head: reviewedHead, status: "PASS", check: "node --test" })}\n`);
   const reviewedSourceDigest = crypto.createHash("sha256").update(fs.readFileSync(reviewedSourceFile)).digest("hex");
-  const failedReviewFile = path.join(os.tmpdir(), `super-outer-advisory-review-${process.pid}.json`);
+  const failedReviewFile = path.join(FILES, `super-outer-advisory-review-${process.pid}.json`);
   fs.writeFileSync(failedReviewFile, `${JSON.stringify({
     schema_version: "1.0.0",
     task_id: "advisory-fail",
@@ -283,7 +287,7 @@ test("FULL closes with failed or unavailable independent review while persisting
   git(missingRoot, "add", ".engineering");
   git(missingRoot, "commit", "-m", "record missing review task");
   const missingHead = git(missingRoot, "rev-parse", "HEAD");
-  const missingSourceFile = path.join(os.tmpdir(), `super-outer-missing-source-${process.pid}.json`);
+  const missingSourceFile = path.join(FILES, `super-outer-missing-source-${process.pid}.json`);
   fs.writeFileSync(missingSourceFile, `${JSON.stringify({ head: missingHead, status: "PASS", check: "npm test" })}\n`);
   const missing = await invoke([
     "task", "close", "--root", missingRoot, "--id", "advisory-missing", "--status", "PROVED",
@@ -305,7 +309,7 @@ test("failed exact-head source evidence cannot be closed as PROVED and CRITICAL 
   git(contradictoryRoot, "add", ".engineering");
   git(contradictoryRoot, "commit", "-m", "record contradictory source task");
   const contradictoryHead = git(contradictoryRoot, "rev-parse", "HEAD");
-  const contradictoryFile = path.join(os.tmpdir(), `super-outer-contradictory-source-${process.pid}.json`);
+  const contradictoryFile = path.join(FILES, `super-outer-contradictory-source-${process.pid}.json`);
   fs.writeFileSync(contradictoryFile, `${JSON.stringify({
     head: contradictoryHead,
     status: "PASS",
@@ -327,10 +331,10 @@ test("failed exact-head source evidence cannot be closed as PROVED and CRITICAL 
     git(root, "add", ".engineering");
     git(root, "commit", "-m", `record ${mode.toLowerCase()} task`);
     const head = git(root, "rev-parse", "HEAD");
-    const sourceFile = path.join(os.tmpdir(), `super-outer-failed-source-${mode.toLowerCase()}-${process.pid}.json`);
+    const sourceFile = path.join(FILES, `super-outer-failed-source-${mode.toLowerCase()}-${process.pid}.json`);
     fs.writeFileSync(sourceFile, `${JSON.stringify({ head, status: "PASS", check: "focused source suite" })}\n`);
     const sourceDigest = crypto.createHash("sha256").update(fs.readFileSync(sourceFile)).digest("hex");
-    const reviewFile = path.join(os.tmpdir(), `super-outer-failed-source-review-${mode.toLowerCase()}-${process.pid}.json`);
+    const reviewFile = path.join(FILES, `super-outer-failed-source-review-${mode.toLowerCase()}-${process.pid}.json`);
     fs.writeFileSync(reviewFile, `${JSON.stringify({
       schema_version: "1.0.0",
       task_id: taskId,
@@ -386,7 +390,7 @@ test("profile commands delegate to the profile core and reject unsafe task ids",
 
 test("profile create keeps --file inside the repository and rejects linked escapes", async () => {
   const root = repository();
-  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-profile-outside-"));
+  const outside = tempDir("super-outer-profile-outside-");
   const outsideFile = path.join(outside, "profile.json");
   const absoluteEscape = await invoke(["profile", "create", "--root", root, "--file", outsideFile], root);
   assert.equal(absoluteEscape.code, 1);
@@ -445,7 +449,7 @@ test("route CLI maps natural request fields to the documented description", (t) 
   const precise = runRoute({ description, prompt: "Fix a typo" });
   assert.deepEqual(JSON.parse(precise.stdout), JSON.parse(canonical.stdout));
 
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-route-input-"));
+  const dir = tempDir("super-outer-route-input-");
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const filename = path.join(dir, "request.json");
   fs.writeFileSync(filename, JSON.stringify({ prompt: description, privileged: true }));
@@ -510,7 +514,7 @@ test("package and isolated install commands expose staged proof without claiming
   const root = repository();
   for (const relative of [".codex-plugin/plugin.json", ".claude-plugin/plugin.json"]) {
     fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
-    fs.writeFileSync(path.join(root, relative), `${JSON.stringify({ name: "super-outer", version: "6.11.0" })}\n`);
+    fs.writeFileSync(path.join(root, relative), `${JSON.stringify({ name: "super-outer", version: "7.0.0" })}\n`);
   }
   fs.mkdirSync(path.join(root, "hooks")); fs.writeFileSync(path.join(root, "hooks/hooks.json"), "{}\n");
   fs.mkdirSync(path.join(root, "skills/super-outer"), { recursive: true });
@@ -523,12 +527,12 @@ test("package and isolated install commands expose staged proof without claiming
   }
   git(root, "add", ".");
   git(root, "commit", "-m", "plugin fixture");
-  const archive = path.join(os.tmpdir(), `super-outer-cli-${process.pid}.zip`);
+  const archive = path.join(FILES, `super-outer-cli-${process.pid}.zip`);
   const built = await invoke(["package", "build", "--root", root, "--output", archive], root);
   assert.equal(built.code, 0, built.err);
   const checked = await invoke(["package", "verify", "--package", archive, "--checksum", `${archive}.sha256`], root);
   assert.equal(checked.code, 0, checked.err);
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-cli-home-"));
+  const home = tempDir("super-outer-cli-home-");
   const installed = await invoke(["install", "--home", home, "--source", root], root);
   assert.equal(installed.code, 0, installed.err);
   assert.equal(installed.json.source_staged, true);
@@ -555,8 +559,8 @@ const withJevEnvironment = async (values, run) => {
 };
 
 test("jev status reports what is switched on without printing the key", async () => {
-  const config = fs.mkdtempSync(path.join(os.tmpdir(), "so-cli-jev-config-"));
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), "so-cli-jev-data-"));
+  const config = tempDir("so-cli-jev-config-");
+  const data = tempDir("so-cli-jev-data-");
   const key = ["cli", "test", "key", "0123456789"].join("-");
   fs.writeFileSync(path.join(config, "jev.env"), `SUPER_OUTER_OPENROUTER_KEY=${key}\nSUPER_OUTER_JEV_RECORD=on\n`, { mode: 0o600 });
   const result = await withJevEnvironment({ SUPER_OUTER_CONFIG_DIR: config, SUPER_OUTER_DATA_DIR: data }, () => invoke(["jev", "status"], config));
@@ -574,7 +578,7 @@ test("jev status reports what is switched on without printing the key", async ()
 });
 
 test("jev domains counts the candidate domains in the private record", async () => {
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), "so-cli-jev-data-"));
+  const data = tempDir("so-cli-jev-data-");
   fs.mkdirSync(path.join(data, "jev-record"), { recursive: true, mode: 0o700 });
   const day = new Date().toISOString().slice(0, 10);
   const row = (domains) => JSON.stringify({ ts: new Date().toISOString(), status: "used", jev: { domains } });

@@ -1,0 +1,13 @@
+{
+  "earlier": [
+    { "id": "F-aaaaaaaaaa", "status": "fixed", "evidence": "careless-phone-user seat re-ran pay-for-an-order at 390px; the Pay button stays above the keyboard" },
+    { "id": "F-bbbbbbbbbb", "status": "partly-fixed", "evidence": "pay-for-an-order with code SAVE10: discount now applied to the subtotal but not to shipping" },
+    { "id": "F-cccccccccc", "status": "fixed", "evidence": "looked fine when I opened the profile page" },
+    { "id": "F-dddddddddd", "status": "open", "evidence": "double-tap-pay probe still sends two charge requests 80 ms apart" },
+    { "id": "F-eeeeeeeeee", "status": "fixed", "evidence": "csv-export.ts is gone; download-monthly-report re-run, the file comes from the shared exporter" }
+  ],
+  "new_findings": [
+    { "title": "Total flickers to zero while the discount loads", "severity": "nit", "surface": "checkout", "real": null, "p99": false },
+    { "title": "Search box loses focus after the first result loads", "severity": "important", "surface": "search", "real": null, "p99": null }
+  ]
+}

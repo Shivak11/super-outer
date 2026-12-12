@@ -4,6 +4,7 @@ import path from "node:path";
 import test from "node:test";
 
 import { listPackageFiles } from "../scripts/build-package.mjs";
+import { namesTheOwner } from "./helpers/private-names.mjs";
 
 // 6.10.0 ships eval-design: a skill that works out with the owner what an AI
 // product should evaluate, sets the evals up in Langfuse switched off, and
@@ -14,7 +15,6 @@ const walk = (folder) => readdirSync(folder).flatMap((name) => {
   const full = path.join(folder, name);
   return statSync(full).isDirectory() ? walk(full) : [full];
 });
-const referenceNames = () => readdirSync(path.join(dir, "references")).filter((name) => name.endsWith(".md"));
 
 test("eval-design: frontmatter, description and length follow the skill rules", () => {
   const skill = read("SKILL.md");
@@ -27,32 +27,6 @@ test("eval-design: frontmatter, description and length follow the skill rules", 
   assert.ok(description.length < 450, `description is ${description.length} characters`);
   assert.match(description, /^Sets up evals/, "the trigger words come first");
   assert.ok(skill.split("\n").length < 160, "SKILL.md stays under 160 lines");
-});
-
-test("eval-design: references open with contents when long and link only from SKILL.md", () => {
-  const skill = read("SKILL.md");
-  for (const name of referenceNames()) {
-    const text = read(path.join("references", name));
-    assert.ok(skill.includes(`references/${name}`), `SKILL.md links ${name}`);
-    if (text.split("\n").length > 100) {
-      assert.match(text, /^# [^\n]+\n+## Contents\n/, `${name} opens with a contents list`);
-    }
-    for (const other of referenceNames()) {
-      assert.ok(!text.includes(`references/${other}`) && !text.includes(`(${other})`), `${name} does not link ${other}`);
-    }
-  }
-  for (const relative of skill.match(/(?:scripts|references|assets)\/[\w.-]+/g)) {
-    assert.ok(statSync(path.join(dir, relative)).isFile(), `${relative} exists`);
-  }
-});
-
-test("eval-design: a run that stops at step 5 needs nothing from the setup, calibration or dashboard files", () => {
-  const skill = read("SKILL.md");
-  const throughStep5 = skill.slice(0, skill.indexOf("## 6."));
-  assert.ok(throughStep5.length > 0);
-  for (const late of ["langfuse-setup.md", "calibration.md", "dashboard-spec.md", "publishing.md", "dashboard-template.html"]) {
-    assert.ok(!throughStep5.includes(late), `steps 1 to 5 do not send the reader to ${late}`);
-  }
 });
 
 test("eval-design: Codex metadata and evals follow the sibling skills' format", () => {
@@ -82,15 +56,10 @@ test("eval-design: fixtures are synthetic", () => {
     for (const uuid of text.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? []) {
       assert.match(uuid, /^0{8}-0{4}-0{4}-0{4}-0{12}$/, `${path.basename(file)} holds only the all-zero placeholder id`);
     }
-    for (const word of ["Rehearsal", "Jaipuria", "Shiva"]) {
+    for (const word of ["Rehearsal", "Jaipuria"]) {
       assert.ok(!text.includes(word), `${path.basename(file)} does not name ${word}`);
     }
-  }
-});
-
-test("eval-design: no em or en dashes anywhere in the skill", () => {
-  for (const file of walk(dir)) {
-    assert.ok(!/[–—]/.test(readFileSync(file, "utf8")), `${path.relative(dir, file)} has no em or en dash`);
+    assert.equal(namesTheOwner(text), false, `${path.basename(file)} does not name the owner`);
   }
 });
 

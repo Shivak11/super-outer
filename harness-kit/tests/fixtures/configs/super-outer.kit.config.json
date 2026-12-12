@@ -1,0 +1,118 @@
+{
+  "$schema": "./harness-kit/schemas/kit-config.schema.json",
+  "schema_version": "1.0.0",
+  "kit": {
+    "role": "upstream",
+    "upstream": { "repo": "Shivak11/super-outer", "tag_prefix": "harness-kit-v", "manifest_path": "harness-kit/manifest.json" }
+  },
+  "plugin": {
+    "id": "super-outer",
+    "display_name": "Super-outer",
+    "plugin_root": ".",
+    "version_files": ["plugin.json", ".claude-plugin/plugin.json", "package.json"],
+    "cli": "bin/super-outer.mjs"
+  },
+  "github": {
+    "repo": "JaipuriaAILabs/Super-outer",
+    "account": "JaipuriaAI",
+    "branch": "main",
+    "visibility": "private",
+    "fetch": ["github-artifact"],
+    "compare": "api",
+    "public_mirror": { "repo": "Shivak11/super-outer", "branch": "main" }
+  },
+  "ci": {
+    "status": "live",
+    "workflow_path": ".github/workflows/ci.yml",
+    "workflow_name": "CI",
+    "accepted_events": ["push", "workflow_dispatch"],
+    "required_jobs": ["Quality (macos-latest)", "Quality (ubuntu-latest)", "Node.js 24", "Hosts (macos-latest)", "Hosts (ubuntu-latest)"],
+    "artifact": { "name": "super-outer-bundle", "host_proof_prefix": "host-bundle-proof-" },
+    "lanes": {
+      "required": { "budget_minutes": 5, "jobs": ["Quality (ubuntu-latest)", "Quality (macos-latest)", "Node.js 24"] },
+      "release": { "budget_minutes": 15, "jobs": ["Bundle", "Hosts (macos-latest)", "Hosts (ubuntu-latest)"] },
+      "nightly": { "cron": "23 3 * * 1", "command": "node scripts/ci-hosts.mjs --bundle dist/bundle --json host-drift.json" }
+    },
+    "budget_mode": "observe",
+    "test_groups": {
+      "kit": { "paths": ["harness-kit/**", "kit.config.json"], "tests": ["harness-kit/tests/*.test.mjs"], "boundary": true, "protects": "the shared kit every plugin carries" },
+      "doctor-install": {
+        "paths": ["src/doctor.mjs", "src/verified-bundle.mjs", "scripts/install*.mjs", "scripts/rollback.mjs", "scripts/setup.mjs", "scripts/ci-hosts.mjs", "scripts/check-codex-hooks.mjs", "scripts/host-adapter.mjs", "developer-update/**", "ci/**"],
+        "tests": ["tests/v68-doctor.test.mjs", "tests/v68b-doctor-effective-settings.test.mjs", "tests/v68-install-from-github.test.mjs", "tests/v68b-install-*.test.mjs", "tests/install-migration.test.mjs", "tests/v68-verified-bundle.test.mjs", "tests/v68-ci-hosts-contract.test.mjs", "tests/v68b-ci-hook-contract.test.mjs", "tests/codex-hook-discovery.test.mjs", "tests/host-adapter.test.mjs", "developer-update/tests/*.test.mjs"],
+        "boundary": true,
+        "protects": "install only the bundle CI tested; doctor tells the truth about hooks"
+      },
+      "safety-hook": {
+        "paths": ["src/critical-commands.mjs", "src/approval*.mjs", "src/build-grant.mjs", "src/hook-deadline.mjs", "src/host-blocks.mjs"],
+        "tests": ["tests/v68-safety-hook.test.mjs", "tests/v68b-safety-*.test.mjs", "tests/v68c-safety-reads.test.mjs", "tests/v68e-safety-spellings.test.mjs", "tests/approval.test.mjs", "tests/v68e-approval-waiver.test.mjs", "tests/v68*-build-grant*.test.mjs", "tests/v68b-grant-*.test.mjs", "tests/prompt-hook-deadline.test.mjs", "tests/host-blocks.test.mjs"],
+        "boundary": true,
+        "protects": "protected actions keep their approval floor"
+      },
+      "routing": {
+        "paths": ["src/router.mjs", "src/archetypes.mjs", "src/change-shape.mjs", "src/plain-language.mjs", "src/question-audit.mjs", "src/session-start.mjs", "src/managed-guidance.mjs", "src/sequencing.mjs", "skills/super-outer/**"],
+        "tests": ["tests/router.test.mjs", "tests/*routing*.test.mjs", "tests/v68-routing-*.test.mjs", "tests/v68b-routing-*.test.mjs", "tests/question-*.test.mjs", "tests/archetype*.test.mjs", "tests/change-shape.test.mjs", "tests/session-start.test.mjs", "tests/managed-guidance.test.mjs", "tests/v68-managed-guidance.test.mjs", "tests/sequencing.test.mjs"]
+      },
+      "jev": { "paths": ["src/jev/**"], "tests": ["tests/jev-*.test.mjs"] },
+      "tool-check": { "paths": ["src/tool-check*.mjs"], "tests": ["tests/tool-check-*.test.mjs", "tests/v68*-tool-check-*.test.mjs"] },
+      "gearbox": { "paths": ["src/gearbox/**", "skills/gearbox/**"], "tests": ["tests/gearbox.test.mjs"] },
+      "evals": { "paths": ["skills/eval-design/**", "src/eval-candidates.mjs"], "tests": ["tests/eval-*.test.mjs"] },
+      "package": {
+        "paths": ["plugin.json", ".claude-plugin/**", ".codex-plugin/**", "scripts/build-package.mjs", "scripts/sync-digest.mjs", "scripts/validate-manifests.mjs", "scripts/check-source.mjs", "skills-lock.json"],
+        "tests": ["tests/package.test.mjs", "tests/version-consistency.test.mjs", "tests/v68d-*.test.mjs", "tests/modules-content.test.mjs"],
+        "boundary": true
+      }
+    },
+    "always": ["kit", "package"],
+    "shared_core": ["hooks/**", "src/constants.mjs", "src/cli.mjs", "package.json", "tests/helpers/**", ".github/workflows/**", "ci/host-versions.json"],
+    "ignore": ["docs/**", "CHANGELOG.md", "README.md", "AGENTS.md", "CLAUDE.md", "evals/**"],
+    "commands": {
+      "selected": "node --test {files}",
+      "full": "npm run -s verify",
+      "lint": "node scripts/check-source.mjs && node scripts/validate-manifests.mjs && node scripts/verify-schemas.mjs",
+      "host_proof": "node scripts/ci-hosts.mjs --bundle dist/bundle --pinned"
+    }
+  },
+  "install": {
+    "adapter": "super-outer-bundle",
+    "payload": { "root": ".", "include": ["**"], "exclude": ["developer-update/**", "tests/**", "dist/**", "**/.DS_Store"] },
+    "marketplace": { "name": "super-outer-developer-update", "stage_root": "~/.super-outer/developer-marketplace" },
+    "hosts": {
+      "claude": { "plugin_id": "super-outer@super-outer-developer-update", "manifest": ".claude-plugin/plugin.json", "loaded_from": "marketplace" },
+      "codex": { "plugin_id": "super-outer@super-outer-developer-update", "manifest": ".codex-plugin/plugin.json", "loaded_from": "cache" }
+    },
+    "after_install_check": "starts"
+  },
+  "hooks": { "claude": true, "codex": true },
+  "skills": {
+    "required": ["super-outer", "agent-tool-review", "caveman-opportunities", "draw-system-diagram", "edge-cases", "eval-design", "gearbox", "jev-opportunities", "harness-fit", "break-the-service", "test-with-a-user-cabinet", "build-even-glasses-app", "clean-up-mac", "manage-jira-work"],
+    "optional": []
+  },
+  "extra_checks": "src/kit-checks.mjs",
+  "companions": [
+    { "plugin": "super-design", "required": false, "why": "Super-outer hands product-screen design work to super-design; without it that step falls back to Super-outer's own design path." }
+  ],
+  "conflicts": [],
+  "binaries": [
+    { "name": "node", "required": true, "min_version": "22", "version_args": ["--version"], "why": "runs the hooks, the command and the kit" },
+    { "name": "git", "required": true, "why": "reads the change for routing, review tiers and delta reviews" },
+    { "name": "gh", "required": true, "why": "installs from GitHub after CI and checks for newer versions" },
+    { "name": "python3", "required": false, "required_for": ["manage-jira-work"], "why": "the Jira delivery-date tools" },
+    { "name": "agent-browser", "required": false, "required_for": ["test-with-a-user-cabinet"], "why": "each cabinet seat drives its own browser session" },
+    { "name": "adb", "required": false, "required_for": ["build-even-glasses-app"], "why": "installs and drives the Android helper and the Even app on the phone" },
+    { "name": "codex", "required": false, "why": "runs breakers and cabinets on Codex when the runner is codex or auto falls back" }
+  ],
+  "outside_skills": [
+    { "name": "everything-evenhub:sdk-reference", "required_for": ["build-even-glasses-app"], "why": "Even's own SDK reference, which build-even-glasses-app loads for the mechanics" }
+  ],
+  "ledger": { "name": "super-outer" },
+  "delta": {
+    "max_deltas": 3,
+    "shared_core": ["hooks/**", "src/router.mjs", "src/constants.mjs", "package.json", "harness-kit/**"],
+    "ignore": ["docs/**", "CHANGELOG.md", "README.md"]
+  },
+  "doctor": {
+    "canary": { "prompt": "Plan a new app where two shops share a booking calendar.", "expect_skill": "super-outer" }
+  },
+  "self_update": { "enabled": true, "check_every_hours": 6, "max_commits": 10 },
+  "trigger": { "public_corpus": "evals/trigger/public-corpus.jsonl" }
+}

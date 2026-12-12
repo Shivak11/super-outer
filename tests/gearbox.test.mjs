@@ -8,24 +8,25 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { adviceFor, testChanges } from "../src/gearbox/advice.mjs";
-import { buildBrief, classifyOutcome, consult, consultantChanges, fallbackAnswer, makeCopy, normaliseRequest, removeCopy, reserveBudget, runChild, MAX_CONSULTS } from "../src/gearbox/consult.mjs";
+import { buildBrief, classifyOutcome, consult, consultantChanges, fallbackAnswer, makeCopy, normaliseRequest, removeCopy, reserveBudget, runChild, runUsage, MAX_CONSULTS, MAX_REVIEW_RUNS } from "../src/gearbox/consult.mjs";
 import { baseRef } from "../src/gearbox/advice.mjs";
 import { environmentHint, fingerprint, normaliseMessage, parseFailures, trajectory } from "../src/gearbox/fingerprint.mjs";
 import { observe, toolCalls } from "../src/gearbox/observe.mjs";
 import { readRun, recordRun, runTests } from "../src/gearbox/runner.mjs";
 import { acquireLock, gearboxMode } from "../src/gearbox/store.mjs";
 import { isolatedEnv } from "./helpers/isolated-env.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const HOOK = path.join(ROOT, "hooks", "super-outer-hook.mjs");
 
 const freshEnv = (extra = {}) => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), "so-gearbox-"));
+  const base = tempDir("so-gearbox-");
   return isolatedEnv({ SUPER_OUTER_DATA_DIR: path.join(base, "data"), SUPER_OUTER_CONFIG_DIR: path.join(base, "config"), SUPER_OUTER_CLIENT: "claude", ...extra });
 };
 
 const repo = () => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "so-gearbox-repo-")));
+  const dir = fs.realpathSync(tempDir("so-gearbox-repo-"));
   const g = (...args) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { stdio: "pipe" });
   g("init", "-q");
   fs.mkdirSync(path.join(dir, "tests"));
@@ -326,7 +327,7 @@ test("review 1: Claude's failed-call event gets the same recovery", () => {
 });
 
 test("review 2: whatever the consultant left running ends with it", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "so-gearbox-child-"));
+  const dir = tempDir("so-gearbox-child-");
   const pidFile = path.join(dir, "pid");
   const result = await runChild({ file: "sh", args: ["-c", `sleep 300 > /dev/null 2>&1 & echo $! > "${pidFile}"`], cwd: dir, env: process.env, timeoutMs: 10_000 });
   assert.equal(result.exitCode, 0);
@@ -421,7 +422,7 @@ test("review 9: a missing answer file is never filled from the last message", as
 });
 
 test("re-review: a background process holding the output does not keep a consultation open", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "so-gearbox-child-"));
+  const dir = tempDir("so-gearbox-child-");
   const pidFile = path.join(dir, "pid");
   const started = Date.now();
   const result = await runChild({ file: "sh", args: ["-c", `sleep 300 & echo $! > "${pidFile}"; echo done`], cwd: dir, env: process.env, timeoutMs: 20_000 });
@@ -439,4 +440,46 @@ test("re-review: a background process holding the output does not keep a consult
 test("re-review: Rust's changing thread number does not make a repeat look new", () => {
   const cargo = (thread) => `test api::status ... FAILED\n\n---- api::status stdout ----\nthread 'api::status' (${thread}) panicked at src/api.rs:10:5:\nassertion failed\n  left: 500\n right: 200\n\nfailures:\n`;
   assert.equal(fingerprint(parseFailures(cargo(12345))[0]), fingerprint(parseFailures(cargo(12346))[0]));
+});
+
+test("a breaker or cabinet run reaches the other agent only through review run, and counts apart from consultations", () => {
+  assert.throws(() => normaliseRequest({ purpose: "cabinet", question: "q" }, { host: "claude" }), /review plan/);
+  const request = normaliseRequest({ purpose: "cabinet", question: "q", stage: "B", hypotheses: "h" }, { host: "claude", reviewRun: true });
+  assert.equal(request.stage, "A", "a review run is always independent");
+  assert.equal(request.timeout_s, 2700);
+  const env = freshEnv();
+  const { dir } = repo();
+  for (let i = 0; i < MAX_REVIEW_RUNS; i += 1) assert.equal(reserveBudget(dir, request, env).refused, null);
+  assert.match(reserveBudget(dir, request, env).refused, /cabinet runs/);
+  assert.equal(reserveBudget(dir, normaliseRequest({ purpose: "review", question: "q", timeout_s: 60 }, { host: "claude" }), env).refused, null, "consultations keep their own allowance");
+});
+
+test("a review run on Codex opens the sandbox's network, reads answer.json and keeps the report after the copy goes", async () => {
+  const env = freshEnv();
+  const { dir } = repo();
+  let seen;
+  const childRunner = async ({ file, args, cwd }) => {
+    seen = { file, args };
+    const answerFile = args.join(" ").match(/Write your answer to (\S+answer\.json)/)[1];
+    fs.mkdirSync(path.join(path.dirname(answerFile), "report"), { recursive: true });
+    fs.writeFileSync(path.join(path.dirname(answerFile), "report", "report.md"), "# Report\n");
+    fs.writeFileSync(answerFile, JSON.stringify({ completed: true, earlier: [], new_findings: [] }));
+    void cwd;
+    return { exitCode: 0, stdout: "", stderr: "", timedOut: false };
+  };
+  const reportTo = path.join(env.SUPER_OUTER_DATA_DIR, "reviews", "reports", "L-test");
+  const result = await consult({ to: "codex", purpose: "cabinet", question: "brief", owner_asked: true }, { cwd: dir, env, runner: childRunner, reviewRun: true, reportTo });
+  assert.equal(result.outcome, "ok");
+  assert.ok(seen.args.includes("sandbox_workspace_write.network_access=true"));
+  assert.deepEqual(JSON.parse(result.answer), { completed: true, earlier: [], new_findings: [] });
+  assert.equal(fs.readFileSync(path.join(result.report_dir, "report.md"), "utf8"), "# Report\n");
+  assert.equal(result.copy, null, "the throwaway copy is gone");
+});
+
+test("a run's own output says which models it used and what it cost; nothing is guessed", () => {
+  const claude = runUsage("claude", `${JSON.stringify({ type: "result", total_cost_usd: 0.42, modelUsage: { "claude-opus-5-5": {}, "claude-haiku-5-5": {} } })}\n`);
+  assert.deepEqual(claude, { models: ["claude-opus-5-5", "claude-haiku-5-5"], cost: { usd: 0.42, source: "reported" } });
+  const codex = runUsage("codex", [JSON.stringify({ type: "turn.completed", usage: { input_tokens: 100, output_tokens: 20, cached_input_tokens: 5 } }), "not json"].join("\n"));
+  assert.deepEqual(codex.cost, { usd: null, tokens: { input: 100, output: 20, cached_input: 5 }, source: "unknown" });
+  assert.deepEqual(runUsage("codex", ""), { models: [], cost: { usd: null, source: "unknown" } });
 });

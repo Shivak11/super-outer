@@ -1,0 +1,6 @@
+interface:
+  display_name: "Fit a plugin to current models"
+  short_description: "Audits a plugin's prompts and harness for text written for older models, keeps tested rules, and plans the before and after"
+  default_prompt: "Use $harness-fit to check whether this plugin's prompts and harness still fit the current models and plan how to measure each change."
+policy:
+  allow_implicit_invocation: true

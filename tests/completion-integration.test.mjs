@@ -11,6 +11,7 @@ import { taskCompletionReport } from "../src/completion-report.mjs";
 import { attestProofRun } from "../src/proof.mjs";
 import { markObligationProved, readObligations, recordObligation } from "../src/sequencing.mjs";
 import { isolatedEnv } from "./helpers/isolated-env.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const git = (root, ...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
@@ -26,7 +27,7 @@ const invoke = async (root, args) => {
   return { code, err, json: out.trim().startsWith("{") ? JSON.parse(out) : null };
 };
 const fixture = async (withContract = true) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "so-completion-integration-"));
+  const root = tempDir("so-completion-integration-");
   git(root, "init", "-b", "main"); git(root, "config", "user.name", "Test"); git(root, "config", "user.email", "test@example.com");
   put(root, ".gitignore", "/.engineering/\n/evidence/\n");
   put(root, "README.md", "fixture\n"); git(root, "add", "."); git(root, "commit", "-m", "base");
@@ -233,7 +234,7 @@ test("reporting stale obligations never rewrites the ledger", async () => {
 
 test("an external ledger symlink is rejected without changing its target", async (t) => {
   const { root } = await fixture(false);
-  const external = fs.mkdtempSync(path.join(os.tmpdir(), "so-external-ledger-"));
+  const external = tempDir("so-external-ledger-");
   t.after(() => fs.rmSync(external, { recursive: true, force: true }));
   recordObligation(root, { id: "external", decision: "Check the result", answer: "required", provenBy: "evidence/check.mjs" });
   put(root, "evidence/check.mjs", "export const original = true;\n");
@@ -251,7 +252,7 @@ test("an external ledger symlink is rejected without changing its target", async
 
 test("an obligation cannot rely on an external evidence symlink", async (t) => {
   const { root } = await fixture(false);
-  const external = fs.mkdtempSync(path.join(os.tmpdir(), "so-external-proof-"));
+  const external = tempDir("so-external-proof-");
   t.after(() => fs.rmSync(external, { recursive: true, force: true }));
   recordObligation(root, { id: "external-proof", decision: "Check the result", answer: "required", provenBy: "evidence/check.mjs" });
   put(root, "evidence/check.mjs", "export const original = true;\n");

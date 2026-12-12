@@ -1,0 +1,210 @@
+{
+  "$comment": "Super-outer's own recorded misses (the answer keys of the 7.0 overhaul, plan section 5), each put back into the code as a small edit. scripts/mutation.mjs keys applies one at a time and runs every suite file that imports, starts or reads a changed file; a key is caught when a test that passed on the unchanged code fails. Each edit's find text must occur exactly once; the first variant that fits the tree is used, so an older commit can be replayed too. `first` names the files that held each fix's own regression test (under its name then and now); they run first, which changes only how soon a key is proved, never the verdict. The keys from other projects are replayed through the router (tests/answer-key-replay.test.mjs) and stay on the owner's machine.",
+  "schema_version": 1,
+  "keys": [
+    {
+      "id": "SO01",
+      "fixed_in": "6.3.1",
+      "miss": "The installed package carried the Agent Plugins root plugin.json, so Codex loaded the plugin without its hooks.",
+      "first": [
+        "tests/codex-hook-discovery.test.mjs"
+      ],
+      "variants": [
+        [
+          {
+            "file": "scripts/build-package.mjs",
+            "find": "  relative === \"plugin.json\" ||\n",
+            "replace": ""
+          },
+          {
+            "file": "scripts/build-package.mjs",
+            "find": "if (names.has(\"super-outer/plugin.json\")) {",
+            "replace": "if (false) {"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "SO02",
+      "fixed_in": "6.11.1",
+      "miss": "A critical shell command's scope was read only from a field the hosts never send, so every approved deploy was stopped.",
+      "first": [
+        "tests/hooks.test.mjs"
+      ],
+      "variants": [
+        [
+          {
+            "file": "hooks/super-outer-hook.mjs",
+            "find": "const annotated = annotatedShellRequest(annotation) || (findings.length === 1 ? recordedShellScope(findings[0]) : null);",
+            "replace": "const annotated = annotatedShellRequest(annotation);"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "SO03",
+      "fixed_in": "6.8.0",
+      "miss": "super-outer route read only the description field, so prompt, request or text input, or an object with no known field, was routed QUICK.",
+      "first": [
+        "tests/cli.test.mjs"
+      ],
+      "variants": [
+        [
+          {
+            "file": "src/cli.mjs",
+            "find": "  const alias = [input.prompt, input.request, input.text].find((value) => typeof value === \"string\" && value.trim());\n  if (alias) return { ...input, description: alias };\n  const keys = Object.keys(input);\n  if (keys.length && !keys.some((key) => routeFields.has(key))) throw new Error(routeInputHint);\n",
+            "replace": ""
+          }
+        ]
+      ]
+    },
+    {
+      "id": "SO04",
+      "fixed_in": "6.8.0",
+      "miss": "Scripts compared their own path with the started path without resolving links, so started through a linked folder they exited 0 having done nothing.",
+      "first": [
+        "tests/entry-through-symlink.test.mjs",
+        "tests/v68-entry-through-symlink.test.mjs"
+      ],
+      "variants": [
+        [
+          {
+            "file": "src/is-main.mjs",
+            "find": "return fs.realpathSync(path.resolve(invoked)) === fs.realpathSync(fileURLToPath(importMetaUrl));",
+            "replace": "return path.resolve(invoked) === fileURLToPath(importMetaUrl);"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "SO05",
+      "fixed_in": "6.8.0",
+      "miss": "The critical-action stop knew only the spellings it was tested with: a deploy behind a launcher, a variable, a redirect, ssh or xargs went through.",
+      "first": [
+        "tests/safety-hook-spellings.test.mjs",
+        "tests/v68e-safety-spellings.test.mjs"
+      ],
+      "variants": [
+        [
+          {
+            "file": "hooks/super-outer-hook.mjs",
+            "find": "const addedShellReason = (invocation, { directory, line }) => {\n",
+            "replace": "const addedShellReason = (invocation, { directory, line }) => {\n  if (invocation) return null;\n"
+          },
+          {
+            "file": "src/critical-commands.mjs",
+            "find": "export const otherReadings = (source) => {\n",
+            "replace": "export const otherReadings = (source) => {\n  if (source !== null || source === null) return [];\n"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "SO06",
+      "fixed_in": "6.7.1",
+      "miss": "A rewrite of the skill kit dropped the rule that a delete reaches every copy the app keeps.",
+      "first": [
+        "tests/created-item-lifecycle.test.mjs"
+      ],
+      "variants": [
+        [
+          {
+            "file": "skills/super-outer/references/working-method.md",
+            "find": " It reaches everything the write touched: the server, and every\n  copy the app keeps (its in-memory store, caches, saved storage, drafts, and\n  writes queued while offline).\n",
+            "replace": "\n"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "SO07",
+      "fixed_in": "5.6.3",
+      "miss": "The prompt hook routed the whole prompt field, including reminders and notices the host adds, as the owner's words.",
+      "first": [
+        "tests/host-blocks.test.mjs",
+        "tests/hooks.test.mjs"
+      ],
+      "variants": [
+        [
+          {
+            "file": "hooks/super-outer-hook.mjs",
+            "find": "const description = typedText(prompt(input));",
+            "replace": "const description = prompt(input);"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "SO08",
+      "fixed_in": "5.19.1",
+      "miss": "A shell command run from the prompt with ! and its output were routed as a request.",
+      "first": [
+        "tests/host-blocks.test.mjs",
+        "tests/hooks.test.mjs"
+      ],
+      "variants": [
+        [
+          {
+            "file": "src/host-blocks.mjs",
+            "find": "  \"side-sessions-event\",\n  \"bash-input\",\n  \"bash-stdout\",\n  \"bash-stderr\"\n",
+            "replace": "  \"side-sessions-event\"\n"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "SO09",
+      "fixed_in": "5.20.1",
+      "miss": "The prompt hook's optional steps each had a time limit but nothing bounded their sum, so a busy machine lost the route.",
+      "first": [
+        "tests/prompt-hook-deadline.test.mjs"
+      ],
+      "variants": [
+        [
+          {
+            "file": "src/hook-deadline.mjs",
+            "find": "const granted = Math.min(limitMs, left);",
+            "replace": "const granted = limitMs;"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "SO10",
+      "fixed_in": "5.8.1",
+      "miss": "The filter in front of the outside model matched credential words only in plain spellings, so variants would have been sent.",
+      "first": [
+        "tests/jev-prompt-filter.test.mjs",
+        "tests/jev-judge.test.mjs"
+      ],
+      "variants": [
+        [
+          {
+            "file": "src/jev/prompt-filter.mjs",
+            "find": "  const value = normalise(text);\n  if (holdsCredentialWords(value)) return true;\n",
+            "replace": "  if (text !== null || text === null) return false;\n  const value = normalise(text);\n  if (holdsCredentialWords(value)) return true;\n"
+          }
+        ]
+      ]
+    },
+    {
+      "id": "SO11",
+      "fixed_in": "6.8.0",
+      "miss": "The prompt hook told the assistant to stop and show a plan even when the owner's own request said to build what was needed.",
+      "first": [
+        "tests/build-grant-hook.test.mjs",
+        "tests/v68-build-grant-hook.test.mjs",
+        "tests/v68b-grant-hook.test.mjs"
+      ],
+      "variants": [
+        [
+          {
+            "file": "hooks/super-outer-hook.mjs",
+            "find": "const granted = grantsBuild(description);",
+            "replace": "const granted = false;"
+          }
+        ]
+      ]
+    }
+  ]
+}

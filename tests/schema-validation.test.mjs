@@ -34,11 +34,11 @@ test("rejects unknown modes, duplicate modules, and excessive questions", () => 
   const errors = validateSchema(schema, {
     ...validRoute,
     mode: "EVERYTHING",
-    question_budget: 13,
+    question_budget: 8,
     selected_modules: ["backend-api", "backend-api"],
   });
   assert.match(errors.join("\n"), /allowed set/);
-  assert.match(errors.join("\n"), /above 12/);
+  assert.match(errors.join("\n"), /above 7/);
   assert.match(errors.join("\n"), /duplicate array item/);
 });
 

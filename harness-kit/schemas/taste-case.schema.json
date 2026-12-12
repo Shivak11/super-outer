@@ -1,0 +1,552 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harness-kit/schemas/taste-case.schema.json",
+  "title": "Harness kit: one situated taste case",
+  "description": "One line of a plugin's taste store, cases.<machine>.jsonl (DESIGN.md §17). A verdict case pairs the owner's verdict, in his exact words, with what was shown and the situation it was shown in. A route case is a prompt with the plugin and skill it should reach (imported from the routing corpus). Written by `kit taste harvest` and `kit taste import`; ids are stable, so running either again adds nothing. Private: the store is local or the owner's own synced folder, never a repo or cloud CI.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "kind",
+    "plugin",
+    "skill",
+    "situation",
+    "source",
+    "at",
+    "harvested_at",
+    "machine",
+    "holdout"
+  ],
+  "properties": {
+    "schema": {
+      "const": "harness-kit/taste-case@1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^TC-[0-9a-f]{16}$"
+    },
+    "kind": {
+      "enum": [
+        "verdict",
+        "route"
+      ]
+    },
+    "plugin": {
+      "$ref": "#/$defs/pluginId"
+    },
+    "skill": {
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "situation": {
+      "$ref": "#/$defs/situation"
+    },
+    "verdict": {
+      "description": "Present when kind is verdict.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "words",
+        "reasons",
+        "confidence",
+        "redirect_to"
+      ],
+      "properties": {
+        "kind": {
+          "description": "approve, reject, correct (asked for a change to what was shown) or redirect (said another plugin or skill should do it).",
+          "enum": [
+            "approve",
+            "reject",
+            "correct",
+            "redirect"
+          ]
+        },
+        "words": {
+          "description": "The owner's own words, unchanged except that secrets are redacted and very long turns are cut with a marker. null for a labelled set that recorded no words (a published post).",
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 2100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reasons": {
+          "type": "array",
+          "maxItems": 12,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,40}$"
+          }
+        },
+        "confidence": {
+          "description": "How surely the words are a verdict on what was shown: high for plain approve or reject words, medium for change requests, low for short or mixed turns.",
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "redirect_to": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "plugin",
+                "skill"
+              ],
+              "properties": {
+                "plugin": {
+                  "$ref": "#/$defs/pluginId"
+                },
+                "skill": {
+                  "oneOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "route": {
+      "description": "Present when kind is route.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "prompt",
+        "expected_plugin",
+        "expected_skill",
+        "near_miss",
+        "forbid"
+      ],
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "expected_plugin": {
+          "$ref": "#/$defs/pluginId"
+        },
+        "expected_skill": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "near_miss": {
+          "type": "boolean"
+        },
+        "forbid": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "alternatives": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "maxLength": 120
+          }
+        }
+      }
+    },
+    "shown": {
+      "description": "What the verdict was about: the recorded event it pairs with, or the assistant turn before it. Paths and hashes only.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "paired",
+        "event_id",
+        "artifacts"
+      ],
+      "properties": {
+        "paired": {
+          "enum": [
+            "event",
+            "assistant-output",
+            "labelled-set",
+            "none"
+          ]
+        },
+        "event_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^TE-[0-9a-f]{16}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "artifacts": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/artifact"
+          }
+        },
+        "assistant_turn": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 120
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output_sha256": {
+          "description": "sha256 of the assistant text the verdict followed, so a later replay can find it again without storing it.",
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "summary": {
+          "description": "A labelled set's own one-line description of what was judged (written by whoever labelled it).",
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 300
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "claude-session",
+            "codex-session",
+            "import"
+          ]
+        },
+        "host": {
+          "oneOf": [
+            {
+              "enum": [
+                "claude",
+                "codex"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "session": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 120
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "file": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 1024
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "turn": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 120
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cwd": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 1024
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "set": {
+          "description": "The labelled set an imported case came from (labelled or routing) and its own id there.",
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 40
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "set_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 120
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "thread": {
+      "oneOf": [
+        {
+          "type": "string",
+          "maxLength": 240
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "at": {
+      "$ref": "#/$defs/iso"
+    },
+    "harvested_at": {
+      "$ref": "#/$defs/iso"
+    },
+    "machine": {
+      "$ref": "#/$defs/machineId"
+    },
+    "holdout": {
+      "description": "Kept out of rule writing: a change is replayed on these last. Harvested cases are a stable 1 in 5 by id; imported ones keep their set's flag.",
+      "type": "boolean"
+    },
+    "rules_written_from": {
+      "description": "A labelled set's flag that an existing rule was written from this case, so it cannot test that rule.",
+      "type": "boolean"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "verdict"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "verdict",
+          "shown"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "route"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "route"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "iso": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "machineId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,30}$"
+    },
+    "pluginId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "skillName": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "text": {
+      "oneOf": [
+        {
+          "type": "string",
+          "maxLength": 200
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "situation": {
+      "description": "The premise the verdict depends on (decision of 11 Dec): which plugin and skill, for which product and audience, with what purpose, on which surface, at which stage. Unknown parts are null.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "plugin",
+        "skill",
+        "product",
+        "audience",
+        "purpose",
+        "surface",
+        "stage"
+      ],
+      "properties": {
+        "plugin": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/pluginId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "skill": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/skillName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "product": {
+          "$ref": "#/$defs/text"
+        },
+        "audience": {
+          "$ref": "#/$defs/text"
+        },
+        "purpose": {
+          "$ref": "#/$defs/text"
+        },
+        "surface": {
+          "$ref": "#/$defs/text"
+        },
+        "stage": {
+          "$ref": "#/$defs/text"
+        },
+        "details": {
+          "description": "Other situation parts a labelled set carried (focus, channel, form), kept as they were.",
+          "type": "object",
+          "maxProperties": 12,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,30}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "source": {
+          "description": "recorded: from a shown event. inferred: from the session (plugin, skill, project folder). imported: from a labelled set.",
+          "enum": [
+            "recorded",
+            "inferred",
+            "imported"
+          ]
+        }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "sha256": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,30}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

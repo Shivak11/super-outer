@@ -35,7 +35,7 @@
     "question_budget": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 12
+      "maximum": 7
     },
     "change_shape": {
       "type": "object",
@@ -47,6 +47,23 @@
         },
         "activation": { "type": "boolean" },
         "depth_floor": { "enum": ["QUICK", "FOCUSED", "FULL", "CRITICAL", null] },
+        "reasons": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "review_tier": {
+      "type": "object",
+      "required": ["tier", "name", "floor", "reading", "kind", "protected", "named", "from_depth", "walk", "reasons"],
+      "additionalProperties": false,
+      "properties": {
+        "tier": { "enum": ["T0", "T1", "T2", "T3", null] },
+        "name": { "type": ["string", "null"] },
+        "floor": { "enum": ["T3", null] },
+        "reading": { "enum": ["T0", "T1", "T2", "T3", null] },
+        "kind": { "enum": ["new_product", "new_system", "release", "overhaul", "migration", "upgrade", "new_behaviour", "fix", "tidy", null] },
+        "protected": { "type": "array", "items": { "type": "string" } },
+        "named": { "type": "array", "items": { "type": "string" } },
+        "from_depth": { "type": "boolean" },
+        "walk": { "enum": ["hold", "short", "none"] },
         "reasons": { "type": "array", "items": { "type": "string" } }
       }
     },
@@ -62,6 +79,16 @@
           "matchedOn": { "type": "array", "items": { "type": "string" } }
         }
       }
+    },
+    "skill": {
+      "description": "Set when the request is for one of the skills that moved into Super-outer; the route names it instead of the main skill.",
+      "enum": [
+        "super-outer:break-the-service",
+        "super-outer:test-with-a-user-cabinet",
+        "super-outer:manage-jira-work",
+        "super-outer:clean-up-mac",
+        "super-outer:build-even-glasses-app"
+      ]
     },
     "selected_modules": {
       "type": "array",

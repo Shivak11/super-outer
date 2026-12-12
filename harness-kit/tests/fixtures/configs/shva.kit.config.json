@@ -1,0 +1,102 @@
+{
+  "$schema": "./harness-kit/schemas/kit-config.schema.json",
+  "schema_version": "1.0.0",
+  "kit": {
+    "role": "copy",
+    "upstream": { "repo": "Shivak11/super-outer", "tag_prefix": "harness-kit-v", "manifest_path": "harness-kit/manifest.json" }
+  },
+  "plugin": {
+    "id": "shva",
+    "display_name": "shva",
+    "plugin_root": "shva",
+    "version_files": [".claude-plugin/plugin.json", ".codex-plugin/plugin.json"],
+    "cli": "cli/doctor.mjs"
+  },
+  "github": {
+    "repo": "Shivak11/shva-marketplace",
+    "account": "Shivak11",
+    "branch": "main",
+    "visibility": "private",
+    "fetch": ["ssh", "https-gh"],
+    "ssh_url": "git@github.com:Shivak11/shva-marketplace.git",
+    "compare": "api",
+    "public_mirror": null
+  },
+  "ci": {
+    "status": "planned",
+    "workflow_path": ".github/workflows/ci.yml",
+    "workflow_name": "CI",
+    "accepted_events": ["push", "workflow_dispatch"],
+    "required_jobs": ["Required", "Release (macos-latest)", "Release (ubuntu-latest)"],
+    "lanes": {
+      "required": { "budget_minutes": 5, "jobs": ["Required"] },
+      "release": { "budget_minutes": 15, "jobs": ["Release (macos-latest)", "Release (ubuntu-latest)"] },
+      "nightly": { "cron": "17 21 * * *" }
+    },
+    "budget_mode": "observe",
+    "test_groups": {
+      "kit": { "paths": ["shva/harness-kit/**", "shva/kit.config.json"], "tests": ["shva/harness-kit/tests/*.test.mjs"], "boundary": true, "protects": "the shared kit copy" },
+      "structure": {
+        "paths": [".claude-plugin/**", "shva/.claude-plugin/**", "shva/.codex-plugin/**", "shva/skills/help/**", "scripts/write-catalogue.mjs"],
+        "tests": ["tests/plugin-structure-*.test.mjs", "tests/shva-status-release.test.mjs"],
+        "boundary": true,
+        "protects": "every skill is listed, versioned and loadable in both hosts"
+      },
+      "doctor": { "paths": ["shva/cli/**"], "tests": ["tests/doctor.test.mjs"] },
+      "thinking": {
+        "paths": ["shva/skills/premise-led-work/**", "shva/skills/think-through-a-decision/**", "shva/skills/combine-weak-signals/**", "shva/skills/handle-office-politics/**", "shva/skills/spot-hidden-agendas/**"],
+        "tests": ["tests/premise-led-work-integration.test.mjs", "tests/internal-register-and-jev.test.mjs"]
+      },
+      "teaching": {
+        "paths": ["shva/skills/build-course/**", "shva/skills/plan-session/**", "shva/skills/make-worksheet/**", "shva/skills/convert-to-workbook/**", "shva/skills/find-teaching-material/**", "shva/skills/design-learning-game/**", "shva/skills/test-with-learners/**"],
+        "tests": ["tests/worksheet-builder.test.mjs"]
+      }
+    },
+    "always": ["kit", "structure"],
+    "shared_core": ["package.json", "tests/helpers/**", ".github/workflows/**", "shva/references/**"],
+    "ignore": ["docs/**", "plans/**", ".planning/**", "README.md", "shva/README.md", "shva/CHANGELOG.md", "AGENTS.md", "CLAUDE.md"],
+    "commands": {
+      "selected": "node --test {files}",
+      "full": "node --test tests/*.test.mjs shva/harness-kit/tests/*.test.mjs",
+      "lint": "node scripts/write-catalogue.mjs --check"
+    }
+  },
+  "install": {
+    "adapter": "host-marketplace",
+    "payload": { "root": "shva", "include": ["**"], "exclude": ["harness-kit/tests/**", "**/.DS_Store"] },
+    "marketplace": { "name": "shva", "stage_root": "~/.local/share/shva/marketplaces", "category": "Productivity" },
+    "hosts": {
+      "claude": { "plugin_id": "shva@shva", "manifest": ".claude-plugin/plugin.json", "loaded_from": "marketplace" },
+      "codex": { "plugin_id": "shva@shva", "manifest": ".codex-plugin/plugin.json", "loaded_from": "cache" }
+    },
+    "after_install_check": "starts",
+    "legacy_sources": [
+      { "host": "claude", "kind": "directory-marketplace", "location": "~/.claude/plugins/local-marketplaces/shva-marketplace" },
+      { "host": "codex", "kind": "directory-marketplace", "location": "~/.claude/plugins/local-marketplaces/shva-marketplace" }
+    ]
+  },
+  "hooks": { "claude": false, "codex": false },
+  "skills": {
+    "required": ["help", "build-course", "plan-session", "make-worksheet", "convert-to-workbook", "find-teaching-material", "design-learning-game", "test-with-learners", "combine-weak-signals", "think-through-a-decision", "prioritise-ai-use-cases", "handle-office-politics", "spot-hidden-agendas", "choose-a-book", "search-my-books", "search-highlights", "premise-led-work", "learn-the-vocabulary", "meditate"],
+    "optional": []
+  },
+  "companions": [
+    { "plugin": "super-design", "required": false, "why": "Skills that build a page read super-design's build rules and hand page critique to it; without it they use their own rules." }
+  ],
+  "conflicts": [],
+  "binaries": [
+    { "name": "node", "required": true, "min_version": "20", "version_args": ["--version"], "why": "runs the kit and the skill scripts" }
+  ],
+  "outside_skills": [],
+  "ledger": { "name": "shva" },
+  "delta": {
+    "max_deltas": 3,
+    "shared_core": ["shva/references/**", "shva/skills/premise-led-work/**", "shva/harness-kit/**"],
+    "ignore": ["docs/**", "plans/**", ".planning/**", "README.md", "shva/README.md", "shva/CHANGELOG.md"]
+  },
+  "doctor": {
+    "canary": { "prompt": "Help me decide whether to move our weekly class to Saturdays, and what would change if we did.", "expect_skill": "think-through-a-decision" }
+  },
+  "self_update": { "enabled": true, "check_every_hours": 6, "max_commits": 10 },
+  "trigger": { "public_corpus": "evals/trigger/public-corpus.jsonl" }
+}

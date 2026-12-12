@@ -1,5 +1,4 @@
 import {
-  ARCHETYPE_QUESTION_BUDGET,
   DECISION_KINDS,
   QUESTION_BUDGETS,
   QUESTION_FLOORS,
@@ -319,10 +318,10 @@ export function consolidateQuestions({ route, findings = [] }) {
   };
 }
 
+// From 7.0 a matched archetype no longer raises the ceiling: the depth's own
+// allowance binds, with or without a library.
 function questionCeilingFor(route) {
-  const tier = questionBudgetFor(route.mode);
-  const matchedArchetype = Array.isArray(route.archetypes) && route.archetypes.length > 0;
-  return matchedArchetype && tier > 0 ? Math.max(tier, ARCHETYPE_QUESTION_BUDGET) : tier;
+  return questionBudgetFor(route.mode);
 }
 
 export function assertQuestionBudget(interview) {

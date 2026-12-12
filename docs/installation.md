@@ -22,16 +22,20 @@ home folder:
 1. It turns the branch or tag into one exact commit.
 2. It finds the CI run for that commit and checks the workflow file, what
    started the run, the repository and the run attempt.
-3. It requires each of the five required checks to have passed: quality on
-   macOS, quality on Ubuntu, Node.js 24, hosts on macOS and hosts on Ubuntu.
-   The optional keyed job and the weekly run against the newest host releases
+3. It requires each required check to have passed: the three quick Required
+   checks, the full suite in three parts on macOS and on Ubuntu (the release
+   checks), and the hosts proof on macOS and on Ubuntu. A push to the default
+   branch or a tag runs all of them. A push to any other branch runs only the
+   quick checks, so start the full ones before installing from it:
+   `gh workflow run CI --ref <branch> -f lane=release`. The optional keyed job
+   and the nightly runs against the newest host releases and the newest Node
    are not required.
 4. It downloads the bundle that run built. Nothing is installed from a
    rebuild.
 5. It checks the bundle and the zip inside it against the bundle's manifest
    (commit, payload digest, sha256) before running any code from it.
-6. It installs into Claude Code, Codex and Cursor where present, keeping what
-   was there so it can be put back.
+6. It installs into Claude Code and Codex where present, keeping what was
+   there so it can be put back.
 7. It keeps the verified bundle under `~/.super-outer/verified-bundles/` so
    rollback works with no network.
 8. It runs `super-outer doctor`, then prints a receipt and saves it to
@@ -68,8 +72,7 @@ and nothing is rolled back.
   See [doctor](reference.md#doctor).
 - `npm run setup:verify` reports the installed state, and
   `npm run setup:rollback` (or `npm run install:github -- rollback`) restores
-  everything the install changed, including Cursor's files and the previous
-  receipt. Both work offline from the bundle the install kept.
+  everything the install changed, and the previous receipt. Both work offline from the bundle the install kept.
 
 ### Local builds are for development only
 
@@ -77,8 +80,8 @@ and nothing is rolled back.
 refuses and names the GitHub command. Two cases remain, for contributors and
 tests: `npm run setup -- --from-local-dev`, and `npm run setup -- --home
 <throwaway folder>` for a folder that is not your real home. Both record
-`"provenance": "local-development"` in the receipt, with no CI run behind it,
-and leave Cursor to `npm run install:cursor`. `npm run setup -- --ref
+`"provenance": "local-development"` in the receipt, with no CI run behind it.
+`npm run setup -- --ref
 <branch-or-tag>` is the GitHub install under another name.
 
 `super-outer install --home <throwaway folder>` still stages a copy to prove
@@ -92,13 +95,16 @@ and installs the copy GitHub built.
 
 ## Choosing the optional part
 
-The package also carries one optional plugin: `super-outer-learning`, with the
-Brief me and Meditate skills for Claude Code and Codex. The `.command` file
-asks whether to install it. From a clone, pass `--components skills` or `none`
-after `npm run install:github -- --ref <branch-or-tag>`. A first install with no
-choice brings it. The choice is saved in `~/.super-outer/components.json`; an
-update with no choice keeps it, and rollback restores the file as it was. A part
-that is no longer chosen loses only the copy this package installed.
+The public package carries no optional plugin. The `.command` file asks for
+nothing beyond `YES`, and from a clone `--components none` is the only choice.
+The word `skills`, which chose the learning skills before 7.0, is still accepted
+and brings nothing. The choice is saved in `~/.super-outer/components.json`, and
+rollback restores the file as it was.
+
+The learning plugin, `super-outer-learning`, retired in 7.0. An install removes
+the copy an earlier Super-outer package installed in Claude Code and Codex, and
+leaves a copy from any other marketplace alone. Rollback puts the removed copy
+back.
 
 ## Switching Jev on or off
 
@@ -164,26 +170,19 @@ removes v3's active hooks and global approval instructions. The files are not
 deleted and remain available for exact recovery.
 
 The `/outer` command is changed to point to Super-outer only during a successful
-promotion. The GitHub install also installs into Cursor where it is present,
-and its rollback puts Cursor's files back. A local development build leaves
-Cursor alone; use `node scripts/install-cursor.mjs` for that case.
+promotion.
 
-## Cursor host
+## Cursor (no longer supported)
 
-The GitHub install covers Cursor. To install native Cursor hooks from a local
-checkout without changing Claude or Codex:
-
-```sh
-npm run install:cursor
-```
-
-This stages `~/.super-outer/cursor-runtime`, installs
-`~/.cursor/hooks/super-outer-bridge.mjs`, and merges Super-outer entries into
-`~/.cursor/hooks.json`. Restart Cursor afterward. Details live in
-`adapters/cursor/README.md`.
-
-Cursor can also load the existing Claude Code hooks from `~/.claude/settings.json`
-when third-party hooks are enabled; the native adapter is the supported path.
+From 7.0 Super-outer runs in Claude Code and Codex only. The installer, the
+doctor and CI no longer touch Cursor. A machine that had Super-outer in Cursor
+before keeps that older copy, which nothing updates. To remove it, delete the
+Super-outer entries (the ones naming `super-outer-bridge.mjs`) from
+`~/.cursor/hooks.json`, then `~/.cursor/hooks/super-outer-bridge.mjs`, the
+Super-outer skill folders under `~/.cursor/skills/` (listed in
+`~/.super-outer/latest-cursor-install.json`), `~/.super-outer/cursor-runtime`
+and `~/.super-outer/cursor-activations`, and restart Cursor. Rolling back an
+install made before 7.0 still puts back the Cursor files that install changed.
 
 Installation is transactional. If copying, host discovery, hook execution, v3
 containment, or final verification fails, every recorded target is restored.
@@ -195,6 +194,6 @@ promotion. That staged promotion path remains a later, separately authorised
 step after clean exact-head, cross-host, and rollback proof. It is a different
 thing from `npm run install:github`, which installs the bundle CI built
 through each host's own plugin commands and is the supported route. From 6.8
-an install requires the five required checks to have passed for the exact
-commit; a review concern stays advisory for ordinary work and becomes blocking
+an install requires the required checks (from 7.0, the Required and Release
+lanes and the hosts proof) to have passed for the exact commit; a review concern stays advisory for ordinary work and becomes blocking
 only at the CRITICAL or explicit production-delivery boundary.

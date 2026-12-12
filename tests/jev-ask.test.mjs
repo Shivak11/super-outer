@@ -11,13 +11,14 @@ import test from "node:test";
 import { ASK_QUESTION_SET_VERSION, askKey, buildAskQuestions } from "../src/jev/questions.mjs";
 import { isolatedEnv } from "./helpers/isolated-env.mjs";
 import { json, startServer } from "./helpers/jev-server.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const BIN = path.resolve("bin/super-outer.mjs");
 const FAKE_KEY = ["test", "only", "key", "0123456789"].join("-");
 const OPTIONS = ["essay", "post", "chapter"];
 
 const temporary = (t, prefix) => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const directory = tempDir(prefix);
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   return directory;
 };

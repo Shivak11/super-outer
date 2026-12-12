@@ -15,8 +15,9 @@ import {
   validateMeasuredWhen,
 } from "../src/sequencing.mjs";
 import { runCli } from "../src/cli.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
-const temporaryRepo = () => fs.mkdtempSync(path.join(os.tmpdir(), "so-ledger-"));
+const temporaryRepo = () => tempDir("so-ledger-");
 
 const later = (id, extra = {}) => ({
   id,
@@ -172,7 +173,7 @@ test("the plain summary uses no dashes", () => {
 
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 const repository = () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "so-ledger-cli-"));
+  const root = tempDir("so-ledger-cli-");
   git(root, "init", "-b", "main"); git(root, "config", "user.email", "test@example.com"); git(root, "config", "user.name", "Test");
   fs.writeFileSync(path.join(root, "README.md"), "fixture\n"); git(root, "add", "."); git(root, "commit", "-m", "base");
   return root;

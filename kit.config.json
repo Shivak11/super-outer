@@ -1,0 +1,604 @@
+{
+  "$schema": "./harness-kit/schemas/kit-config.schema.json",
+  "$comment": "Super-outer's harness-kit config (DESIGN.md §14.4 step 7.1, from the lane-A draft). This is the public edition: the payload comes only as the CI bundle artifact through the GitHub API, and a machine config's gh_accounts may name the gh account that reads it. A11 (the 7.0 CI overhaul) named the jobs by lane: three Required shards, six Release shards (macOS and Ubuntu) and the two Hosts jobs that prove the one bundle; scripts/install-from-github.mjs REQUIRED_JOBS holds the same list. skills.required lists the skills this branch ships; the Phase B moves add break-the-service, test-with-a-user-cabinet, build-even-glasses-app, clean-up-mac and manage-jira-work, and A6 adds harness-fit and taste-fit, each in the commit that brings the skill. The python3, agent-browser and adb binaries and the everything-evenhub:sdk-reference outside skill come back with the moved skills that need them.",
+  "schema_version": "1.0.0",
+  "kit": {
+    "role": "upstream",
+    "upstream": {
+      "repo": "Shivak11/super-outer",
+      "tag_prefix": "harness-kit-v",
+      "manifest_path": "harness-kit/manifest.json"
+    }
+  },
+  "plugin": {
+    "id": "super-outer",
+    "display_name": "Super-outer",
+    "plugin_root": ".",
+    "version_files": [
+      "plugin.json",
+      ".claude-plugin/plugin.json",
+      "package.json"
+    ],
+    "cli": "bin/super-outer.mjs"
+  },
+  "github": {
+    "repo": "Shivak11/super-outer",
+    "account": "Shivak11",
+    "branch": "main",
+    "visibility": "public",
+    "fetch": [
+      "github-artifact"
+    ],
+    "compare": "api",
+    "public_mirror": null
+  },
+  "ci": {
+    "status": "live",
+    "workflow_path": ".github/workflows/ci.yml",
+    "workflow_name": "CI",
+    "accepted_events": [
+      "push",
+      "workflow_dispatch"
+    ],
+    "required_jobs": [
+      "Required (1/3)",
+      "Required (2/3)",
+      "Required (3/3)",
+      "Release (macos-latest, 1/3)",
+      "Release (macos-latest, 2/3)",
+      "Release (macos-latest, 3/3)",
+      "Release (ubuntu-latest, 1/3)",
+      "Release (ubuntu-latest, 2/3)",
+      "Release (ubuntu-latest, 3/3)",
+      "Hosts (macos-latest)",
+      "Hosts (ubuntu-latest)"
+    ],
+    "artifact": {
+      "name": "super-outer-bundle",
+      "host_proof_prefix": "host-bundle-proof-"
+    },
+    "lanes": {
+      "required": {
+        "budget_minutes": 5,
+        "jobs": [
+          "Required (1/3)",
+          "Required (2/3)",
+          "Required (3/3)"
+        ]
+      },
+      "release": {
+        "budget_minutes": 15,
+        "jobs": [
+          "Release (macos-latest, 1/3)",
+          "Release (macos-latest, 2/3)",
+          "Release (macos-latest, 3/3)",
+          "Release (ubuntu-latest, 1/3)",
+          "Release (ubuntu-latest, 2/3)",
+          "Release (ubuntu-latest, 3/3)",
+          "Bundle",
+          "Hosts (macos-latest)",
+          "Hosts (ubuntu-latest)"
+        ]
+      },
+      "nightly": {
+        "cron": "23 21 * * *",
+        "command": "npm run -s verify"
+      }
+    },
+    "budget_mode": "observe",
+    "test_groups": {
+      "kit": {
+        "paths": [
+          "harness-kit/**",
+          "kit.config.json"
+        ],
+        "tests": [
+          "harness-kit/tests/*.test.mjs",
+          "tests/kit-integration.test.mjs"
+        ],
+        "boundary": true,
+        "protects": "the shared kit every plugin carries"
+      },
+      "safety-hook": {
+        "paths": [
+          "src/critical-commands.mjs",
+          "src/approval*.mjs",
+          "src/build-grant.mjs",
+          "src/hook-deadline.mjs",
+          "src/host-blocks.mjs",
+          "src/wrangler-staging.mjs"
+        ],
+        "tests": [
+          "tests/hooks.test.mjs",
+          "tests/safety-hook-*.test.mjs",
+          "tests/safety-eval-grader.test.mjs",
+          "tests/approval*.test.mjs",
+          "tests/build-grant-*.test.mjs",
+          "tests/prompt-hook-deadline.test.mjs",
+          "tests/host-blocks.test.mjs"
+        ],
+        "boundary": true,
+        "protects": "protected actions keep their approval floor; the safety-hook corpus and its spellings"
+      },
+      "answer-keys": {
+        "paths": [
+          "tests/fixtures/routing/**",
+          "tests/fixtures/jev/**"
+        ],
+        "tests": [
+          "tests/care-regression.test.mjs",
+          "tests/routing-replay.test.mjs",
+          "tests/routing-signals.test.mjs",
+          "tests/new-work-judgement.test.mjs",
+          "tests/jev-filter-sets.test.mjs",
+          "tests/answer-key-*.test.mjs"
+        ],
+        "boundary": true,
+        "protects": "frozen labelled sets and replays: no route gets worse than the recorded answer"
+      },
+      "package": {
+        "paths": [
+          "plugin.json",
+          ".claude-plugin/**",
+          ".codex-plugin/**",
+          "scripts/build-package.mjs",
+          "scripts/sync-digest.mjs",
+          "scripts/validate-manifests.mjs",
+          "scripts/check-source.mjs",
+          "scripts/verify-schemas.mjs",
+          "schemas/**",
+          "skills-lock.json"
+        ],
+        "tests": [
+          "tests/package*.test.mjs",
+          "tests/version-consistency.test.mjs",
+          "tests/schema-validation.test.mjs",
+          "tests/shipped-skills.test.mjs",
+          "tests/owner-wording.test.mjs"
+        ],
+        "boundary": true,
+        "protects": "one version everywhere, the pinned digest, and a package that carries only what ships"
+      },
+      "suite": {
+        "paths": [
+          "scripts/test-shards.mjs",
+          "scripts/verify-all.mjs",
+          "ci/test-weights.json",
+          "tests/removal-candidates.json",
+          "scripts/mutation.mjs",
+          "scripts/mutation-reporter.mjs",
+          "ci/mutation.json",
+          "ci/mutation-floor.json",
+          "ci/answer-key-mutants.json"
+        ],
+        "tests": [
+          "tests/temp-cleanup.test.mjs",
+          "tests/removal-candidates.test.mjs",
+          "tests/verify-all.test.mjs",
+          "tests/mutation.test.mjs"
+        ],
+        "boundary": true,
+        "protects": "every test runs in exactly one shard, and tests leave no temp folders; the mutation and answer-key proof of the suite"
+      },
+      "doctor-install": {
+        "paths": [
+          "src/doctor.mjs",
+          "src/verified-bundle.mjs",
+          "src/kit-install-adapter.mjs",
+          "src/kit-checks.mjs",
+          "src/managed-guidance.mjs",
+          "scripts/install*.mjs",
+          "scripts/rollback.mjs",
+          "scripts/setup.mjs",
+          "scripts/ci-hosts.mjs",
+          "scripts/check-codex-hooks.mjs",
+          "scripts/host-adapter.mjs",
+          "scripts/migrate-v3.mjs",
+          "scripts/verify-ci-head.mjs",
+          "developer-update/**",
+          "ci/hook-contract.mjs",
+          "optional/**"
+        ],
+        "tests": [
+          "tests/doctor*.test.mjs",
+          "tests/install-*.test.mjs",
+          "tests/ci-*.test.mjs",
+          "tests/codex-hook-discovery.test.mjs",
+          "tests/host-adapter.test.mjs",
+          "tests/entry-through-symlink.test.mjs",
+          "tests/managed-guidance.test.mjs",
+          "developer-update/tests/*.test.mjs"
+        ],
+        "protects": "install only the bundle CI tested; doctor tells the truth about hooks (the full set runs in the release lane before any install)"
+      },
+      "routing": {
+        "paths": [
+          "src/router.mjs",
+          "src/request-owner.mjs",
+          "src/archetypes.mjs",
+          "src/change-shape.mjs",
+          "src/plain-language.mjs",
+          "src/question-audit.mjs",
+          "src/glossary.mjs",
+          "src/delight.mjs",
+          "src/agent-plan.mjs",
+          "src/review-ladder.mjs",
+          "skills/super-outer/**",
+          "tests/fixtures/router/**"
+        ],
+        "tests": [
+          "tests/router*.test.mjs",
+          "tests/*routing*.test.mjs",
+          "tests/archetype*.test.mjs",
+          "tests/lifecycle-archetypes.test.mjs",
+          "tests/change-shape.test.mjs",
+          "tests/question-*.test.mjs",
+          "tests/plain-language.test.mjs",
+          "tests/glossary.test.mjs",
+          "tests/delight.test.mjs",
+          "tests/agent-*.test.mjs",
+          "tests/review-ladder.test.mjs",
+          "tests/experiment-track.test.mjs",
+          "tests/modules-content.test.mjs",
+          "tests/engineering-approach.test.mjs",
+          "tests/journey-map.test.mjs",
+          "tests/finished-product-walk.test.mjs",
+          "tests/created-item-lifecycle.test.mjs"
+        ],
+        "protects": "the word-list router: depth, specialists, archetypes and signals, and the router skill's own text"
+      },
+      "prompt-hook": {
+        "paths": [
+          "src/router.mjs",
+          "src/request-owner.mjs",
+          "src/context-budget.mjs",
+          "src/work-under-way.mjs",
+          "src/session-start.mjs",
+          "src/sequencing.mjs",
+          "src/lessons.mjs",
+          "src/project-facts.mjs",
+          "src/stack-facts.mjs",
+          "src/inventory.mjs",
+          "src/review-ladder.mjs",
+          "src/build-grant.mjs",
+          "src/approval-waiver.mjs",
+          "src/archetypes.mjs",
+          "skills/super-outer/**"
+        ],
+        "tests": [
+          "tests/prompt-hook-*.test.mjs",
+          "tests/product-brief-hook.test.mjs",
+          "tests/journey-map-hook.test.mjs",
+          "tests/work-under-way.test.mjs",
+          "tests/review-ladder-hook.test.mjs",
+          "tests/session-start.test.mjs",
+          "tests/ledger-route.test.mjs",
+          "tests/jev-hook.test.mjs",
+          "tests/after-release-looks.test.mjs",
+          "tests/readiness-gaps.test.mjs",
+          "tests/lessons.test.mjs",
+          "tests/routing-access-control.test.mjs"
+        ],
+        "protects": "what the prompt hook says for a request: route, brief, walk, journey map, budget and deadline"
+      },
+      "jev": {
+        "paths": [
+          "src/jev/**"
+        ],
+        "tests": [
+          "tests/jev-*.test.mjs",
+          "tests/skill-picker.test.mjs"
+        ],
+        "protects": "Jev's settings, client, filter, readings and the record"
+      },
+      "tool-check": {
+        "paths": [
+          "src/tool-check*.mjs",
+          "src/semver-lite.mjs",
+          "src/version-sources.mjs",
+          "tests/fixtures/tool-check/**",
+          "tests/fixtures/tool-check-run/**"
+        ],
+        "tests": [
+          "tests/tool-check-*.test.mjs"
+        ],
+        "protects": "tool check lookups, answers and version facts"
+      },
+      "records-and-proof": {
+        "paths": [
+          "src/completion*.mjs",
+          "src/proof.mjs",
+          "src/git-evidence.mjs",
+          "src/schema-validation.mjs",
+          "src/profile.mjs",
+          "src/verification-stamp.mjs",
+          "src/content-id.mjs",
+          "src/gates.mjs",
+          "src/practice-commands.mjs",
+          "src/test-obligations.mjs",
+          "src/major-version.mjs",
+          "src/repo-files.mjs",
+          "src/review-grade.mjs",
+          "src/review-runs.mjs",
+          "src/review-ladder-command.mjs",
+          "src/sweep.mjs",
+          "src/suggestions.mjs",
+          "src/diagram-plan.mjs",
+          "src/sequencing.mjs",
+          "src/inventory.mjs",
+          "src/stack-facts.mjs",
+          "src/project-facts.mjs",
+          "src/session-start.mjs",
+          "src/lessons.mjs",
+          "tests/fixtures/inventory/**",
+          "tests/fixtures/profiles/**",
+          "tests/fixtures/reuse-decisions/**"
+        ],
+        "tests": [
+          "tests/completion*.test.mjs",
+          "tests/proof.test.mjs",
+          "tests/git-evidence.test.mjs",
+          "tests/schema-validation.test.mjs",
+          "tests/profile.test.mjs",
+          "tests/verification-stamp.test.mjs",
+          "tests/approach-test-obligations.test.mjs",
+          "tests/major-version-release.test.mjs",
+          "tests/repo-files.test.mjs",
+          "tests/answer-key-grading.test.mjs",
+          "tests/review-runs.test.mjs",
+          "tests/ladder-*.test.mjs",
+          "tests/ledger-*.test.mjs",
+          "tests/sweep.test.mjs",
+          "tests/suggestions.test.mjs",
+          "tests/design-path.test.mjs",
+          "tests/sequencing.test.mjs",
+          "tests/integration.test.mjs",
+          "tests/cli.test.mjs",
+          "tests/diagram-plan.test.mjs",
+          "tests/inventory.test.mjs",
+          "tests/stack-facts.test.mjs",
+          "tests/project-facts.test.mjs",
+          "tests/reuse-*.test.mjs"
+        ],
+        "protects": "task records, completion and proof, ledgers, sweeps and the command line"
+      },
+      "gearbox": {
+        "paths": [
+          "src/gearbox/**",
+          "skills/gearbox/**"
+        ],
+        "tests": [
+          "tests/gearbox.test.mjs"
+        ],
+        "protects": "failure fingerprints, advice and consults"
+      },
+      "evals": {
+        "paths": [
+          "skills/eval-design/**",
+          "src/eval-candidates.mjs",
+          "tests/fixtures/eval-design/**"
+        ],
+        "tests": [
+          "tests/eval-*.test.mjs"
+        ],
+        "protects": "the eval-candidate store and the eval-design skill"
+      },
+      "shipped-skills": {
+        "paths": [
+          "skills/break-the-service/**",
+          "skills/test-with-a-user-cabinet/**",
+          "skills/build-even-glasses-app/**",
+          "skills/clean-up-mac/**",
+          "skills/manage-jira-work/**",
+          "skills/harness-fit/**",
+          "skills/taste-fit/**",
+          "skills/edge-cases/**",
+          "skills/jev-opportunities/**",
+          "skills/caveman-opportunities/**",
+          "skills/agent-tool-review/**",
+          "skills/draw-system-diagram/**",
+          "agents/**",
+          "commands/**",
+          "adapters/**",
+          "docs/diagrams/**"
+        ],
+        "tests": [
+          "tests/shipped-skills.test.mjs",
+          "tests/fit-skills.test.mjs",
+          "tests/clean-up-mac.test.mjs",
+          "tests/jira-delivery-dates.test.mjs",
+          "tests/edge-cases-skill.test.mjs",
+          "tests/opportunity-finders.test.mjs",
+          "tests/agent-tool-review.test.mjs",
+          "tests/draw-system-diagram.test.mjs",
+          "tests/super-outer-diagrams.test.mjs",
+          "tests/review-runs.test.mjs",
+          "tests/agent-parity.test.mjs"
+        ],
+        "protects": "the skills that ship beside the router: shape, links, safety rules and the shipped diagrams"
+      }
+    },
+    "always": [
+      "kit",
+      "package",
+      "suite"
+    ],
+    "shared_core": [
+      "hooks/**",
+      "src/constants.mjs",
+      "src/cli.mjs",
+      "src/is-main.mjs",
+      "package.json",
+      "tests/helpers/**",
+      ".github/workflows/**",
+      "ci/host-versions.json",
+      "bin/**"
+    ],
+    "ignore": [
+      "docs/architecture/**",
+      "docs/plans/**",
+      "docs/testing/**",
+      "docs/pilots/**",
+      "docs/*.md",
+      "CHANGELOG.md",
+      "README.md",
+      "AGENTS.md",
+      "CLAUDE.md",
+      "REVIEW.md",
+      ".claude/**",
+      "evals/**"
+    ],
+    "commands": {
+      "selected": "node scripts/test-shards.mjs {files}",
+      "full": "node scripts/verify-all.mjs",
+      "lint": "node scripts/check-source.mjs && node scripts/validate-manifests.mjs && node scripts/verify-schemas.mjs",
+      "host_proof": "node scripts/ci-hosts.mjs --bundle dist/bundle --pinned"
+    }
+  },
+  "install": {
+    "adapter": "super-outer-bundle",
+    "payload": {
+      "root": ".",
+      "include": [
+        "**"
+      ],
+      "exclude": [
+        "developer-update/**",
+        "tests/**",
+        "harness-kit/tests/**",
+        "dist/**",
+        "**/.DS_Store"
+      ]
+    },
+    "marketplace": {
+      "name": "super-outer-developer-update",
+      "stage_root": "~/.super-outer/developer-marketplace"
+    },
+    "hosts": {
+      "claude": {
+        "plugin_id": "super-outer@super-outer-developer-update",
+        "manifest": ".claude-plugin/plugin.json",
+        "loaded_from": "marketplace"
+      },
+      "codex": {
+        "plugin_id": "super-outer@super-outer-developer-update",
+        "manifest": ".codex-plugin/plugin.json",
+        "loaded_from": "cache"
+      }
+    },
+    "after_install_check": "starts"
+  },
+  "hooks": {
+    "claude": true,
+    "codex": true
+  },
+  "skills": {
+    "required": [
+      "super-outer",
+      "agent-tool-review",
+      "caveman-opportunities",
+      "draw-system-diagram",
+      "edge-cases",
+      "eval-design",
+      "gearbox",
+      "jev-opportunities",
+      "break-the-service",
+      "test-with-a-user-cabinet",
+      "build-even-glasses-app",
+      "clean-up-mac",
+      "manage-jira-work",
+      "harness-fit",
+      "taste-fit"
+    ],
+    "optional": []
+  },
+  "extra_checks": "src/kit-checks.mjs",
+  "companions": [
+    {
+      "plugin": "super-design",
+      "required": false,
+      "why": "Super-outer hands product-screen design work to super-design; without it that step falls back to Super-outer's own design path."
+    }
+  ],
+  "conflicts": [],
+  "binaries": [
+    {
+      "name": "node",
+      "required": true,
+      "min_version": "22",
+      "version_args": [
+        "--version"
+      ],
+      "why": "runs the hooks, the command and the kit"
+    },
+    {
+      "name": "git",
+      "required": true,
+      "why": "reads the change for routing, review tiers and delta reviews"
+    },
+    {
+      "name": "gh",
+      "required": true,
+      "why": "installs from GitHub after CI and checks for newer versions"
+    },
+    {
+      "name": "python3",
+      "required": false,
+      "why": "the Jira delivery-date tools in manage-jira-work"
+    },
+    {
+      "name": "agent-browser",
+      "required": false,
+      "why": "each cabinet seat in test-with-a-user-cabinet drives its own browser session"
+    },
+    {
+      "name": "adb",
+      "required": false,
+      "why": "build-even-glasses-app installs and drives the Android helper and the Even app on the phone"
+    },
+    {
+      "name": "codex",
+      "required": false,
+      "why": "runs breakers and cabinets on Codex when the runner is codex or auto falls back"
+    }
+  ],
+  "outside_skills": [
+    {
+      "name": "everything-evenhub:sdk-reference",
+      "why": "Even's own SDK reference, which build-even-glasses-app loads for the mechanics"
+    }
+  ],
+  "ledger": {
+    "name": "super-outer"
+  },
+  "delta": {
+    "max_deltas": 3,
+    "shared_core": [
+      "hooks/**",
+      "src/router.mjs",
+      "src/request-owner.mjs",
+      "src/constants.mjs",
+      "package.json",
+      "harness-kit/**"
+    ],
+    "ignore": [
+      "docs/**",
+      "CHANGELOG.md",
+      "README.md"
+    ]
+  },
+  "doctor": {
+    "canary": {
+      "prompt": "Plan a new app where two shops share a booking calendar.",
+      "expect_skill": "super-outer"
+    }
+  },
+  "self_update": {
+    "enabled": true,
+    "check_every_hours": 6,
+    "max_commits": 10
+  },
+  "trigger": {
+    "public_corpus": "evals/trigger/public-corpus.jsonl"
+  }
+}

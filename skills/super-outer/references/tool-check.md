@@ -143,7 +143,7 @@ check"; never judge it from its name.
 1. Does it cover what this task needs to do?
 2. Which version of the vendor's product does it name? If none, treat it as
    written for the current version.
-3. Does it work on this host (Claude Code, Codex, Cursor)? If it names no
+3. Does it work on this host (Claude Code or Codex)? If it names no
    host, treat it as working on all of them.
 4. Does a skill marked `INSTALLED`, or one listed under "Installed from these
    publishers", already cover it?
@@ -229,7 +229,7 @@ directly", and explain any other technical word once in brackets. Use the
 `install:` line from the summary exactly. It installs into this project only;
 never add `-g` or `-y`. For an MCP server, use the `add:` line the same way:
 it connects the server in Claude Code for this project only, and it gets the
-same Terminal steps. On Codex or Cursor, point to the vendor's own setup page
+same Terminal steps. On Codex, point to the vendor's own setup page
 instead. A server without an `add:` line either needs a value filled into its
 address (the summary says so) or runs as a program on the computer; for both,
 point to the vendor's own setup page and name what it says to fill in.

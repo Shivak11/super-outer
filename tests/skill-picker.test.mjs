@@ -19,6 +19,7 @@ import {
   wideQuestions,
 } from "../src/jev/skill-picker.mjs";
 import { readSkillFolder } from "../src/jev/skill-roster.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const roster = [
   { name: "design-taste-frontend", description: "Visual taste for web screens", body: "" },
@@ -126,7 +127,7 @@ test("the suggestion line names each skill with its file", () => {
 });
 
 test("a skill folder is read one level deep, prefixed for a plugin", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "skills-"));
+  const root = tempDir("skills-");
   fs.mkdirSync(path.join(root, "one"));
   fs.writeFileSync(path.join(root, "one", "SKILL.md"), "---\nname: one\ndescription: first\n---\nbody");
   fs.mkdirSync(path.join(root, "empty"));

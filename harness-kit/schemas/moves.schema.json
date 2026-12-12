@@ -1,0 +1,360 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harness-kit/schemas/moves.schema.json",
+  "title": "Skill move manifest",
+  "description": "Every skill move, split, merge, retirement and new skill in the plugin overhaul, with the plain 'not for' sentence each skill keeps and the standalone names to remove after the move. The source lane removes a skill and the target lane adds it from this one file. The kit doctor reads uninstall_names to flag stale standalone copies in the host skill folders only. This schema uses only: type, enum, const, required, properties, additionalProperties, items, minItems, maxItems, uniqueItems, pattern, minLength, $ref to #/$defs, allOf, oneOf and if/then, plus the boolean schema false to forbid a property. Every required list sits beside a properties map that names each required key, so the schema also compiles under ajv's strictRequired. The rules a schema cannot express (the handover §1 answer key, one sentence per not_for naming one of the four plugins, target paths under the plugin's skills_root) are in harness-kit/tests/moves.test.mjs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "generated",
+    "plan",
+    "wording_status",
+    "plugins",
+    "retired_plugins",
+    "uninstall_scope",
+    "entries"
+  ],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": {
+      "description": "Semver of this manifest. Raise it whenever an entry changes.",
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "generated": {
+      "description": "Date the manifest was written or last regenerated (YYYY-MM-DD).",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "plan": { "$ref": "#/$defs/plan" },
+    "wording_status": {
+      "description": "draft until the owner has approved every not_for sentence and new name; approved after.",
+      "enum": ["draft", "approved"]
+    },
+    "plugins": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/plugin" }
+    },
+    "retired_plugins": {
+      "description": "Whole plugins that are uninstalled from both hosts after the moves ship.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/pluginId" }
+    },
+    "uninstall_scope": { "$ref": "#/$defs/uninstallScope" },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "pluginId": {
+      "enum": ["super-outer", "shva", "super-writer", "super-design", "super-outer-learning"]
+    },
+    "skillName": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "repoPath": {
+      "description": "A path relative to the root of the repository that holds the plugin. No leading slash, no home directory.",
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._#-]+)*$"
+    },
+    "sentence": {
+      "description": "One plain sentence: a capital letter first, one full stop at the end and no full stop, question mark or exclamation mark before it.",
+      "type": "string",
+      "minLength": 10,
+      "pattern": "^[A-Z][^.!?]*[.]$"
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "sections", "work_item"],
+      "properties": {
+        "file": { "type": "string", "minLength": 1 },
+        "sections": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "work_item": { "type": "string", "minLength": 1 }
+      }
+    },
+    "plugin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status", "repo", "skills_root"],
+      "properties": {
+        "id": { "$ref": "#/$defs/pluginId" },
+        "status": { "enum": ["live", "retired"] },
+        "repo": {
+          "description": "The plugin whose repository holds this plugin's files (super-outer-learning lives inside the Super-outer repository).",
+          "$ref": "#/$defs/pluginId"
+        },
+        "skills_root": { "$ref": "#/$defs/repoPath" },
+        "note": { "type": "string" }
+      }
+    },
+    "uninstallScope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host_skill_folders", "plugin_caches", "cache_cleanup", "rule", "known_collisions"],
+      "properties": {
+        "host_skill_folders": {
+          "description": "The only folders where uninstall_names are matched (directory, file or link, dangling included).",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^~/" }
+        },
+        "plugin_caches": {
+          "description": "Cache roots. Inside them only the plugin ids in cache_cleanup are touched; names are never matched here.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^~/" }
+        },
+        "cache_cleanup": {
+          "description": "The source plugins whose own cached versions the clean-up may remove, and which versions.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/cacheCleanup" }
+        },
+        "rule": { "$ref": "#/$defs/sentence" },
+        "known_collisions": {
+          "description": "Uninstall names that another installed plugin also serves as its own skill. The clean-up and doctor leave those plugins' skills alone.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/knownCollision" }
+        }
+      }
+    },
+    "cacheCleanup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["plugin", "versions"],
+      "properties": {
+        "plugin": { "$ref": "#/$defs/pluginId" },
+        "versions": {
+          "description": "older-than-installed: cached versions older than the one installed; all-after-uninstall: every cached version, once the plugin is uninstalled.",
+          "enum": ["older-than-installed", "all-after-uninstall"]
+        }
+      }
+    },
+    "knownCollision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "entry", "served_by", "hosts", "note"],
+      "properties": {
+        "name": { "$ref": "#/$defs/skillName" },
+        "entry": {
+          "description": "id of the entry whose uninstall_names hold this name.",
+          "type": "string",
+          "pattern": "^[a-z-]+\\.[a-z0-9-]+$"
+        },
+        "served_by": {
+          "description": "The other plugin that serves a skill of this name. Never one of this manifest's plugins.",
+          "$ref": "#/$defs/skillName"
+        },
+        "hosts": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["claude", "codex"] }
+        },
+        "note": { "type": "string", "minLength": 10 }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["plugin", "path", "skill_md"],
+      "properties": {
+        "plugin": { "$ref": "#/$defs/pluginId" },
+        "path": {
+          "description": "Folder or file the content comes from, relative to the source repository root.",
+          "$ref": "#/$defs/repoPath"
+        },
+        "skill_md": {
+          "description": "The SKILL.md this entry accounts for, or null when the source is not a skill of its own (a reference file, a review kind).",
+          "type": ["string", "null"],
+          "pattern": "SKILL\\.md$"
+        }
+      }
+    },
+    "route": {
+      "description": "super-writer only: where the route sits in shared/routing-table.json.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["form", "role"],
+      "properties": {
+        "form": {
+          "type": ["string", "null"],
+          "enum": [
+            "paper", "substack", "linkedin", "marketing", "email", "proposal", "teaching",
+            "book_chapter", "html_page", "talk", "other", "deck", "cv", "brochure",
+            "landing_page", "microcopy", null
+          ]
+        },
+        "role": {
+          "enum": ["author", "author_support", "reference", "reviewer", "production", "research", "discovery"]
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["plugin", "name", "path_in_target_repo", "route_only"],
+      "properties": {
+        "plugin": { "$ref": "#/$defs/pluginId" },
+        "name": { "$ref": "#/$defs/skillName" },
+        "path_in_target_repo": { "$ref": "#/$defs/repoPath" },
+        "route_only": {
+          "description": "True when the skill becomes a route behind super-writer's one front door (handover §4.5) instead of a skill of its own.",
+          "type": "boolean"
+        },
+        "route": { "$ref": "#/$defs/route" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "route_only": { "const": true } } },
+          "then": {
+            "required": ["route"],
+            "properties": { "plugin": { "const": "super-writer" }, "route": true }
+          }
+        }
+      ]
+    },
+    "splitPart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scope", "plugin", "name", "path_in_target_repo", "route_only"],
+      "properties": {
+        "scope": { "type": "string", "minLength": 5 },
+        "plugin": { "$ref": "#/$defs/pluginId" },
+        "name": { "$ref": "#/$defs/skillName" },
+        "path_in_target_repo": { "$ref": "#/$defs/repoPath" },
+        "route_only": { "type": "boolean" },
+        "entry": {
+          "description": "id of the entry that carries this part's own work, when it has one.",
+          "type": "string"
+        }
+      }
+    },
+    "replacedBy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["plugin", "name", "why"],
+      "properties": {
+        "plugin": { "$ref": "#/$defs/pluginId" },
+        "name": { "$ref": "#/$defs/skillName" },
+        "why": { "type": "string", "minLength": 5 }
+      }
+    },
+    "sharedRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "now", "after"],
+      "properties": {
+        "file": { "type": "string", "minLength": 1 },
+        "now": {
+          "description": "Where the skill reads it today.",
+          "type": "string",
+          "minLength": 1
+        },
+        "after": {
+          "description": "Where the skill must find it after the move, in plain words.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "skill",
+        "action",
+        "source",
+        "target",
+        "not_for",
+        "uninstall_names",
+        "shared_refs",
+        "settled_by",
+        "notes"
+      ],
+      "properties": {
+        "id": {
+          "description": "Unique across the manifest: <source plugin>.<skill> for a skill, <owning plugin>.<name> for a part that is not a skill of its own (a review kind).",
+          "type": "string",
+          "pattern": "^[a-z-]+\\.[a-z0-9-]+$"
+        },
+        "skill": { "$ref": "#/$defs/skillName" },
+        "action": { "enum": ["move", "merge", "split", "retire", "stay", "new"] },
+        "source": { "$ref": "#/$defs/source" },
+        "target": {
+          "oneOf": [{ "$ref": "#/$defs/target" }, { "type": "null" }]
+        },
+        "split_parts": {
+          "type": "array",
+          "minItems": 2,
+          "items": { "$ref": "#/$defs/splitPart" }
+        },
+        "replaced_by": {
+          "oneOf": [{ "$ref": "#/$defs/replacedBy" }, { "type": "null" }]
+        },
+        "not_for": {
+          "description": "DRAFT for the owner's review: one plain sentence saying what the skill is not for and naming the right plugin. null for a retired skill, or for a merge whose target entry already carries the sentence.",
+          "oneOf": [{ "$ref": "#/$defs/sentence" }, { "type": "null" }]
+        },
+        "uninstall_names": {
+          "description": "Standalone folder or link names to remove from the host skill folders and old plugin cache versions after the move. Never the skill served by the installed plugin.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/skillName" }
+        },
+        "shared_refs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/sharedRef" }
+        },
+        "settled_by": {
+          "description": "The handover line that decides this entry.",
+          "type": "string",
+          "minLength": 5
+        },
+        "notes": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "action": { "const": "retire" } } },
+          "then": {
+            "required": ["replaced_by"],
+            "properties": { "target": { "type": "null" }, "not_for": { "type": "null" }, "replaced_by": { "$ref": "#/$defs/replacedBy" } }
+          }
+        },
+        {
+          "if": { "properties": { "action": { "enum": ["move", "merge", "split", "stay", "new"] } } },
+          "then": { "properties": { "target": { "$ref": "#/$defs/target" }, "replaced_by": false } }
+        },
+        {
+          "if": { "properties": { "action": { "const": "split" } } },
+          "then": { "required": ["split_parts"], "properties": { "split_parts": true } }
+        },
+        {
+          "if": { "properties": { "action": { "enum": ["move", "merge", "retire", "stay", "new"] } } },
+          "then": { "properties": { "split_parts": false } }
+        },
+        {
+          "if": { "properties": { "action": { "enum": ["move", "split", "stay", "new"] } } },
+          "then": { "properties": { "not_for": { "$ref": "#/$defs/sentence" } } }
+        },
+        {
+          "if": { "properties": { "action": { "const": "new" } } },
+          "then": { "properties": { "uninstall_names": { "type": "array", "maxItems": 0 } } }
+        }
+      ]
+    }
+  }
+}

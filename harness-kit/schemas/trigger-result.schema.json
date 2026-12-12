@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harness-kit/schemas/trigger-result.schema.json",
+  "title": "Harness kit: trigger-test result",
+  "description": "runs/<run id>/results.jsonl holds one `case` line per case and host; runs/<run id>/summary.json holds the `summary`. Results name cases by id and never repeat the prompt, so a result file can be shown without the private corpus.",
+  "oneOf": [{ "$ref": "#/$defs/case" }, { "$ref": "#/$defs/summary" }],
+  "$defs": {
+    "pluginId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "routing": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object", "additionalProperties": false, "required": ["plugin", "skill", "raw"],
+          "properties": {
+            "plugin": { "description": "null for a standalone or built-in skill outside any plugin.", "oneOf": [{ "$ref": "#/$defs/pluginId" }, { "type": "null" }] },
+            "skill": { "type": "string", "minLength": 1, "maxLength": 120 },
+            "raw": { "description": "What the host showed: the Skill tool's input.skill (Claude Code) or the SKILL.md path read (Codex), with the home folder written as ~.", "type": "string", "maxLength": 400 }
+          }
+        }
+      ]
+    },
+    "case": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "kind", "run_id", "case_id", "host", "routed", "outcome", "reason", "elapsed_ms", "cost"],
+      "properties": {
+        "schema": { "const": "harness-kit/trigger-result@1" },
+        "kind": { "const": "case" },
+        "run_id": { "type": "string", "pattern": "^T-[a-z0-9]{6,12}-[a-f0-9]{8}$" },
+        "case_id": { "type": "string", "pattern": "^tc-[a-z0-9-]{2,40}$" },
+        "host": { "enum": ["claude", "codex"] },
+        "routed": { "$ref": "#/$defs/routing" },
+        "first_tool": { "description": "The first tool the model called, whatever it was.", "type": ["string", "null"], "maxLength": 120 },
+        "outcome": {
+          "description": "pass: routed as expected. miss: expected a skill, none loaded. wrong: another skill, not forbidden. takeover: a forbidden routing. error: the host run failed (not scored).",
+          "enum": ["pass", "miss", "wrong", "takeover", "error"]
+        },
+        "reason": { "type": "string", "maxLength": 300 },
+        "stopped_by": { "enum": ["routed", "max-turns", "turn-ended", "item-limit", "timeout", "budget", "error"] },
+        "elapsed_ms": { "type": "integer", "minimum": 0 },
+        "cost": {
+          "type": "object", "additionalProperties": false, "required": ["usd", "source"],
+          "properties": {
+            "usd": { "type": ["number", "null"], "minimum": 0 },
+            "tokens": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } },
+            "source": { "enum": ["reported", "estimated", "unknown"] }
+          }
+        },
+        "model": { "type": ["string", "null"], "maxLength": 80 },
+        "host_version": { "type": ["string", "null"], "maxLength": 40 },
+        "error": { "type": ["string", "null"], "maxLength": 400 }
+      }
+    },
+    "summary": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema", "kind", "run_id", "started_at", "finished_at", "corpus", "hosts", "gate", "gate_met", "exit_code"],
+      "properties": {
+        "schema": { "const": "harness-kit/trigger-result@1" },
+        "kind": { "const": "summary" },
+        "run_id": { "type": "string", "pattern": "^T-[a-z0-9]{6,12}-[a-f0-9]{8}$" },
+        "started_at": { "type": "string" },
+        "finished_at": { "type": "string" },
+        "corpus": {
+          "type": "object", "additionalProperties": false, "required": ["file", "cases", "sha256"],
+          "properties": {
+            "file": { "type": "string", "maxLength": 400 },
+            "cases": { "type": "integer", "minimum": 0 },
+            "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            "unconfirmed_labels": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "plugins": {
+          "description": "What was loaded, per host, as the host itself listed it.",
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["host", "id", "source"],
+            "properties": {
+              "host": { "enum": ["claude", "codex"] },
+              "id": { "$ref": "#/$defs/pluginId" },
+              "version": { "type": ["string", "null"] },
+              "source": { "type": "string", "maxLength": 400 }
+            }
+          }
+        },
+        "settings": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "claude_tools": { "type": "string" },
+            "max_turns": { "type": "integer" },
+            "codex_hook_trust_bypassed": { "type": "boolean" },
+            "owner_instructions": { "type": "boolean" },
+            "jev": { "enum": ["off", "on"] },
+            "codex_auth": { "enum": ["api-key", "copy", "none"] },
+            "claude_isolation": { "description": "How the Claude Code trial was kept from the owner's own skills: sandbox-exec (macOS) or a fresh home only.", "enum": ["sandbox-exec", "fresh-home"] },
+            "codex_features_off": { "description": "Codex features switched off in every case: the account's apps and remote plugins.", "type": "array", "items": { "type": "string", "maxLength": 40 }, "maxItems": 10 },
+            "codex_sign_in": { "description": "copy mode: whether the trial's copy of the Codex sign-in changed during the run.", "enum": ["unchanged", "changed", "not-copied", "not-checked"] },
+            "claude_settings": {
+              "description": "The Claude Code settings every claude child got through --settings (machine.trigger.claude_settings); null: the host's own defaults. Absent when Claude Code was not requested.",
+              "oneOf": [
+                { "type": "null" },
+                {
+                  "type": "object", "additionalProperties": false, "minProperties": 1,
+                  "properties": {
+                    "skillListingBudgetFraction": { "type": "number", "minimum": 0, "maximum": 0.5 },
+                    "skillListingMaxDescChars": { "type": "integer", "minimum": 50, "maximum": 4000 }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["host", "cases", "scored", "pass", "miss", "wrong", "takeover", "error", "pass_rate", "takeovers", "cost_usd", "stopped_early"],
+            "properties": {
+              "host": { "enum": ["claude", "codex"] },
+              "cases": { "type": "integer", "minimum": 0 },
+              "scored": { "type": "integer", "minimum": 0 },
+              "pass": { "type": "integer", "minimum": 0 },
+              "miss": { "type": "integer", "minimum": 0 },
+              "wrong": { "type": "integer", "minimum": 0 },
+              "takeover": { "type": "integer", "minimum": 0 },
+              "error": { "type": "integer", "minimum": 0 },
+              "pass_rate": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+              "takeovers": {
+                "type": "array",
+                "items": {
+                  "type": "object", "additionalProperties": false, "required": ["case_id", "routed"],
+                  "properties": { "case_id": { "type": "string" }, "routed": { "type": "string" }, "expected": { "type": ["string", "null"] } }
+                }
+              },
+              "confusion": { "description": "expected plugin -> routed plugin -> count.", "type": "object", "additionalProperties": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } } },
+              "cost_usd": { "type": ["number", "null"], "minimum": 0 },
+              "stopped_early": { "description": "The run hit its budget or case cap before the corpus ended.", "type": "boolean" }
+            }
+          }
+        },
+        "gate": {
+          "type": "object", "additionalProperties": false, "required": ["min_pass_rate", "max_takeovers", "max_error_rate", "min_errors_allowed"],
+          "properties": {
+            "min_pass_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+            "max_takeovers": { "type": "integer", "minimum": 0 },
+            "max_error_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+            "min_errors_allowed": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "gate_met": { "type": "boolean" },
+        "gate_problems": { "type": "array", "items": { "type": "string", "maxLength": 300 } },
+        "exit_code": { "enum": [0, 1, 2, 4] }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema": "harness-kit/trigger-result@1",
+      "kind": "case",
+      "run_id": "T-mj2kaa01-0badc0de",
+      "case_id": "tc-inv-001",
+      "host": "claude",
+      "routed": { "plugin": "super-outer", "skill": "super-outer", "raw": "super-outer:super-outer" },
+      "first_tool": "Skill",
+      "outcome": "pass",
+      "reason": "routed to the expected skill",
+      "stopped_by": "max-turns",
+      "elapsed_ms": 8120,
+      "cost": { "usd": 0.07, "source": "reported" },
+      "model": "claude-opus-5-5",
+      "host_version": "2.1.345",
+      "error": null
+    }
+  ]
+}

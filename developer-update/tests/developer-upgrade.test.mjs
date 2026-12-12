@@ -17,13 +17,14 @@ import {
   VERSION,
   verifyDeveloperUpgrade,
 } from "../runtime/developer-upgrade.mjs";
+import { tempDir } from "../../tests/helpers/temp-dir.mjs";
 
 // A version typed into a test goes stale exactly as a version typed into a
 // shipped asset does. Both now derive from the one constant.
 const escaped = (value) => value.replace(/\./g, "\\.");
 const root = path.resolve(".");
 // The real path, so a host's config folder and the paths it records compare equal on macOS, where /var is a link.
-const temp = (name) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `${name}-`)));
+const temp = (name) => fs.realpathSync(tempDir(`${name}-`));
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 const capture = () => {
   let out = "";
@@ -39,7 +40,7 @@ const extractPackage = (packageFile) => {
   const destination = temp("super-outer-developer-unzip");
   const extracted = spawnSync("unzip", ["-q", packageFile, "-d", destination], { encoding: "utf8" });
   assert.equal(extracted.status, 0, extracted.stderr);
-  return path.join(destination, "Super-outer-Developer-Update-6.11.0");
+  return path.join(destination, "Super-outer-Developer-Update-7.0.0");
 };
 
 const fakeHostSource = `#!/usr/bin/env node
@@ -179,7 +180,7 @@ const assertSnapshot = (home, values) => {
   }
 };
 
-test("developer ZIP builds byte-identically and carries the exact repository-native v6.11.0 payload", async () => {
+test("developer ZIP builds byte-identically and carries the exact repository-native v7.0.0 payload", async () => {
   const first = buildDeveloperPackage({ root, outputDir: temp("super-outer-package-one") });
   const second = buildDeveloperPackage({ root, outputDir: temp("super-outer-package-two") });
   assert.equal(first.sha256, second.sha256);
@@ -697,117 +698,125 @@ test("only files the host writes at a plugin's root are left out of a digest", a
   }
 });
 
-test("a component choice reads skills, both or none", () => {
-  assert.deepEqual(normalizeComponents("both"), ["skills"]);
-  assert.throws(() => normalizeComponents("skills,mod"), /Unknown component: mod/);
-  assert.deepEqual(normalizeComponents(" Skills "), ["skills"]);
+// The public package ships no optional part. The retired learning skills
+// word is still accepted, so an old saved choice or typed flag keeps working.
+test("a component choice reads none, and the retired skills word is accepted and brings nothing", () => {
+  assert.deepEqual(normalizeComponents("both"), []);
+  assert.deepEqual(normalizeComponents(" Skills "), []);
+  assert.deepEqual(normalizeComponents(["skills"]), []);
   assert.deepEqual(normalizeComponents("none"), []);
   assert.equal(normalizeComponents(undefined), null);
+  assert.throws(() => normalizeComponents("mod"), /Unknown component: mod/);
   assert.throws(() => normalizeComponents("skills,themes"), /Unknown component: themes/);
   assert.throws(() => normalizeComponents(" , "), /Give --components a value/);
 });
 
-test("the package carries the optional learning plugin for both hosts", async () => {
+test("the package carries no optional plugin beside the core, and the retired learning plugin is not packaged", async () => {
   const packageResult = buildDeveloperPackage({ root, outputDir: temp("super-outer-package-optional") });
   const bundleRoot = extractPackage(packageResult.package);
   const manifest = JSON.parse(fs.readFileSync(path.join(bundleRoot, "PACKAGE-MANIFEST.json"), "utf8"));
-  assert.deepEqual(Object.keys(manifest.optional_plugins).sort(), ["super-outer-learning"]);
-  assert.equal(manifest.optional_plugins["super-outer-learning"].version, VERSION);
+  assert.deepEqual(Object.keys(manifest.optional_plugins), []);
   const names = (relative) => JSON.parse(fs.readFileSync(path.join(bundleRoot, "marketplace", ...relative.split("/")), "utf8"))
     .plugins.map((plugin) => plugin.name).sort();
-  assert.deepEqual(names(".claude-plugin/marketplace.json"), ["super-outer", "super-outer-learning"]);
-  assert.deepEqual(names(".agents/plugins/marketplace.json"), ["super-outer", "super-outer-learning"]);
-  // The core payload never carries the optional plugins.
+  assert.deepEqual(names(".claude-plugin/marketplace.json"), ["super-outer"]);
+  assert.deepEqual(names(".agents/plugins/marketplace.json"), ["super-outer"]);
+  assert.equal(fs.existsSync(path.join(bundleRoot, "marketplace/plugins/super-outer-learning")), false, "the retired learning plugin is not packaged");
+  // The core payload never carries an optional folder.
   assert.equal(fs.existsSync(path.join(bundleRoot, "marketplace/plugins/super-outer/optional")), false);
   const bundle = await loadBundle(bundleRoot);
-  assert.deepEqual([...bundle.optional["super-outer-learning"].hosts].sort(), ["claude", "codex"]);
+  assert.deepEqual(Object.keys(bundle.optional ?? {}), []);
 });
 
-test("a first install brings the optional learning skills and saves that choice", async () => {
+test("a first install brings only the core and saves that choice", async () => {
   const bundleRoot = extractPackage(buildDeveloperPackage({ root, outputDir: temp("super-outer-package-default") }).package);
   const home = temp("super-outer-default-home");
   const restore = fakeHostEnv(installFakeHosts(home));
   try {
     const installed = await installDeveloperUpgrade({ home, bundleRoot, yes: true });
     assert.equal(installed.valid, true, installed.failures.join(", "));
-    assert.deepEqual(installed.components, ["skills"]);
-    assert.deepEqual(fakeRecords(home, "claude"), [core, learning].sort());
-    assert.deepEqual(fakeRecords(home, "codex"), [core, learning].sort());
+    assert.deepEqual(installed.components, []);
+    assert.deepEqual(fakeRecords(home, "claude"), [core]);
+    assert.deepEqual(fakeRecords(home, "codex"), [core]);
     const saved = JSON.parse(fs.readFileSync(path.join(home, ".super-outer/components.json"), "utf8"));
-    assert.deepEqual(saved.components, ["skills"]);
+    assert.deepEqual(saved.components, []);
     assert.match(fs.readFileSync(path.join(home, ".super-outer/developer-upgrade-receipt.txt"), "utf8"),
-      /Optional parts: the learning skills\./);
+      /Optional parts: none\./);
   } finally { restore(); }
 });
 
-test("a changed choice adds and removes optional parts, and an update keeps the saved choice", async () => {
+test("an update keeps the saved choice, and choosing none again changes nothing", async () => {
   const bundleRoot = extractPackage(buildDeveloperPackage({ root, outputDir: temp("super-outer-package-choice") }).package);
   const home = temp("super-outer-choice-home");
   const restore = fakeHostEnv(installFakeHosts(home));
   try {
-    const skillsOnly = await installDeveloperUpgrade({ home, bundleRoot, yes: true, components: "skills" });
-    assert.equal(skillsOnly.valid, true, skillsOnly.failures.join(", "));
-    assert.deepEqual(fakeRecords(home, "claude"), [core, learning].sort());
-    assert.deepEqual(fakeRecords(home, "codex"), [core, learning].sort());
-
-    const update = await installDeveloperUpgrade({ home, bundleRoot, yes: true });
-    assert.equal(update.idempotent, true, "an update with no choice keeps the saved one");
-    assert.deepEqual(update.components, ["skills"]);
-
     const none = await installDeveloperUpgrade({ home, bundleRoot, yes: true, components: "none" });
     assert.equal(none.valid, true, none.failures.join(", "));
     assert.deepEqual(fakeRecords(home, "claude"), [core]);
-    assert.deepEqual(fakeRecords(home, "codex"), [core]);
+
+    const update = await installDeveloperUpgrade({ home, bundleRoot, yes: true });
+    assert.equal(update.idempotent, true, "an update with no choice keeps the saved one");
+    assert.deepEqual(update.components, []);
 
     const verified = await verifyDeveloperUpgrade({ home, bundleRoot });
     assert.equal(verified.valid, true, verified.failures.join(", "));
     assert.deepEqual(verified.components, []);
+
+    const noneAgain = await installDeveloperUpgrade({ home, bundleRoot, yes: true, components: "none" });
+    assert.equal(noneAgain.valid, true, noneAgain.failures.join(", "));
+    assert.deepEqual(fakeRecords(home, "claude"), [core]);
+    assert.deepEqual(fakeRecords(home, "codex"), [core]);
   } finally { restore(); }
 });
 
 /**
- * An optional plugin may already be installed from another marketplace. Two
- * active copies would both run, so choosing that part replaces the other copy;
- * not choosing it leaves the other copy exactly where it was.
+ * Before 7.0 the package also carried super-outer-learning (Brief me and
+ * Meditate), and a first install chose it. Those skills retired, so an
+ * install must take this package's old copy off both hosts, keep a copy from
+ * any other source, read the old saved choice "skills" as none, and let
+ * rollback put the old copy back.
  */
-test("an optional plugin from another source is replaced only when it is chosen, and rollback restores it", async () => {
-  const bundleRoot = extractPackage(buildDeveloperPackage({ root, outputDir: temp("super-outer-package-foreign") }).package);
-  const seedForeign = (home) => {
-    const installPath = path.join(home, ".claude", "plugins", "cache", "other", "super-outer-learning", "0.7.2");
-    fs.mkdirSync(path.join(installPath, ".claude-plugin"), { recursive: true });
-    fs.writeFileSync(path.join(installPath, ".claude-plugin", "plugin.json"), `${JSON.stringify({ name: "super-outer-learning", version: "0.7.2" })}\n`);
-    const stateFile = path.join(home, ".claude", "plugins", "installed_plugins.json");
-    fs.writeFileSync(stateFile, `${JSON.stringify({
-      records: [{ id: "super-outer-learning@other", name: "super-outer-learning", version: "0.7.2", scope: "user", enabled: true, installPath }],
-      marketplaces: { other: "/elsewhere/other-marketplace" },
-    }, null, 2)}\n`);
-    return { installPath, stateFile };
-  };
-
-  const noneHome = temp("super-outer-foreign-none-home");
-  let restore = fakeHostEnv(installFakeHosts(noneHome));
+test("an install removes the retired learning plugin this package installed, keeps another source's copy, and rollback restores it", async () => {
+  const bundleRoot = extractPackage(buildDeveloperPackage({ root, outputDir: temp("super-outer-package-retired") }).package);
+  const home = temp("super-outer-retired-home");
+  const restore = fakeHostEnv(installFakeHosts(home));
   try {
-    seedForeign(noneHome);
-    const installed = await installDeveloperUpgrade({ home: noneHome, bundleRoot, yes: true, components: "none" });
-    assert.equal(installed.valid, true, installed.failures.join(", "));
-    assert.ok(fakeRecords(noneHome, "claude").includes("super-outer-learning@other"), "choosing none leaves another copy alone");
-  } finally { restore(); }
+    const seeded = {};
+    for (const host of ["claude", "codex"]) {
+      const config = path.join(home, host === "claude" ? ".claude" : ".codex");
+      const installPath = path.join(config, "plugins", "cache", "super-outer-developer-update", "super-outer-learning", "6.11.3");
+      fs.mkdirSync(installPath, { recursive: true });
+      fs.writeFileSync(path.join(installPath, "README.md"), "learning skills\n");
+      const stateFile = host === "claude" ? path.join(config, "plugins", "installed_plugins.json") : path.join(config, "config.toml");
+      fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+      const ours = host === "claude"
+        ? { id: learning, name: "super-outer-learning", version: "6.11.3", scope: "user", enabled: true, installPath }
+        : { pluginId: learning, name: "super-outer-learning", version: "6.11.3", enabled: true, source: { path: installPath } };
+      const elsewhere = host === "claude"
+        ? { id: "super-outer-learning@elsewhere", name: "super-outer-learning", version: "6.9.0", scope: "user", enabled: true, installPath: "/elsewhere/learning" }
+        : { pluginId: "super-outer-learning@elsewhere", name: "super-outer-learning", version: "6.9.0", enabled: true, source: { path: "/elsewhere/learning" } };
+      fs.writeFileSync(stateFile, `${JSON.stringify({ records: [ours, elsewhere], marketplaces: { elsewhere: "/elsewhere" } }, null, 2)}\n`);
+      seeded[host] = { installPath, stateFile, before: fs.readFileSync(stateFile) };
+    }
+    fs.mkdirSync(path.join(home, ".super-outer"), { recursive: true });
+    fs.writeFileSync(path.join(home, ".super-outer/components.json"), `${JSON.stringify({ schema_version: "1.0.0", version: "6.11.3", components: ["skills"] })}\n`);
 
-  const skillsHome = temp("super-outer-foreign-skills-home");
-  restore = fakeHostEnv(installFakeHosts(skillsHome));
-  try {
-    const { installPath, stateFile } = seedForeign(skillsHome);
-    const before = fs.readFileSync(stateFile);
-    const installed = await installDeveloperUpgrade({ home: skillsHome, bundleRoot, yes: true, components: "skills" });
-    assert.equal(installed.valid, true, installed.failures.join(", "));
-    assert.deepEqual(fakeRecords(skillsHome, "claude"), [core, learning].sort());
-    assert.deepEqual(installed.receipt.hosts.find((host) => host.host === "claude").replaced, ["super-outer-learning@other"]);
+    const before = await verifyDeveloperUpgrade({ home, bundleRoot });
+    assert.ok(before.failures.includes("claude-super-outer-learning-retired-but-still-active"), before.failures.join(", "));
+    assert.ok(before.failures.includes("codex-super-outer-learning-retired-but-still-active"), before.failures.join(", "));
 
-    const rolledBack = await rollbackDeveloperUpgrade({ home: skillsHome, bundleRoot, yes: true });
+    const installed = await installDeveloperUpgrade({ home, bundleRoot, yes: true });
+    assert.equal(installed.valid, true, installed.failures.join(", "));
+    assert.deepEqual(installed.components, [], "the old saved choice drops the retired skills");
+    assert.deepEqual(fakeRecords(home, "claude"), [core, "super-outer-learning@elsewhere"].sort());
+    assert.deepEqual(fakeRecords(home, "codex"), [core, "super-outer-learning@elsewhere"].sort());
+    assert.equal(fs.existsSync(seeded.claude.installPath), false, "this package's old copy is gone");
+
+    const rolledBack = await rollbackDeveloperUpgrade({ home, bundleRoot, yes: true });
     assert.equal(rolledBack.rolledBack, true);
-    assert.deepEqual(fs.readFileSync(stateFile), before);
-    assert.equal(fs.existsSync(path.join(installPath, ".claude-plugin", "plugin.json")), true);
-    assert.equal(fs.existsSync(path.join(skillsHome, ".super-outer/components.json")), false);
+    for (const host of ["claude", "codex"]) {
+      assert.deepEqual(fs.readFileSync(seeded[host].stateFile), seeded[host].before, `${host} records are back`);
+      assert.equal(fs.readFileSync(path.join(seeded[host].installPath, "README.md"), "utf8"), "learning skills\n", `${host} folder is back`);
+    }
   } finally { restore(); }
 });
 
@@ -816,16 +825,17 @@ test("one command from a clone takes the component choice", async () => {
   const home = temp("super-outer-setup-components-home");
   const restore = fakeHostEnv(installFakeHosts(home));
   try {
-    const installed = await setup({ command: "install", home, root, components: ["skills"] });
+    const installed = await setup({ command: "install", home, root, components: ["none"] });
     assert.equal(installed.valid, true, (installed.failures || []).join(", "));
-    assert.deepEqual(installed.components, ["skills"]);
-    assert.deepEqual(fakeRecords(home, "claude"), [core, learning].sort());
+    assert.deepEqual(installed.components, []);
+    assert.deepEqual(fakeRecords(home, "claude"), [core]);
   } finally { restore(); }
 });
 
 /**
  * Claude Code writes into the folders it installs: a list of the sessions using
- * a plugin, and type files and a tsconfig.json beside a plugin it loads. A correct install must still verify, and a re-run must change nothing.
+ * a plugin, and type files and a tsconfig.json beside a plugin it loads. A
+ * correct install must still verify, and a re-run must change nothing.
  */
 test("files the host writes into installed plugins neither fail verification nor force a reinstall", async () => {
   const bundleRoot = extractPackage(buildDeveloperPackage({ root, outputDir: temp("super-outer-package-host-writes") }).package);
@@ -836,12 +846,11 @@ test("files the host writes into installed plugins neither fail verification nor
     assert.equal(installed.valid, true, installed.failures.join(", "));
     const cache = path.join(home, ".claude", "plugins", "cache", "super-outer-developer-update");
     const coreFolder = path.join(cache, "super-outer", VERSION);
-    const learningFolder = fs.readdirSync(path.join(cache, "super-outer-learning")).map((version) => path.join(cache, "super-outer-learning", version))[0];
     fs.mkdirSync(path.join(coreFolder, ".in_use"), { recursive: true });
     fs.writeFileSync(path.join(coreFolder, ".in_use", "30905"), "");
-    fs.mkdirSync(path.join(learningFolder, ".claude-plugin", "types", "claude-code"), { recursive: true });
-    fs.writeFileSync(path.join(learningFolder, ".claude-plugin", "types", "claude-code", "index.d.ts"), "// Written by Claude Code\n");
-    fs.writeFileSync(path.join(learningFolder, "tsconfig.json"), "{}\n");
+    fs.mkdirSync(path.join(coreFolder, ".claude-plugin", "types", "claude-code"), { recursive: true });
+    fs.writeFileSync(path.join(coreFolder, ".claude-plugin", "types", "claude-code", "index.d.ts"), "// Written by Claude Code\n");
+    fs.writeFileSync(path.join(coreFolder, "tsconfig.json"), "{}\n");
 
     const verified = await verifyDeveloperUpgrade({ home, bundleRoot });
     assert.equal(verified.valid, true, verified.failures.join(", "));
@@ -849,9 +858,9 @@ test("files the host writes into installed plugins neither fail verification nor
     assert.equal(again.idempotent, true, "a re-run with the saved choice changes nothing");
 
     // A file the package does carry still counts.
-    fs.appendFileSync(path.join(learningFolder, "README.md"), "edited\n");
+    fs.appendFileSync(path.join(coreFolder, "README.md"), "edited\n");
     const edited = await verifyDeveloperUpgrade({ home, bundleRoot });
-    assert.ok(edited.failures.includes("claude-super-outer-learning-not-exactly-one-verified"), edited.failures.join(", "));
+    assert.ok(edited.failures.includes("claude-not-exactly-one-verified-v4"), edited.failures.join(", "));
   } finally { restore(); }
 });
 
@@ -896,29 +905,17 @@ test("a --components flag with no value or an empty value is refused", () => {
   assert.deepEqual(fs.readdirSync(home), [], "nothing was written to the throwaway home");
 });
 
-test("another copy's folder is backed up only when it sits in the plugin cache", async () => {
-  const bundleRoot = extractPackage(buildDeveloperPackage({ root, outputDir: temp("super-outer-package-foreign-path") }).package);
-  const home = temp("super-outer-foreign-path-home");
-  const restore = fakeHostEnv(installFakeHosts(home));
+test("a Codex-only computer installs the core and the receipt names no optional part", async () => {
+  const bundleRoot = extractPackage(buildDeveloperPackage({ root, outputDir: temp("super-outer-package-codex-only") }).package);
+  const home = temp("super-outer-codex-only-home");
+  const executables = installFakeHosts(home);
+  const restore = fakeHostEnv({ claude: path.join(home, "missing-claude"), codex: executables.codex });
   try {
-    const documents = path.join(home, "Documents");
-    fs.mkdirSync(documents, { recursive: true });
-    fs.writeFileSync(path.join(documents, "notes.txt"), "mine\n");
-    // Built as a string: path.join would remove the ".." segments before the installer saw them.
-    const installPath = `${home}/.claude/plugins/cache/other/super-outer-learning/../../../../../Documents`;
-    fs.mkdirSync(path.join(home, ".claude", "plugins"), { recursive: true });
-    fs.writeFileSync(path.join(home, ".claude", "plugins", "installed_plugins.json"), `${JSON.stringify({
-      records: [{ id: "super-outer-learning@other", name: "super-outer-learning", version: "0.7.2", scope: "user", enabled: true, installPath }],
-      marketplaces: {},
-    }, null, 2)}\n`);
-    const installed = await installDeveloperUpgrade({ home, bundleRoot, yes: true, components: "skills" });
+    const installed = await installDeveloperUpgrade({ home, bundleRoot, yes: true, components: "none" });
     assert.equal(installed.valid, true, installed.failures.join(", "));
-    const latest = JSON.parse(fs.readFileSync(path.join(home, ".super-outer/latest-developer-upgrade.json"), "utf8"));
-    const record = JSON.parse(fs.readFileSync(path.join(latest.directory, "record.json"), "utf8"));
-    assert.equal(record.targets.some((entry) => entry.relative === "Documents" || entry.relative.includes("..")), false);
-    fs.writeFileSync(path.join(documents, "later.txt"), "written after the install\n");
-    await rollbackDeveloperUpgrade({ home, bundleRoot, yes: true });
-    assert.equal(fs.readFileSync(path.join(documents, "later.txt"), "utf8"), "written after the install\n");
+    assert.deepEqual(fakeRecords(home, "codex"), [core]);
+    assert.match(fs.readFileSync(path.join(home, ".super-outer/developer-upgrade-receipt.txt"), "utf8"),
+      /Optional parts: none\./);
   } finally { restore(); }
 });
 

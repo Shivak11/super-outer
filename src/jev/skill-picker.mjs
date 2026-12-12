@@ -28,7 +28,7 @@ export const PICKER = Object.freeze({
   gate: 0.3,
   // A skill whose fit is below this is not picked.
   fit: 0.3,
-  // The best results in the author's trials came from combinations, so up to three skills are picked.
+  // The owner's best results came from combinations, so up to three skills are picked.
   maxPicks: 3,
   // Drafts shorter than this are not scored. A short follow-up such as "is it done?"
   // means nothing without the conversation around it, so it gets no pick.

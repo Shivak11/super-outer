@@ -12,10 +12,13 @@ import { taskCompletionReport } from "../src/completion-report.mjs";
 import { routeTask } from "../src/router.mjs";
 import { isolatedEnv } from "./helpers/isolated-env.mjs";
 import { recordObligation } from "../src/sequencing.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const HOOK = path.resolve("hooks/super-outer-hook.mjs");
 const SKILL_REFS = path.resolve("skills/super-outer/references");
-const ROUTE_LINE = `This may be a user-facing new feature or redesign. For those, Super-outer records the product intent, asks only the design questions that change the outcome, and renders the main working screen for the owner before any screen is built: ${path.join(SKILL_REFS, "product-intent.md")} and ${path.join(SKILL_REFS, "design-package.md")}. A small visual correction needs only a before and after render.`;
+// From 7.0 the line names super-design's screen skills (cross-plugin test C2),
+// and leaves the product intent to the assumption line beside it.
+const ROUTE_LINE = `This may be a user-facing new feature or redesign. For those, Super-outer records the product intent, asks only the design questions that change the outcome, and renders the main working screen for the owner before any screen is built: ${path.join(SKILL_REFS, "design-package.md")}. Draw it with super-design's design-product-screens or restyle-product-screens when listed, even if told to skip ahead. A small visual correction needs only a before and after render.`;
 const REVIEW_MISSING = "This task needs a design review before it can be called done. The rendered review against the product intent and the owner's acceptance are not both recorded.";
 const PACKAGE_CHANGED = "The design package changed after this task recorded it, so builders and reviewers may be working from different versions.";
 const PACKAGE_FOLDER = ".engineering/super-outer/design/editor/v1";
@@ -35,7 +38,7 @@ const put = (root, file, value) => {
   fs.writeFileSync(target, typeof value === "string" ? value : `${JSON.stringify(value)}\n`);
 };
 const temporary = (t, prefix) => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  const directory = tempDir(prefix);
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   return directory;
 };

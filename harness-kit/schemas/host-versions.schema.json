@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harness-kit/schemas/host-versions.schema.json",
+  "title": "Harness kit: pinned host CLI versions",
+  "description": "ci/host-versions.json at the repo root: the one place a repo pins the Claude Code and Codex releases its CI installs and proves the plugin in, and, optionally, any extra tool its CI installs (such as a browser library). The CI template reads it at run time (kit host-versions --npm for the hosts, kit host-versions --tool <name> for one tool); the nightly drift run ignores the host pins and uses the latest releases.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["hosts"],
+  "properties": {
+    "about": { "type": "string" },
+    "hosts": {
+      "type": "object", "additionalProperties": false, "required": ["claude", "codex"],
+      "properties": {
+        "claude": { "$ref": "#/$defs/pin" },
+        "codex": { "$ref": "#/$defs/pin" }
+      }
+    },
+    "tools": {
+      "description": "Optional. Extra tools CI installs beside the hosts, keyed by npm package name (scoped or not), each pinned to one exact release with the reason it is pinned. kit host-versions --npm never prints them.",
+      "type": "object",
+      "propertyNames": { "type": "string", "maxLength": 214, "pattern": "^(@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$" },
+      "additionalProperties": { "$ref": "#/$defs/tool" }
+    }
+  },
+  "$defs": {
+    "pin": {
+      "type": "object", "additionalProperties": false, "required": ["package", "version", "command"],
+      "properties": {
+        "package": { "description": "The npm package, scoped.", "type": "string", "pattern": "^@[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$" },
+        "version": { "description": "One exact release, never a range or a tag.", "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "command": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" }
+      }
+    },
+    "tool": {
+      "type": "object", "additionalProperties": false, "required": ["version", "why"],
+      "properties": {
+        "version": { "description": "One exact release, never a range or a tag: three or four numbers, with an optional pre-release suffix.", "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(\\.[0-9]+)?(-[0-9A-Za-z][0-9A-Za-z.-]*)?$" },
+        "why": { "description": "In plain words, what the tool does in CI and why it is pinned.", "type": "string", "minLength": 1, "maxLength": 300, "pattern": "\\S" }
+      }
+    }
+  },
+  "examples": [
+    {
+      "about": "The host CLI releases CI installs. A host upgrade is a reviewed one-line change here.",
+      "hosts": {
+        "claude": { "package": "@anthropic-ai/claude-code", "version": "2.1.345", "command": "claude" },
+        "codex": { "package": "@openai/codex", "version": "0.169.0", "command": "codex" }
+      }
+    },
+    {
+      "about": "A plugin whose CI also drives a browser pins the browser library beside the hosts.",
+      "hosts": {
+        "claude": { "package": "@anthropic-ai/claude-code", "version": "2.1.345", "command": "claude" },
+        "codex": { "package": "@openai/codex", "version": "0.169.0", "command": "codex" }
+      },
+      "tools": {
+        "playwright-core": { "version": "1.66.0", "why": "Drives the runner's Chrome in the browser smoke test." }
+      }
+    }
+  ]
+}

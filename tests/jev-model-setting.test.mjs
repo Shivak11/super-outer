@@ -6,12 +6,13 @@ import test from "node:test";
 
 import { MODEL } from "../src/jev/client.mjs";
 import { loadSettings } from "../src/jev/settings.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 // v5.10: the decision model is a setting, so a successor served on the same
 // System One endpoint (such as Microsoft-Decision-1) can replace Jev by name.
 
 const configWith = (lines) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-jev-model-"));
+  const dir = tempDir("super-outer-jev-model-");
   fs.writeFileSync(path.join(dir, "jev.env"), `${lines.join("\n")}\n`, { mode: 0o600 });
   return dir;
 };

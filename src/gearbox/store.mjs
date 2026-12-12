@@ -122,7 +122,6 @@ export function gearboxMode(env = process.env) {
 export function currentHost(env = process.env) {
   const client = String(env.SUPER_OUTER_CLIENT || "").toLowerCase();
   if (client === "codex" || env.CODEX_THREAD_ID) return "codex";
-  if (client === "cursor") return "cursor";
   if (client === "claude" || env.CLAUDECODE || env.CLAUDE_CODE_ENTRYPOINT) return "claude";
   return "unknown";
 }

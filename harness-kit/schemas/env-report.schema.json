@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harness-kit/schemas/env-report.schema.json",
+  "title": "Harness kit: broken-environment report",
+  "description": "What any agent files with `kit report-env` when the harness or the machine, not the product, stopped or weakened its work: a missing file, a dead key, no browser, a tool failing silently. Stored apart from product findings in ~/.local/share/<plugin>/env/reports.jsonl, deduplicated by fingerprint in env/open.json. Never holds a secret value: key names only, and stderr is redacted before it is stored.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "kind", "subject", "detail", "severity", "host", "reporter"],
+  "properties": {
+    "schema": { "const": "harness-kit/env-report@1" },
+    "id": { "description": "Filled by the kit when stored.", "type": "string", "pattern": "^R-[a-z0-9]{6,12}-[a-f0-9]{8}$" },
+    "fingerprint": { "description": "Filled by the kit: E- + 16 hex of sha256(kind|subject|host). Same fingerprint = same problem.", "type": "string", "pattern": "^E-[a-f0-9]{16}$" },
+    "at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?(Z|[+-][0-9]{2}:[0-9]{2})$" },
+    "kind": {
+      "enum": ["missing-file", "missing-binary", "dead-key", "auth", "no-browser", "tool-silent-failure", "tool-crash", "network", "quota", "permission", "disk", "other"]
+    },
+    "subject": {
+      "description": "What is broken: a binary name, a file path, a key NAME (never its value), a tool or service name.",
+      "type": "string", "minLength": 1, "maxLength": 200
+    },
+    "detail": { "description": "One or two plain sentences on what happened.", "type": "string", "minLength": 5, "maxLength": 500 },
+    "severity": { "description": "blocking: the check could not run. degraded: it ran with less (a substitute, fewer seats).", "enum": ["blocking", "degraded"] },
+    "host": { "enum": ["claude", "codex", "ci", "local", "other"] },
+    "reporter": {
+      "type": "object", "additionalProperties": false, "required": ["plugin"],
+      "properties": {
+        "plugin": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+        "skill": { "type": "string", "pattern": "^[a-z0-9][a-z0-9:-]*$" },
+        "check": { "type": "string", "pattern": "^[a-z0-9][a-z0-9:._-]{0,63}$" },
+        "seat": { "type": "string", "maxLength": 80 }
+      }
+    },
+    "project": { "type": "string", "maxLength": 120 },
+    "ledger_line": { "description": "The run this report belongs to, if any.", "type": "string", "pattern": "^L-[a-z0-9]{6,12}-[a-f0-9]{8}$" },
+    "blocks": { "description": "Skills, workflows or checks it stopped.", "type": "array", "uniqueItems": true, "items": { "type": "string", "maxLength": 80 } },
+    "evidence": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "command": { "description": "The command that failed, redacted.", "type": "string", "maxLength": 300 },
+        "exit_code": { "type": ["integer", "null"] },
+        "stderr_head": { "description": "First 400 characters of stderr, redacted.", "type": "string", "maxLength": 400 },
+        "path": { "type": "string", "maxLength": 400 },
+        "http_status": { "type": "integer", "minimum": 100, "maximum": 599 },
+        "silent": { "description": "The tool exited 0 but produced nothing or the wrong thing.", "type": "boolean" }
+      }
+    },
+    "fix": { "description": "Plain next step, if the reporter knows one.", "type": "string", "maxLength": 300 },
+    "status": { "description": "Filled by the kit: open until resolved.", "enum": ["open", "resolved"] }
+  },
+  "examples": [
+    {
+      "schema": "harness-kit/env-report@1",
+      "kind": "missing-binary",
+      "subject": "agent-browser",
+      "detail": "The cabinet seat could not open the page: agent-browser is not on PATH.",
+      "severity": "blocking",
+      "host": "claude",
+      "reporter": { "plugin": "super-outer", "skill": "test-with-a-user-cabinet", "check": "cabinet", "seat": "careless-phone-user" },
+      "blocks": ["test-with-a-user-cabinet"],
+      "evidence": { "command": "agent-browser --session seat-1 open http://localhost:5173", "exit_code": 127, "stderr_head": "zsh: command not found: agent-browser" },
+      "fix": "Install agent-browser, then run the cabinet again."
+    }
+  ]
+}

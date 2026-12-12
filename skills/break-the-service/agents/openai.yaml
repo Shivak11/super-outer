@@ -1,0 +1,6 @@
+interface:
+  display_name: "Break the service"
+  short_description: "Red-team a software service you own to find where it breaks, report-only"
+  default_prompt: "Use $break-the-service to red-team this service against a safe copy and report what breaks."
+policy:
+  allow_implicit_invocation: true

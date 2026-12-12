@@ -5,7 +5,7 @@ bundle_dir="${0:A:h}"
 clear
 print "SUPER-OUTER v__SUPER_OUTER_VERSION__ — ROLL BACK"
 print ""
-print "This restores the Claude Code, Codex and Cursor files from before the latest update."
+print "This restores the Claude Code and Codex files from before the latest update."
 print "It works without a network, from the verified copy the install kept."
 print "The separate OUTER 2.1 and v3 recovery archives will remain available."
 print ""

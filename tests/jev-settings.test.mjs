@@ -7,12 +7,13 @@ import { spawnSync } from "node:child_process";
 import test from "node:test";
 
 import { loadSettings, resolveConfigDir, resolveDataDir } from "../src/jev/settings.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 // Every test here uses its own temporary folders. Once a real key file exists
 // in ~/.config/super-outer, a test that read the default folder would pick up
 // the real key.
 const temporary = (t, prefix) => {
-  const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+  const directory = fs.realpathSync(tempDir(prefix));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   return directory;
 };
@@ -186,7 +187,7 @@ test("loadSettings never throws, whatever the key file path holds", (t) => {
 // From the 5.8.0 review: a named pipe in place of the key file made the hook
 // wait until it was killed.
 test("a key file that is not an ordinary file is ignored without waiting", (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "so-jev-fifo-"));
+  const dir = tempDir("so-jev-fifo-");
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const made = spawnSync("mkfifo", [path.join(dir, "jev.env")]);
   if (made.status !== 0) return t.skip("mkfifo is not available");

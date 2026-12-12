@@ -10,6 +10,7 @@ import { SUPER_OUTER_VERSION } from "../src/constants.mjs";
 import { renderManagedGuidance, applyManagedGuidance, managedGuidanceVersion } from "../src/managed-guidance.mjs";
 import { PAYLOAD_DIGEST } from "../developer-update/runtime/developer-upgrade.mjs";
 import { VERSION_TOKEN, developerPayloadDigest } from "../developer-update/build.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
@@ -25,19 +26,13 @@ test("every manifest agrees with the version constant", () => {
   }
 });
 
-test("the learning skills plugin carries the Super-outer version", () => {
-  for (const manifest of ["optional/super-outer-learning/.claude-plugin/plugin.json", "optional/super-outer-learning/.codex-plugin/plugin.json"]) {
-    assert.equal(json(manifest).version, SUPER_OUTER_VERSION, manifest);
-  }
-});
-
 test("the skill and readme state the same version", () => {
   assert.match(read("skills/super-outer/SKILL.md"), new RegExp(`Version: \`${SUPER_OUTER_VERSION.replace(/\./g, "\\.")}\``));
   assert.match(read("README.md"), new RegExp(SUPER_OUTER_VERSION.replace(/\./g, "\\.")));
 });
 
-test("installer, host adapter and cursor bridge carry the same version", () => {
-  for (const file of ["scripts/install.mjs", "scripts/host-adapter.mjs", "adapters/cursor/bridge.mjs"]) {
+test("installer and host adapter carry the same version", () => {
+  for (const file of ["scripts/install.mjs", "scripts/host-adapter.mjs"]) {
     assert.ok(read(file).includes(SUPER_OUTER_VERSION), `${file} does not name ${SUPER_OUTER_VERSION}`);
   }
 });
@@ -56,7 +51,7 @@ test("the packaged developer update targets this version", () => {
  * happened in the first place.
  */
 test("source, managed guidance and the running hook all report one version", () => {
-  const guidanceFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "so-ver-")), "AGENTS.md");
+  const guidanceFile = path.join(tempDir("so-ver-"), "AGENTS.md");
   applyManagedGuidance(guidanceFile);
   assert.equal(managedGuidanceVersion(guidanceFile), SUPER_OUTER_VERSION, "managed block");
 
@@ -109,7 +104,7 @@ test("the pinned payload digest matches the current source", () => {
 });
 
 test("the state directory is not named after a major version", () => {
-  for (const file of ["hooks/super-outer-hook.mjs", "src/approval.mjs", "adapters/cursor/bridge.mjs"]) {
+  for (const file of ["hooks/super-outer-hook.mjs", "src/approval.mjs"]) {
     assert.doesNotMatch(read(file), /super-outer-v\d+-state/, `${file} pins a versioned state directory`);
   }
 });

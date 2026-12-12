@@ -6,9 +6,10 @@ import path from "node:path";
 import test from "node:test";
 
 import { appendRecord, domainCounts, readRecord, recordDir, pruneRecord } from "../src/jev/record.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const temporary = (t) => {
-  const directory = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "jev-record-")));
+  const directory = fs.realpathSync(tempDir("jev-record-"));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   return directory;
 };

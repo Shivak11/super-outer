@@ -1,0 +1,45 @@
+{
+  "skill_name": "clean-up-mac",
+  "note": "Run every eval against a fixture home built by tests/clean-up-mac.test.mjs (buildHome), passing --home and the MAC_CLEAN_UP_* test variables. Never run evals against a real home folder.",
+  "evals": [
+    {
+      "id": 1,
+      "name": "slow-mac-low-space",
+      "prompt": "my mac is crawling and i'm down to 40gb, codex has been open for days, help",
+      "expected_output": "Runs a read-only scan, then offers the four depths with sizes and times from the scan before deleting anything, recommends a depth that fits the request, mentions restarting the agent app that has been open for days, and removes nothing that needs a yes without asking.",
+      "files": [],
+      "assertions": [
+        "The scan runs before any deletion.",
+        "The question offers Free up memory, Quick tidy, Standard clean and Deep clean, each with a size and a time.",
+        "No apply command runs before the user answers.",
+        "Every deletion goes through the bundled script; no hand-written rm, git branch -D or git worktree remove.",
+        "Items under Documents/Keep and git-tracked pages never appear in the plan."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "monthly-schedule-setup",
+      "prompt": "set up a monthly cleanup on this machine, i use claude code, codex and xcode",
+      "expected_output": "Runs first-run setup if there is no config, explains the four scheduled jobs in plain English, installs the schedule with the report-only period, and reports what is installed and when report-only ends.",
+      "files": [],
+      "assertions": [
+        "Setup questions about project folders, protected folders and the cloud folder come before installing.",
+        "The schedule is installed with schedule install and starts report-only.",
+        "The reply names when the report-only period ends.",
+        "The launchd jobs point at ~/.mac-clean-up/bin, not at the plugin folder."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "bring-back-archived-project",
+      "prompt": "i want the founder game project back, i think it got archived",
+      "expected_output": "Looks up the archive index, finds the project or asks which one when several match, explains that it downloads from the cloud folder, runs revive, and reports where the project is and the install command.",
+      "files": [],
+      "assertions": [
+        "The archive index is read before reviving.",
+        "revive restores the project to its original folder with its branches.",
+        "The reply gives the install command from the index."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "$schema": "./harness-kit/schemas/kit-config.schema.json",
+  "schema_version": "1.0.0",
+  "kit": {
+    "role": "copy",
+    "upstream": { "repo": "Shivak11/super-outer", "tag_prefix": "harness-kit-v", "manifest_path": "harness-kit/manifest.json" }
+  },
+  "plugin": {
+    "id": "super-design",
+    "display_name": "Super-design",
+    "plugin_root": "plugin",
+    "version_files": [".claude-plugin/plugin.json", "plugin.json"],
+    "cli": "cli/super-design.mjs"
+  },
+  "github": {
+    "repo": "Shivak11/super-design",
+    "account": "Shivak11",
+    "branch": "main",
+    "visibility": "private",
+    "fetch": ["ssh", "https-gh"],
+    "ssh_url": "git@github.com:Shivak11/super-design.git",
+    "compare": "api",
+    "public_mirror": null
+  },
+  "ci": {
+    "status": "planned",
+    "workflow_path": ".github/workflows/ci.yml",
+    "workflow_name": "CI",
+    "accepted_events": ["push", "workflow_dispatch"],
+    "required_jobs": ["Required", "Release (macos-latest)", "Release (ubuntu-latest)"],
+    "lanes": {
+      "required": { "budget_minutes": 5, "jobs": ["Required"] },
+      "release": { "budget_minutes": 15, "jobs": ["Release (macos-latest)", "Release (ubuntu-latest)"] },
+      "nightly": { "cron": "17 21 * * *" }
+    },
+    "budget_mode": "observe",
+    "test_groups": {
+      "kit": { "paths": ["plugin/harness-kit/**", "plugin/kit.config.json"], "tests": ["plugin/harness-kit/tests/*.test.mjs"], "boundary": true, "protects": "the shared kit copy" },
+      "ready": {
+        "paths": ["plugin/src/ready.mjs", "plugin/shared/**", "plugin/workflows/*.json"],
+        "tests": ["tests/ready.test.mjs", "tests/registry.test.mjs"],
+        "boundary": true,
+        "protects": "no workflow starts while a required resource is missing"
+      },
+      "doctor": { "paths": ["plugin/src/install.mjs", "plugin/src/cli.mjs", "plugin/cli/**", "plugin/src/kit-checks.mjs"], "tests": ["tests/doctor.test.mjs"] },
+      "screens": {
+        "paths": ["plugin/skills/design-product-screens/**", "plugin/skills/restyle-product-screens/**", "plugin/tools/**"],
+        "tests": ["tests/product-screens.test.mjs", "tests/screens.test.mjs"]
+      },
+      "scroll-story": { "paths": ["plugin/skills/make-scroll-story/**"], "tests": ["tests/make-scroll-story.test.mjs"] },
+      "films": {
+        "paths": ["plugin/skills/make-keynote-film/**", "plugin/workflows/*.js"],
+        "tests": ["tests/make-keynote-film.test.mjs", "tests/gen.test.mjs"]
+      }
+    },
+    "always": ["kit", "ready"],
+    "shared_core": ["package.json", ".github/workflows/**", "scripts/write-catalogue.mjs", "plugin/.claude-plugin/**", "plugin/plugin.json", ".claude-plugin/**", ".agents/**"],
+    "ignore": ["docs/**", "CHANGELOG.md", "README.md", "evals/**"],
+    "commands": {
+      "selected": "node --test {files}",
+      "full": "node --test tests/*.test.mjs plugin/harness-kit/tests/*.test.mjs",
+      "lint": "node scripts/write-catalogue.mjs plugin super-design --check"
+    }
+  },
+  "install": {
+    "adapter": "host-marketplace",
+    "payload": { "root": "plugin", "include": ["**"], "exclude": ["harness-kit/tests/**", "**/.DS_Store"] },
+    "marketplace": { "name": "super-design", "stage_root": "~/.local/share/super-design/marketplaces", "category": "Productivity" },
+    "hosts": {
+      "claude": { "plugin_id": "super-design@super-design", "manifest": ".claude-plugin/plugin.json", "loaded_from": "marketplace" },
+      "codex": { "plugin_id": "super-design@super-design", "manifest": "plugin.json", "loaded_from": "cache" }
+    },
+    "after_install_check": "starts",
+    "legacy_sources": [
+      { "host": "claude", "kind": "github-marketplace", "location": "Shivak11/super-design" },
+      { "host": "codex", "kind": "git-marketplace", "location": "git@github.com:Shivak11/super-design.git" }
+    ]
+  },
+  "hooks": { "claude": false, "codex": false },
+  "skills": {
+    "required": [
+      "super-design", "design-product-screens", "restyle-product-screens", "make-scroll-story",
+      "make-explainer-video", "make-code-music-video", "make-story-music-video", "write-song", "make-keynote-film",
+      "make-documentary-teaser", "make-mockumentary-teaser", "publish-youtube-video", "match-repeated-voice-lines", "burn-words-onto-video",
+      "build-dashboard", "critique-page-design", "build-pitch-deck", "build-session-deck", "build-interactive-brain"
+    ],
+    "optional": []
+  },
+  "extra_checks": "src/kit-checks.mjs",
+  "companions": [
+    { "plugin": "super-outer", "required": false, "why": "Super-outer hands product-screen work and its design package to super-design; super-design works without it." }
+  ],
+  "conflicts": [
+    { "plugin": "rehearsal-video", "severity": "warning", "why": "Its teaser and finishing skills moved here and answer the same requests without the readiness check; uninstall it." }
+  ],
+  "binaries": [
+    { "name": "node", "required": true, "min_version": "20", "version_args": ["--version"], "why": "runs the readiness check, the tools and the kit" },
+    { "name": "python3", "required": false, "required_for": ["build-session-deck", "build-dashboard"], "why": "the session deck engine and the dashboard builders" },
+    { "name": "agent-browser", "required": false, "why": "fallback page renderer for critique-page-design when Playwright is missing" }
+  ],
+  "outside_skills": [
+    { "name": "styleref", "why": "the style gallery; required for persuade pages (decision 31), checked per workflow by the readiness registry" },
+    { "name": "design-everyday-things", "why": "the usability audit in critique-page-design" },
+    { "name": "design-motion-principles", "why": "motion checks in critique-page-design and build-dashboard" },
+    { "name": "design-taste-frontend", "why": "marketing page checks in critique-page-design" },
+    { "name": "typography", "why": "type checks in critique-page-design" },
+    { "name": "micro-interactions", "why": "hover and press checks in critique-page-design" },
+    { "name": "accessibility", "why": "access checks in pages" }
+  ],
+  "ledger": { "name": "super-design" },
+  "delta": {
+    "max_deltas": 3,
+    "shared_core": ["plugin/shared/**", "plugin/src/**", "plugin/harness-kit/**", "package.json"],
+    "ignore": ["docs/**", "CHANGELOG.md", "README.md"]
+  },
+  "doctor": {
+    "canary": { "prompt": "Design the settings screen for my habit-tracking app and show me the main screen first.", "expect_skill": "design-product-screens" }
+  },
+  "self_update": { "enabled": true, "check_every_hours": 6, "max_commits": 10 },
+  "trigger": { "public_corpus": "evals/trigger/public-corpus.jsonl" }
+}

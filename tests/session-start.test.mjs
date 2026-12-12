@@ -7,6 +7,7 @@ import path from "node:path";
 
 import { sessionStartLine, STALE_DAYS, TOOL_CHECK_REFERENCE, TOOL_CHECK_STALE_DAYS } from "../src/session-start.mjs";
 import { isolatedEnv } from "./helpers/isolated-env.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const HOOK = path.resolve("hooks/super-outer-hook.mjs");
 const LEDGER = ".engineering/super-outer/ledger.json";
@@ -16,7 +17,7 @@ const NOW = new Date("2026-10-22T09:00:00Z");
 const TOOL_CHECK = ".engineering/super-outer/tool-check.json";
 
 const repo = ({ ledger, metrics, manifest = false, toolCheck } = {}) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "so-start-"));
+  const root = tempDir("so-start-");
   fs.mkdirSync(path.join(root, ".git"));
   fs.mkdirSync(path.join(root, ".engineering/super-outer"), { recursive: true });
   if (ledger) fs.writeFileSync(path.join(root, LEDGER), JSON.stringify(ledger));
@@ -57,7 +58,7 @@ test("a broken ledger or metrics file gives no line and no error", () => {
 
 const runHook = (event, root, payload = {}) => spawnSync(process.execPath, [HOOK, event], {
   input: JSON.stringify({ hook_event_name: event, cwd: root, session_id: "s1", ...payload }),
-  env: isolatedEnv({ SUPER_OUTER_STATE_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "so-state-")) }),
+  env: isolatedEnv({ SUPER_OUTER_STATE_DIR: tempDir("so-state-") }),
   encoding: "utf8",
 });
 

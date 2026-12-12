@@ -1,27 +1,59 @@
 name: CI
 
+# Three lanes, from the harness kit's lean-CI template (harness-kit/templates/ci.yml,
+# DESIGN.md section 10). The 7.0 overhaul set them up; docs/testing/test-files-7.0.md
+# lists what moved.
+#   Required  every push, pull request and manual run: the kit copy, the source
+#             checks and the tests for the changed area (kit ci-plan) with the
+#             boundary tests, in three shards side by side. Budget 5 minutes.
+#   Release   the default branch, tags, or a manual run with lane "release",
+#             which is how a branch is proved before it is installed: the full
+#             suite on macOS and Ubuntu in three shards each, the one bundle,
+#             and the proof that the hooks run in real Claude Code and Codex on
+#             both systems. Budget 15 minutes. Install requires Required and
+#             Release (kit.config.json ci.required_jobs).
+#   Nightly   not required: the latest host releases, the full suite on the
+#             newest Node, the keyed host proof, and the mutation and
+#             answer-key proof of the suite (scripts/mutation.mjs).
+# Each lane writes "<Lane> lane: 3m12s of 5m" to its job summary.
+
 on:
   push:
   pull_request:
-  # Weekly: prove the latest host releases, so a host change is seen before it bites.
-  schedule:
-    - cron: "23 3 * * 1"
   workflow_dispatch:
+    inputs:
+      lane:
+        description: "Lane to run besides Required"
+        type: choice
+        options: [release, nightly]
+        default: release
+  schedule:
+    - cron: "23 21 * * *"
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   SUPER_OUTER_CI_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+  KIT: harness-kit/bin/kit.mjs
+  KIT_CONFIG: kit.config.json
 
 jobs:
-  quality:
-    name: Quality (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+  # The tests for what changed, chosen from the diff by the kit (kit.config.json
+  # ci.test_groups), plus every boundary group, split into three shards.
+  required:
+    name: Required (${{ matrix.shard }}/3)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        shard: [1, 2, 3]
     steps:
       - name: Check out the exact candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,15 +71,32 @@ jobs:
       - name: Confirm the exact candidate
         run: node scripts/verify-ci-head.mjs
 
-      - name: Verify source, tests, package, and isolated staging
-        run: npm run verify
+      - name: Check the harness kit copy against its manifest
+        run: node "$KIT" check-copy --config "$KIT_CONFIG"
+
+      - name: Source checks and the tests for the changed area, this shard
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SUPER_OUTER_TEST_SHARD: ${{ matrix.shard }}/3
+        run: node "$KIT" ci-plan --config "$KIT_CONFIG" --base "$BASE_SHA" --head "$HEAD_SHA" --run required
 
       - name: Check patch formatting
         run: git diff --check
 
-  node-24:
-    name: Node.js 24
-    runs-on: ubuntu-latest
+  # The full suite on both systems, three shards each. Shard 1 also builds the
+  # package twice and stages it in a throwaway home.
+  release:
+    name: Release (${{ matrix.os }}, ${{ matrix.shard }}/3)
+    if: >-
+      (github.event_name == 'push' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/'))) || (github.event_name == 'workflow_dispatch' && inputs.lane == 'release')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+        shard: [1, 2, 3]
     steps:
       - name: Check out the exact candidate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,23 +105,34 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Use Node.js 24
+      - name: Use Node.js 22
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          node-version: 24
+          node-version: 22
           package-manager-cache: false
 
       - name: Confirm the exact candidate
         run: node scripts/verify-ci-head.mjs
 
-      - name: Verify the supported runtime
-        run: npm run verify
+      - name: Check the harness kit copy against its manifest
+        run: node "$KIT" check-copy --config "$KIT_CONFIG"
+
+      - name: Verify source, tests, package, and isolated staging, this shard
+        env:
+          SUPER_OUTER_TEST_SHARD: ${{ matrix.shard }}/3
+        run: node "$KIT" ci-plan --config "$KIT_CONFIG" --run release
+
+      - name: Check patch formatting
+        run: git diff --check
 
   # The developer-update bundle is built once, at the exact commit, and uploaded
   # with its manifest: commit, payload digest and sha256. The host jobs and the
   # GitHub installer all use this one artifact. Nothing installs from a rebuild.
   bundle:
     name: Bundle
+    if: >-
+      (github.event_name == 'push' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/'))) || (github.event_name == 'workflow_dispatch' && inputs.lane == 'release')
+      || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.lane == 'nightly')
     runs-on: ubuntu-latest
     # The id and sha256 GitHub gave the uploaded artifact. Several artifacts can
     # share a name after a re-run, so everything downstream names this one by id.
@@ -130,11 +190,14 @@ jobs:
             echo "Artifact sha256: $ARTIFACT_DIGEST"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # Installs the bundle into real Claude Code and Codex in throwaway homes and
-  # proves the hooks run. No secrets, no model spend. Required, on both systems.
+  # Installs the one bundle into real Claude Code and Codex in throwaway homes
+  # and proves the hooks run. No secrets, no model spend. Part of the release
+  # lane on both systems, so no commit is installed without this proof.
   hosts:
     name: Hosts (${{ matrix.os }})
     needs: bundle
+    if: >-
+      (github.event_name == 'push' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/'))) || (github.event_name == 'workflow_dispatch' && inputs.lane == 'release')
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -197,13 +260,13 @@ jobs:
           if-no-files-found: warn
 
   # Whether host keys exist, decided without running any repository code and
-  # only in a trusted context: a push or a manual run in this repository, on
-  # the default branch or a tag. A branch under work never opens this gate, so
+  # only in a trusted context: a push, a manual run or the nightly run in this
+  # repository, on the default branch or a tag. A branch under work never opens this gate, so
   # its code is never handed model credentials; its checks stay keyless.
   # Never a request from a fork. Without keys the keyed job is skipped.
   keyed-gate:
     name: Keyed lane gate
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.repository == 'Shivak11/super-outer' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/'))
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.repository == 'Shivak11/super-outer' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/'))
     runs-on: ubuntu-latest
     outputs:
       present: ${{ steps.keys.outputs.present }}
@@ -266,12 +329,12 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.SUPER_OUTER_CI_OPENAI_API_KEY }}
         run: node scripts/ci-hosts.mjs --bundle dist/bundle --pinned --keyed --json host-proof-keyed.json
 
-  # Weekly and not required: the same proof against the latest host releases.
+  # Nightly and not required: the same proof against the latest host releases.
   # A failure here means a host changed; it never blocks a branch.
   hosts-drift:
-    name: Host drift (latest releases, not required)
+    name: Nightly (host drift, latest releases)
     needs: bundle
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.lane == 'nightly')
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -305,3 +368,80 @@ jobs:
 
       - name: Prove the hooks run in the latest hosts and report drift
         run: node scripts/ci-hosts.mjs --bundle dist/bundle --json host-drift.json
+
+  # Nightly and not required: the full suite on the newest Node the package
+  # supports. A failure here means a runtime change; it never blocks a branch.
+  nightly-node:
+    name: Nightly (Node.js 24)
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.lane == 'nightly')
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    steps:
+      - name: Check out the exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Use Node.js 24
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Confirm the exact candidate
+        run: node scripts/verify-ci-head.mjs
+
+      - name: The nightly lane's command (kit.config.json ci.lanes.nightly)
+        run: node "$KIT" ci-plan --config "$KIT_CONFIG" --run nightly
+
+  # Nightly and not required: the proof that the suite still protects what it
+  # did (plan section 9 step 3). Super-outer's own recorded misses are put back
+  # one at a time and each must be caught; then sampled mutants of the key
+  # modules run against the tests that execute them, and the kills are compared
+  # with the floor the 7.0 overhaul recorded (ci/mutation-floor.json).
+  nightly-mutation:
+    name: Nightly (mutation and answer keys)
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.lane == 'nightly')
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 180
+    steps:
+      - name: Check out the exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Use Node.js 22
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Confirm the exact candidate
+        run: node scripts/verify-ci-head.mjs
+
+      - name: Put back each recorded miss; every one must be caught
+        run: node scripts/mutation.mjs keys --label nightly --jobs 3 --out "$RUNNER_TEMP/answer-keys"
+
+      - name: Mutants of the key modules, against the recorded floor
+        # GitHub's default shell is bash -e without pipefail: without it the step
+        # would take tee's exit status and stay green when compare does not hold.
+        run: |
+          set -o pipefail
+          node scripts/mutation.mjs run --label nightly --workers 3 --jobs 3 --minutes 120 --out "$RUNNER_TEMP/mutation"
+          node scripts/mutation.mjs compare ci/mutation-floor.json "$RUNNER_TEMP/mutation/summary.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report
+          path: |
+            ${{ runner.temp }}/answer-keys/keys-summary.json
+            ${{ runner.temp }}/mutation/summary.json
+          if-no-files-found: warn

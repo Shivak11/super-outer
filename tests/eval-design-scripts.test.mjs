@@ -14,11 +14,12 @@ import { main as passRateMain, passRates } from "../skills/eval-design/scripts/p
 import { main as sampleMain, maskSample } from "../skills/eval-design/scripts/sample-traces.mjs";
 import { main as scoreMain, scoreId } from "../skills/eval-design/scripts/score-traces.mjs";
 import { splitRows } from "../skills/eval-design/scripts/split-sets.mjs";
+import { tempDir as cleanedTempDir } from "./helpers/temp-dir.mjs";
 
 // 6.10.0: the eval-design scripts. Every Langfuse call goes to a fake CLI,
 // every profile lives in a temporary home folder, and no test reaches the
 // network or the real ~/.config.
-const tempDir = (label) => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `eval-design-${label}-`)));
+const tempDir = (label) => fs.realpathSync(cleanedTempDir(`eval-design-${label}-`));
 const write = (file, rows) => { fs.writeFileSync(file, rows.map((row) => JSON.stringify(row)).join("\n")); return file; };
 
 const call = async (main, argv, deps = {}) => {

@@ -404,6 +404,62 @@ const repoCommand = async (action, parsed, cwd, ciEvidenceResolver) => {
   throw new Error(`Unknown repo command: ${action || "missing"}`);
 };
 
+// Capital letters and digits a person cannot misread, 32 of them, so a random byte picks one evenly.
+const PHRASE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const APPROVE_SAY = "Show the owner one short plain confirmation of this step: what changes, the repository and branch, where it goes, who could be affected, how it is checked and how it is undone. End that reply with the phrase alone on its own line, exactly as printed: capitals, with no backticks, quotes or bold. The owner types it back as the whole of the next message. It lets this one action run once, within 15 minutes, in this session and on this branch.";
+
+/**
+ * `task approve` (SO-OWN-1): records an extremely critical step's exact scope
+ * (action, destination, environment, paths) as a CRITICAL task record, and
+ * prints the approval phrase line to end the confirmation with. The record
+ * keeps no phrase; the hook binds it, as hashes, when the reply holds it on a
+ * line of its own. With --id of an open task, that task's scope is widened.
+ */
+const approveStep = (root, parsed) => {
+  const text = (name) => {
+    const value = parsed.get(name);
+    return typeof value === "string" ? value.trim() : "";
+  };
+  const action = text("action");
+  const environment = text("environment");
+  const destinations = parsed.list("destination", parsed.list("destinations"));
+  if (!action || !environment || !destinations.length) {
+    throw new Error("task approve needs --action <what it does>, --destination <where> and --environment <which>, for example: task approve --action deploy --destination production --environment production");
+  }
+  const paths = parsed.list("paths", ["."]);
+  const id = parsed.has("id") ? safeTaskId(parsed.get("id")) : `approve-${Date.now().toString(36)}`;
+  const files = taskFiles(root, id);
+  const unique = (values) => [...new Set(values)];
+  let record;
+  if (fs.existsSync(files.durable)) {
+    const existing = JSON.parse(fs.readFileSync(files.durable, "utf8"));
+    if (TERMINAL_TASK_STATUSES.has(existing.status)) throw new Error(`Task is terminal: ${existing.status}. Approve the step without --id to record it as its own task.`);
+    record = {
+      ...existing, status: "AWAITING_APPROVAL", mode: "CRITICAL",
+      allowed_actions: unique([...(existing.allowed_actions ?? []), action]),
+      allowed_paths: unique([...(existing.allowed_paths ?? []), ...paths]),
+      allowed_destinations: unique([...(existing.allowed_destinations ?? []).filter((value) => value !== "none"), ...destinations]),
+      environment,
+    };
+  } else {
+    const evidence = collectGitEvidence({ cwd: root, baseRef: parsed.get("base") });
+    record = {
+      schema_version: "1.0.0", task_id: id, status: "AWAITING_APPROVAL",
+      repository: root, branch: evidence.branch, base: `${evidence.base_ref}@${evidence.details.baseSha}`, mode: "CRITICAL",
+      selected_modules: parsed.list("modules", ["delivery-release"]), allowed_actions: [action],
+      allowed_paths: paths, allowed_destinations: destinations,
+      plan: "none", environment, excluded_actions: ["all-other-mutations"],
+      created_at: new Date().toISOString(), attempt_limit: 4, minute_budget: 60, attempts: [],
+    };
+  }
+  const validation = validateTaskRecord(record);
+  if (!validation.valid) throw new Error(`Invalid task: ${validation.errors.join(", ")}`);
+  atomicJson(files.durable, record);
+  atomicJson(files.current, record);
+  const token = Array.from(crypto.randomBytes(8), (byte) => PHRASE_ALPHABET[byte % PHRASE_ALPHABET.length]).join("");
+  return { recorded: true, files, task: record, phrase: `APPROVE SUPER-OUTER ${token}`, say: APPROVE_SAY };
+};
+
 const taskCommand = async (action, parsed, cwd, ciEvidenceResolver) => {
   const root = repositoryRoot(cwd, parsed.get("root"));
   const completionInput = () => {
@@ -466,6 +522,7 @@ const taskCommand = async (action, parsed, cwd, ciEvidenceResolver) => {
     atomicJson(files.current, record);
     return { created: true, files, task: record };
   }
+  if (action === "approve") return approveStep(root, parsed);
   const id = safeTaskId(parsed.get("id"));
   const files = taskFiles(root, id);
   if (!fs.existsSync(files.durable)) throw new Error(`Task does not exist: ${id}`);
@@ -949,14 +1006,29 @@ const ledgerCommand = async (action, parsed, cwd) => {
   return { ledger: sequencing.LEDGER_PATH, metrics_file: metricsFile ?? null, measured_at: metrics?.measured_at ?? null, ...result };
 };
 
+/** Commands Super-outer hands to the harness kit unchanged (harness-kit/DESIGN.md §12, §14.4 step 7.5). */
+export const KIT_COMMANDS = Object.freeze(new Set(["doctor", "self-update", "ledger", "delta", "report-env", "trigger-test", "check-copy"]));
+/** `ledger` subcommands that are the kit's review ledger; `ledger check` and anything else stay Super-outer's deferral ledger. */
+export const KIT_LEDGER_SUBCOMMANDS = Object.freeze(new Set(["append", "list", "summary", "ci", "--help", "-h"]));
+
+/** Runs `harness-kit/bin/kit.mjs <argv>` in-process with this repository's kit.config.json. */
+export const kitCommand = async (argv, { cwd = process.cwd(), env = process.env, stdin = process.stdin, stdout = process.stdout, stderr = process.stderr } = {}) => {
+  const { main } = await import(pathToFileURL(path.join(SOURCE_ROOT, "harness-kit", "bin", "kit.mjs")));
+  await import(pathToFileURL(path.join(SOURCE_ROOT, "src", "kit-install-adapter.mjs")));
+  const [command, ...rest] = argv;
+  // The kit reads stdin only for the commands that take JSON input (ledger, delta, report-env).
+  // --config goes last: the kit reads a subcommand (ledger list, self-update schedule) right after the command.
+  const config = rest.includes("--config") ? [] : ["--config", path.join(SOURCE_ROOT, "kit.config.json")];
+  return main([command, ...rest, ...config], { env, cwd, stdout, stderr, stdin });
+};
+
 export const runCli = async (argv = [], { cwd = process.cwd(), stdin = process.stdin, stdout = process.stdout, stderr = process.stderr, env = process.env, ciEvidenceResolver = verifyGitHubActionsEvidence } = {}) => {
-  // From 6.8: whether the hooks would run on this machine, in plain English.
-  if (argv[0] === "doctor") {
-    const { doctorCommand } = await import("./doctor.mjs");
-    return doctorCommand(argv.slice(1), { cwd, env, stdout, stderr });
-  }
-  // From 6.8 an install comes from a GitHub branch whose checks passed.
-  if (argv[0] === "install" && (argv.includes("--ref") || argv.includes("--from-bundle"))) {
+  // From 7.0 the doctor, install --ref and the review tools are the harness kit's (harness-kit/, kit.config.json),
+  // with Super-outer's own hook checks added by src/kit-checks.mjs. `ledger check` stays Super-outer's deferral ledger.
+  if (KIT_COMMANDS.has(argv[0]) && !(argv[0] === "ledger" && !KIT_LEDGER_SUBCOMMANDS.has(argv[1]))) return kitCommand(argv, { cwd, env, stdin, stdout, stderr });
+  if (argv[0] === "install" && argv.includes("--ref") && !argv.includes("--from-bundle")) return kitCommand(argv, { cwd, env, stdin, stdout, stderr });
+  // An install from a downloaded bundle stays on Super-outer's own installer.
+  if (argv[0] === "install" && argv.includes("--from-bundle")) {
     const { installFromGitHubCommand } = await import(pathToFileURL(path.join(SOURCE_ROOT, "scripts", "install-from-github.mjs")));
     return installFromGitHubCommand(argv.slice(1), { stdout, stderr, env, cwd });
   }
@@ -968,6 +1040,16 @@ export const runCli = async (argv = [], { cwd = process.cwd(), stdin = process.s
     if (argv[0] === "consult") return gearbox.consultCommand(argv.slice(1), context);
     return gearbox.gearboxCommand(argv.slice(1), context);
   }
+  // From 7.0: breaker and cabinet runs, on Claude or Codex, with delta mode and the review ledger.
+  if (argv[0] === "review") {
+    const { reviewCommand } = await import("./review-runs.mjs");
+    return reviewCommand(argv.slice(1), { cwd, env, stdin, stdout, stderr });
+  }
+  // From 7.0: the repository files, the approach stage's test obligations, the verification stamp and the release check.
+  if (["repo-files", "approach", "stamp", "release"].includes(argv[0])) {
+    const { practiceCommand } = await import("./practice-commands.mjs");
+    return practiceCommand(argv, { cwd, env, stdin, stdout, stderr });
+  }
   if (argv[0] === "jev" && argv[1] === "ask") return jevAskCommand(argv.slice(2), { cwd, stdin, stdout });
   if (argv[0] === "tool-check" && argv[1] === "trim") return toolCheckTrimCommand(argv.slice(2), { stdin, stdout, stderr });
   if (argv[0] === "tool-check") return toolCheckCommand(argv.slice(1), { cwd, stdin, stdout, stderr });
@@ -977,6 +1059,7 @@ export const runCli = async (argv = [], { cwd = process.cwd(), stdin = process.s
     let result;
     if (["install", "upgrade", "verify", "rollback"].includes(command)) result = await installCommand(command, parsed);
     else if (command === "route") result = await routeCommand(parsed, cwd, stdin);
+    else if (command === "ladder") result = await (await import("./review-ladder-command.mjs")).ladderCommand(parsed, cwd);
     else if (command === "profile") result = await profileCommand(action, parsed, cwd);
     else if (command === "repo") result = await repoCommand(action, parsed, cwd, ciEvidenceResolver);
     else if (command === "task") result = await taskCommand(action, parsed, cwd, ciEvidenceResolver);
@@ -987,7 +1070,7 @@ export const runCli = async (argv = [], { cwd = process.cwd(), stdin = process.s
     else if (command === "lessons") result = await lessonsCommand(action, parsed.positionals[2], cwd);
     else if (command === "evals") result = await evalsCommand(action, parsed, stdin);
     else if (command === "help" || !command) {
-      stdout.write("Super-outer commands: doctor [--live] [--json], test -- <test command>, consult --stdin|--input <file>, gearbox status|mode [auto|consult|solo|off], install --ref <branch-or-tag>, route --input <file>|--stdin, install --home <directory>, upgrade, verify, rollback, profile create|refresh|validate, repo enable|verify|disable, task create|validate|attempt|completion|design|close, package build|verify, jev status|domains|ask --kind <slug> --options <a,b> (request on stdin), inventory [directory], ledger check [--metrics <file>], lessons check [directory], evals candidates [--text], evals add --stdin, evals mark <id> <drafted|dismissed> [case-name], tool-check run [directory] [--need <words>] [--publisher <owner>] [--write] [--json], tool-check versions [directory] [--json], tool-check shown (the block the owner was shown, as JSON on stdin), tool-check answer --row <label> [--expect <accepted|declined|later>] (the owner's reply on stdin), tool-check trim <skills-search|skills-audit|mcp-registry|npm|pypi> (response on stdin), tool-check --help\n");
+      stdout.write("Super-outer commands: doctor [--starts|--live] [--json] [--hosts claude,codex] [--no-self-update] [--offline], self-update, ledger, delta, report-env, trigger-test, check-copy (the harness kit; each with --help), test -- <test command>, consult --stdin|--input <file>, gearbox status|mode [auto|consult|solo|off], review plan|run|record|escaped|ledger|grade (breaker and cabinet runs, and grading them on the answer keys; review --help), ladder [--request <words>] [--base <ref>] [--head <ref>] (the review tier of a change; ladder --help), repo-files status|draft|triggers [directory], approach check [directory] --request <text>|--stdin, stamp [directory] [--trailer], release check [directory] (each with --help), install --ref <branch-or-tag>, route --input <file>|--stdin, install --home <directory>, upgrade, verify, rollback, profile create|refresh|validate, repo enable|verify|disable, task create|validate|attempt|completion|design|close, task approve --action <what it does> --destination <where> --environment <which> (records an extremely critical step and prints the approval phrase line), package build|verify, jev status|domains|ask --kind <slug> --options <a,b> (request on stdin), inventory [directory], ledger check [--metrics <file>], lessons check [directory], evals candidates [--text], evals add --stdin, evals mark <id> <drafted|dismissed> [case-name], tool-check run [directory] [--need <words>] [--publisher <owner>] [--write] [--json], tool-check versions [directory] [--json], tool-check shown (the block the owner was shown, as JSON on stdin), tool-check answer --row <label> [--expect <accepted|declined|later>] (the owner's reply on stdin), tool-check trim <skills-search|skills-audit|mcp-registry|npm|pypi> (response on stdin), tool-check --help\n");
       return 0;
     } else throw new Error(`Unknown command: ${command}`);
     stdout.write(`${JSON.stringify(result, null, 2)}\n`);

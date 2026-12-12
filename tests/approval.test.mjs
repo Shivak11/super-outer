@@ -9,9 +9,10 @@ import {
   APPROVAL_TTL_MS, approvalAllows, confirmApproval, consumeApproval,
   approvalStatePath, inspectApproval, issueApproval, recordUserTurn
 } from "../src/approval.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const fixture = () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-approval-"));
+  const root = tempDir("super-outer-approval-");
   const repository = path.join(root, "repo");
   const stateDir = path.join(root, "state");
   fs.mkdirSync(path.join(repository, "src"), { recursive: true });
@@ -145,7 +146,7 @@ test("the next host turn can confirm without a numeric turn index and branch dri
 
   const fourth = fixture();
   issueApproval({ scope: fourth.scope, stateDir: fourth.stateDir, token: "REPO1234" });
-  const otherRepository = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-other-repo-"));
+  const otherRepository = tempDir("super-outer-other-repo-");
   const movedScope = { ...fourth.scope, repository: otherRepository, task: "another-task" };
   assert.equal(recordUserTurn({ message: "Continue somewhere else", scope: movedScope, stateDir: fourth.stateDir }).status, "INVALIDATED");
   assert.equal(inspectApproval({ scope: fourth.scope, stateDir: fourth.stateDir }).status, "INVALIDATED");

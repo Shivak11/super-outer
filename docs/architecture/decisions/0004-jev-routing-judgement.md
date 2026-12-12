@@ -2,7 +2,7 @@
 
 Status: accepted
 Date: 2026-10-07
-Decider and approval evidence: Shiva Kakkar, the owner, on 7 October 2026. The owner decided that Jev becomes part of Super-outer through OpenRouter, that people bring their own key, that Jev is not limited to listed folders and that Super-outer Experimental retires. The owner then answered four open questions in the design note: only a key placed for Super-outer switches Jev on; a private record of readings and the first 120 typed characters is kept on the owner's computer for 30 days; four candidate domains are counted; the engineering approach stage moves into Super-outer.
+Decider and approval evidence: the owner, on 7 October 2026. The owner decided that Jev becomes part of Super-outer through OpenRouter, that people bring their own key, that Jev is not limited to listed folders and that Super-outer Experimental retires. The owner then answered four open questions in the design note: only a key placed for Super-outer switches Jev on; a private record of readings and the first 120 typed characters is kept on the owner's computer for 30 days; four candidate domains are counted; the engineering approach stage moves into Super-outer.
 Related records: the internal design note and coding-agent record are not part of the public tree; this decision amends the "no outbound call" reading of `AGENTS.md` and the research rule in `skills/super-outer/SKILL.md`.
 
 ## Context and decision drivers

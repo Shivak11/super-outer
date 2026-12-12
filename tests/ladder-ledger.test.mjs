@@ -5,8 +5,9 @@ import os from "node:os";
 import path from "node:path";
 
 import { LEDGER_PATH, checkLedger, parseMetrics, readLedger, recordDeferrals, validateMeasuredWhen } from "../src/sequencing.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
-const root = () => fs.mkdtempSync(path.join(os.tmpdir(), "so-ladder-"));
+const root = () => tempDir("so-ladder-");
 const step = (ladder, threshold) => ({ metric: "daily_users", comparison: ">=", threshold, ladder });
 
 test("a ladder stage on a measured trigger is recorded and kept", () => {

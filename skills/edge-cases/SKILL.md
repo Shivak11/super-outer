@@ -75,7 +75,7 @@ tests for handling and record one status:
 - **Not handled**: no handling found; name the search that found nothing.
 - **Unclear**: say what would settle it.
 
-In the author's fix pull requests, 13% of real breakage was plain wrong logic on the
+In the owner's fix pull requests, 13% of real breakage was plain wrong logic on the
 normal path, which no condition list finds. If no test exercises the change's
 main path at all, report that as one finding of its own.
 

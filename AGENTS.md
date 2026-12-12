@@ -25,9 +25,29 @@ is the diagram skill that ships beside it; `skills/jev-opportunities/` and
 LLM calls, decisions an agent loop lacks, and machine-only text; `skills/agent-tool-review/` reviews the design
 of MCP servers and agent tools as the agent meets them; `skills/edge-cases/`
 ranks the common ways a change can break; `skills/eval-design/` plans, sets up
-and calibrates evals for an AI product when the owner asks; `adapters/cursor/` bridges
-Cursor; `developer-update/` is the installer package; `optional/` holds the
-learning plugin.
+and calibrates evals for an AI product when the owner asks;
+`skills/break-the-service/` and `skills/test-with-a-user-cabinet/` are the
+software breaker and user cabinet, planned and recorded by
+`src/review-runs.mjs` (`super-outer review`) on the harness kit's ledger and
+delta formats; `skills/build-even-glasses-app/`,
+`skills/clean-up-mac/` and `skills/manage-jira-work/` build Even glasses apps,
+clean up the dev Mac and shape Jira work, with workspace values kept in the
+owner's private notes under `~/.local/share/super-outer/private/`;
+`developer-update/` is the installer package.
+
+From 7.0, `src/review-grade.mjs` grades the checks on the owner's private
+answer keys (`super-outer review grade`); `src/repo-files.mjs` drafts a
+project's verify skill, `REVIEW.md`, steward rules and `CLAUDE.md` where
+missing and matches `REVIEW.md` triggers read from main;
+`src/test-obligations.mjs` and `src/major-version.mjs` (with
+`src/version-sources.mjs`, the readers for each lockfile, manifest and runtime
+pin) give the approach stage's differential, property and boundary test
+obligations and the release check; `src/verification-stamp.mjs` stamps how work was verified from runs
+recorded with their content id (`src/content-id.mjs`); `src/gates.mjs` holds
+gates that read their rules from main and start in observe mode; and
+`src/practice-commands.mjs` is their command line. This repository's own
+`.claude/skills/verify/SKILL.md`, `.claude/skills/steward/SKILL.md` and
+`REVIEW.md` are repository-only and never ship.
 
 Super-outer is primarily an English-to-senior-developer translation layer for
 the product owner.
@@ -102,14 +122,17 @@ Use one-line Conventional Commit subjects.
 
 ## Commands and release
 
-- `npm test` runs `tests/` only. `npm run verify` is what CI runs: it adds the
-  installer tests in `developer-update/tests`, packaging and isolated staging.
-  Run it before every push.
+- `npm test` runs `tests/` only. `npm run verify` is the full run CI's release
+  lane makes, in shards (`--shard 2/3`): it adds the installer tests in
+  `developer-update/tests`, the harness kit's tests, packaging and isolated
+  staging. Run it before every push.
 - The package is built from committed files. After a change to shipped files,
   commit, run `npm run -s sync:digest`, and commit the digest file it updates.
   The command refuses while a new file is untracked: `git add` it first.
-- Speed tests (credential words, hook wait) fail when the machine is heavily
-  loaded. Rerun the file alone before treating a failure as a regression.
+- Speed guards measure this process's computing time, not the wall clock
+  (`tests/helpers/cpu-time.mjs`), and tests about one step of the prompt hook
+  set `SUPER_OUTER_HOOK_DEADLINE_MS` so a slow start cannot skip that step. A
+  failure on a loaded machine is a real failure; do not retry or add sleeps.
 - Release: bump the version everywhere except history (`CHANGELOG.md`), add a
   CHANGELOG entry, sync the digest, then run `npm run verify`.
 - CI also proves the hosts: it builds the bundle once, and the "Hosts" jobs
@@ -117,10 +140,20 @@ Use one-line Conventional Commit subjects.
   in throwaway homes and run `scripts/ci-hosts.mjs`. Run the same proof locally
   with `npm run -s ci:hosts -- --scratch` before pushing a change to hooks, the
   installer or doctor. It needs no key and makes no paid call.
+- CI has three lanes (the harness kit's lean CI, set up in 7.0): Required on
+  every push (the tests for the changed area chosen from the diff, boundary
+  tests and source checks, in three shards), Release on the default branch,
+  tags or a manual run with lane `release` (the full suite on macOS and Ubuntu
+  and the hosts proof), and Nightly (newest hosts and Node, keyed tests). A new
+  test names what it protects and goes in the behaviour file for it
+  (`docs/testing/test-files-7.0.md`); `tests/helpers/temp-dir.mjs` makes every
+  temp folder. After adding or renaming test files, run
+  `node scripts/test-shards.mjs --weigh` and commit `ci/test-weights.json`.
 - A change reaches people only when installed, and every install comes from a
-  GitHub branch whose checks passed: push the branch, wait for CI, then
-  `npm run -s install:github -- --ref <branch> --components skills`
-  (Claude Code, Codex and Cursor where present). `npm run setup` refuses when
+  GitHub branch whose checks passed: push the branch, start its release lane
+  (`gh workflow run CI --ref <branch> -f lane=release`), wait for CI, then
+  `npm run -s install:github -- --ref <branch>`
+  (Claude Code and Codex where present; Cursor was dropped in 7.0). `npm run setup` refuses when
   run by hand; `--from-local-dev` and a throwaway `--home` are for development
   and tests only.
 - After an update that changes hook scripts, the owner reviews them once in

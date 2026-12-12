@@ -8,6 +8,7 @@ import { installSuperOuter, verifyInstallation } from "../scripts/install.mjs";
 import { createProductionHostAdapter } from "../scripts/host-adapter.mjs";
 import { deactivateLegacyOuter, inventoryOuter21, inventoryV3 } from "../scripts/migrate-v3.mjs";
 import { rollbackInstallation } from "../scripts/rollback.mjs";
+import { removeTree, tempDir } from "./helpers/temp-dir.mjs";
 
 const HOST_COMMAND_IDS = [
   "claude-marketplace", "claude-install", "claude-list", "claude-probe",
@@ -32,7 +33,7 @@ const installRoleProof = ({ home, staged }) => {
     };
   });
   const indexFile = path.join(home, ".codex/super-outer-agent-roles.json");
-  fs.writeFileSync(indexFile, `${JSON.stringify({ schema_version: "1.0.0", plugin: "super-outer", version: "6.11.0", roles }, null, 2)}\n`);
+  fs.writeFileSync(indexFile, `${JSON.stringify({ schema_version: "1.0.0", plugin: "super-outer", version: "7.0.0", roles }, null, 2)}\n`);
   return {
     config_root: ".codex",
     index_sha256: crypto.createHash("sha256").update(fs.readFileSync(indexFile)).digest("hex"),
@@ -52,7 +53,7 @@ const passingHostProof = ({ activationId, sourceDigest, home, staged }, override
   codex_hook_executed: true,
   hook_executed: true,
   probe_freshness: true,
-  probe_binding: { activation_id: activationId, source_digest: sourceDigest, version: "6.11.0", phase: "completed" },
+  probe_binding: { activation_id: activationId, source_digest: sourceDigest, version: "7.0.0", phase: "completed" },
   runtime_activation: "HOOK_COMPLETED",
   model_response_completed: true,
   model_visible_routing: { claude: true, codex: true },
@@ -62,18 +63,18 @@ const passingHostProof = ({ activationId, sourceDigest, home, staged }, override
   blocked_reason: null,
   commands: HOST_COMMAND_IDS.map((id) => ({ id, exit_code: 0, outcome: "completed" })),
   discovery: {
-    claude: { discovered: true, enabled: true, version: "6.11.0", source_reported: false, source_digest_verified: false },
-    codex: { discovered: true, enabled: true, version: "6.11.0", source_reported: false, source_digest_verified: false },
+    claude: { discovered: true, enabled: true, version: "7.0.0", source_reported: false, source_digest_verified: false },
+    codex: { discovered: true, enabled: true, version: "7.0.0", source_reported: false, source_digest_verified: false },
   },
   codex_agents: installRoleProof({ home, staged }),
   ...overrides,
 });
 
 const sourceFixture = () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-install-source-"));
+  const root = tempDir("super-outer-install-source-");
   for (const relative of [".codex-plugin/plugin.json", ".claude-plugin/plugin.json"]) {
     fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
-    fs.writeFileSync(path.join(root, relative), `${JSON.stringify({ name: "super-outer", version: "6.11.0" })}\n`);
+    fs.writeFileSync(path.join(root, relative), `${JSON.stringify({ name: "super-outer", version: "7.0.0" })}\n`);
   }
   fs.mkdirSync(path.join(root, "hooks"), { recursive: true });
   fs.writeFileSync(path.join(root, "hooks/hooks.json"), "{}\n");
@@ -90,7 +91,7 @@ const sourceFixture = () => {
 };
 
 const homeWithV3 = () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-home-fixture-"));
+  const home = tempDir("super-outer-home-fixture-");
   for (const relative of [".claude/skills/plain-language-engineering-loop", ".agents/skills/plain-language-engineering-loop"]) {
     fs.mkdirSync(path.join(home, relative), { recursive: true });
     fs.writeFileSync(path.join(home, relative, "sentinel.txt"), `v3:${relative}\n`);
@@ -179,7 +180,7 @@ test("isolated install is idempotent, keeps v3 intact, and leaves v3 as sole enf
   assert.equal(first.hook_execution, false);
   assert.equal(first.runtime_review, false);
   assert.equal(first.v3Intact, true);
-  assert.equal(fs.existsSync(path.join(home, ".super-outer/versions/6.11.0/docs/plans/private.md")), false);
+  assert.equal(fs.existsSync(path.join(home, ".super-outer/versions/7.0.0/docs/plans/private.md")), false);
   assert.equal(first.migration_record.status, "ISOLATED");
   assert.equal(first.migration_record.active_enforcement_owner, "outer-v3");
   assert.equal(first.migration_record.v4_installed, false);
@@ -287,14 +288,14 @@ test("promotion can run again after rollback without overwriting retained legacy
 });
 
 test("direct legacy deactivation rejects a symlink alias to the real user home", () => {
-  const alias = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-home-alias-parent-")), "home-alias");
+  const alias = path.join(tempDir("super-outer-home-alias-parent-"), "home-alias");
   fs.symlinkSync(os.homedir(), alias, "dir");
   assert.throws(() => deactivateLegacyOuter({ home: alias }), /cannot be a symbolic link/);
 });
 
 test("production promotion installs native Codex roles beside unrelated roles and rollback restores the prior config", () => {
   const sourceRoot = sourceFixture();
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-native-agents-home-"));
+  const home = tempDir("super-outer-native-agents-home-");
   const unrelated = path.join(home, ".codex/agents/custom-reviewer.toml");
   fs.mkdirSync(path.dirname(unrelated), { recursive: true });
   fs.writeFileSync(unrelated, "name = \"custom_reviewer\"\n");
@@ -314,7 +315,7 @@ test("production promotion installs native Codex roles beside unrelated roles an
       const source = executable === "claude-fixture"
         ? path.join(home, ".super-outer/host-marketplaces/claude/plugins/super-outer")
         : path.join(home, "plugins/super-outer");
-      return { status: 0, stdout: JSON.stringify([{ name: "super-outer", version: "6.11.0", enabled: true, source }]), stderr: "" };
+      return { status: 0, stdout: JSON.stringify([{ name: "super-outer", version: "7.0.0", enabled: true, source }]), stderr: "" };
     }
     return { status: 0, stdout: env.SUPER_OUTER_ROUTE_RECEIPT ?? "ok", stderr: "" };
   };
@@ -341,7 +342,7 @@ test("production promotion installs native Codex roles beside unrelated roles an
 
 test("a promoted install fails verification if host proof disappears", () => {
   const sourceRoot = sourceFixture();
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-proof-fixture-"));
+  const home = tempDir("super-outer-proof-fixture-");
   installSuperOuter({
     home,
     sourceRoot,
@@ -384,7 +385,7 @@ test("a failed install rolls every touched target back and never changes v3", ()
     if (prior === undefined) delete process.env.SUPER_OUTER_FAIL_STEP;
     else process.env.SUPER_OUTER_FAIL_STEP = prior;
   }
-  assert.equal(fs.existsSync(path.join(home, ".super-outer/versions/6.11.0")), false);
+  assert.equal(fs.existsSync(path.join(home, ".super-outer/versions/7.0.0")), false);
   assert.equal(fs.existsSync(path.join(home, ".super-outer/staged/claude/super-outer")), false);
   assert.equal(fs.readFileSync(path.join(home, ".claude/settings.json"), "utf8"), settingsText);
   const after = inventoryV3({ home });
@@ -392,8 +393,10 @@ test("a failed install rolls every touched target back and never changes v3", ()
   assert.equal(fs.readFileSync(path.join(home, ".claude/commands/outer.md"), "utf8"), aliasText);
 });
 
-test("default install chooses a disposable home instead of the real user home", () => {
+test("default install chooses a disposable home instead of the real user home", (t) => {
   const result = installSuperOuter({ sourceRoot: sourceFixture() });
+  // The disposable home is the caller's to remove once read.
+  t.after(() => removeTree(result.home));
   assert.notEqual(path.resolve(result.home), path.resolve(os.homedir()));
   assert.match(result.home, new RegExp(`^${fs.realpathSync(os.tmpdir()).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
 });
@@ -402,15 +405,15 @@ test("promotion without a verified host adapter fails before staging or v3 mutat
   const sourceRoot = sourceFixture();
   const { home, settingsText, aliasText } = homeWithV3();
   assert.throws(() => installSuperOuter({ home, sourceRoot, promote: true }), /verified Claude and Codex host adapter/);
-  assert.equal(fs.existsSync(path.join(home, ".super-outer/versions/6.11.0")), false);
+  assert.equal(fs.existsSync(path.join(home, ".super-outer/versions/7.0.0")), false);
   assert.equal(fs.readFileSync(path.join(home, ".claude/settings.json"), "utf8"), settingsText);
   assert.equal(fs.readFileSync(path.join(home, ".claude/commands/outer.md"), "utf8"), aliasText);
 });
 
 test("installer rejects managed paths that cross a symbolic link outside the explicit home", () => {
   const sourceRoot = sourceFixture();
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-symlink-home-"));
-  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-symlink-outside-"));
+  const home = tempDir("super-outer-symlink-home-");
+  const outside = tempDir("super-outer-symlink-outside-");
   fs.symlinkSync(outside, path.join(home, ".super-outer"), "dir");
   assert.throws(
     () => installSuperOuter({ home, sourceRoot }),
@@ -421,9 +424,9 @@ test("installer rejects managed paths that cross a symbolic link outside the exp
 
 test("installation verification rejects a managed subtree replaced by an outside symbolic link", () => {
   const sourceRoot = sourceFixture();
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-verify-symlink-home-"));
+  const home = tempDir("super-outer-verify-symlink-home-");
   assert.equal(installSuperOuter({ home, sourceRoot }).source_staged, true);
-  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-verify-symlink-outside-"));
+  const outside = tempDir("super-outer-verify-symlink-outside-");
   const versions = path.join(home, ".super-outer/versions");
   fs.renameSync(versions, path.join(outside, "versions"));
   fs.symlinkSync(path.join(outside, "versions"), versions, "dir");
@@ -434,9 +437,9 @@ test("installation verification rejects a managed subtree replaced by an outside
 
 test("an ACTIVE interrupted transaction blocks a new baseline until rollback", () => {
   const sourceRoot = sourceFixture();
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-active-transaction-"));
+  const home = tempDir("super-outer-active-transaction-");
   const transactionDirectory = path.join(home, ".super-outer/transactions/interrupted");
-  const partialTarget = path.join(home, ".super-outer/versions/6.11.0");
+  const partialTarget = path.join(home, ".super-outer/versions/7.0.0");
   fs.mkdirSync(path.join(transactionDirectory, "backups"), { recursive: true });
   fs.mkdirSync(partialTarget, { recursive: true });
   fs.writeFileSync(path.join(partialTarget, "partial.txt"), "interrupted\n");
@@ -445,7 +448,7 @@ test("an ACTIVE interrupted transaction blocks a new baseline until rollback", (
     id: "interrupted",
     status: "ACTIVE",
     directory: transactionDirectory,
-    targets: [{ relative: ".super-outer/versions/6.11.0", existed: false, backup: "0" }],
+    targets: [{ relative: ".super-outer/versions/7.0.0", existed: false, backup: "0" }],
   };
   fs.writeFileSync(path.join(transactionDirectory, "record.json"), `${JSON.stringify(record)}\n`);
   fs.writeFileSync(path.join(home, ".super-outer/active-transaction.json"), `${JSON.stringify(record)}\n`);
@@ -471,7 +474,7 @@ test("promotion rejects stale, failed, or source-unbound host evidence and rolls
   ];
   for (const alter of variants) {
     const sourceRoot = sourceFixture();
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-invalid-host-proof-"));
+    const home = tempDir("super-outer-invalid-host-proof-");
     const hostAdapter = {
       transactionPaths: [".codex"],
       activate: ({ activationId, sourceDigest, staged }) => alter(passingHostProof({ activationId, sourceDigest, home, staged })),
@@ -481,6 +484,6 @@ test("promotion rejects stale, failed, or source-unbound host evidence and rolls
       /Host activation BLOCKED/,
     );
     assert.equal(fs.existsSync(path.join(home, ".super-outer/install-manifest.json")), false);
-    assert.equal(fs.existsSync(path.join(home, ".super-outer/versions/6.11.0")), false);
+    assert.equal(fs.existsSync(path.join(home, ".super-outer/versions/7.0.0")), false);
   }
 });

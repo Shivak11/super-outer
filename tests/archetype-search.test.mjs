@@ -7,10 +7,11 @@ import test from "node:test";
 
 import { repositoryAnswers } from "../src/archetypes.mjs";
 import { routeTask } from "../src/router.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const git = (root, ...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" });
 const repository = (t, files) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "so-archetype-search-"));
+  const root = tempDir("so-archetype-search-");
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   git(root, "init", "-q", "-b", "main");
   for (const [file, text] of Object.entries(files)) {

@@ -1,0 +1,396 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harness-kit/schemas/kit-config.schema.json",
+  "title": "Harness kit: per-repo configuration (kit.config.json)",
+  "description": "Everything plugin-specific the kit reads. It sits next to harness-kit/ in the folder the hosts install (the plugin root), outside the byte-identical kit copy. Repo-relative paths are relative to the repository root; plugin-relative paths are relative to the plugin root. No personal names: those live in the private machine config.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kit", "plugin", "github", "ci", "install", "hooks", "skills", "companions", "binaries", "ledger", "delta", "self_update"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "$comment": { "type": "string" },
+    "schema_version": { "const": "1.0.0" },
+    "kit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "upstream"],
+      "properties": {
+        "role": {
+          "description": "upstream: this repo holds the original kit and writes manifest.json (Super-outer only). copy: this repo carries a byte-identical copy and only checks it.",
+          "enum": ["upstream", "copy"]
+        },
+        "upstream": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repo", "tag_prefix", "manifest_path"],
+          "properties": {
+            "repo": { "$ref": "#/$defs/repoSlug" },
+            "tag_prefix": { "type": "string", "pattern": "^[A-Za-z0-9._/-]+$" },
+            "manifest_path": { "$ref": "#/$defs/repoPath" }
+          }
+        }
+      }
+    },
+    "plugin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "display_name", "plugin_root", "version_files"],
+      "properties": {
+        "id": { "$ref": "#/$defs/pluginId" },
+        "display_name": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "plugin_root": {
+          "description": "Repo-relative folder the hosts install. harness-kit/ and kit.config.json live here.",
+          "$ref": "#/$defs/repoPathOrDot"
+        },
+        "version_files": {
+          "description": "Plugin-relative JSON files with a top-level \"version\"; the first readable one is the version.",
+          "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/repoPath" }
+        },
+        "cli": {
+          "description": "Plugin-relative path of the plugin's own command, which delegates to the kit.",
+          "$ref": "#/$defs/repoPath"
+        }
+      }
+    },
+    "github": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repo", "account", "branch", "visibility", "fetch"],
+      "properties": {
+        "repo": { "$ref": "#/$defs/repoSlug" },
+        "account": {
+          "description": "The gh account whose token reads this repo (gh auth token --user <account>). A machine config may override it.",
+          "type": "string", "pattern": "^[A-Za-z0-9-]+$"
+        },
+        "branch": { "type": "string", "minLength": 1, "pattern": "^[A-Za-z0-9._/-]+$" },
+        "visibility": { "enum": ["private", "public"] },
+        "fetch": {
+          "description": "How the payload of a CI-proved commit is fetched, in order of preference. ssh: git over SSH into the cache clone. https-gh: git over HTTPS with the account's gh token. github-artifact: the CI bundle artifact through the GitHub API (super-outer-bundle adapter only).",
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "enum": ["ssh", "https-gh", "github-artifact"] }
+        },
+        "ssh_url": { "type": "string", "pattern": "^git@github\\.com:[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\\.git$" },
+        "compare": {
+          "description": "How the installed commit is related to the CI-proved target. api: GitHub compare API (default; works for every repo the token reads). git: ancestry in the cache clone.",
+          "enum": ["api", "git"]
+        },
+        "public_mirror": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object", "additionalProperties": false, "required": ["repo", "branch"],
+              "properties": { "repo": { "$ref": "#/$defs/repoSlug" }, "branch": { "type": "string", "minLength": 1 } }
+            }
+          ]
+        }
+      }
+    },
+    "ci": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "workflow_path", "workflow_name", "accepted_events", "required_jobs", "lanes", "budget_mode", "test_groups", "always", "shared_core", "commands"],
+      "properties": {
+        "status": {
+          "description": "live: the workflow exists on the branch. planned: not yet; install and self-update refuse until it is live.",
+          "enum": ["live", "planned"]
+        },
+        "workflow_path": { "type": "string", "pattern": "^\\.github/workflows/[A-Za-z0-9._-]+\\.ya?ml$" },
+        "workflow_name": { "type": "string", "minLength": 1 },
+        "accepted_events": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "enum": ["push", "workflow_dispatch", "schedule"] }
+        },
+        "required_jobs": {
+          "description": "Exact job names (as GitHub shows them) that must each have concluded success, not skipped, in the same run and attempt, before a commit may be installed.",
+          "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 }
+        },
+        "artifact": {
+          "description": "super-outer-bundle only: the bundle artifact name and the host proof prefix.",
+          "type": "object", "additionalProperties": false, "required": ["name", "host_proof_prefix"],
+          "properties": { "name": { "type": "string", "minLength": 1 }, "host_proof_prefix": { "type": "string", "minLength": 1 } }
+        },
+        "lanes": {
+          "type": "object", "additionalProperties": false, "required": ["required", "release", "nightly"],
+          "properties": {
+            "required": { "$ref": "#/$defs/lane" },
+            "release": { "$ref": "#/$defs/lane" },
+            "nightly": {
+              "type": "object", "additionalProperties": false, "required": ["cron"],
+              "properties": { "cron": { "type": "string", "pattern": "^[0-9*/,-]+ [0-9*/,-]+ [0-9*/,-]+ [0-9*/,-]+ [0-9*/,-]+$" }, "command": { "type": "string" } }
+            }
+          }
+        },
+        "budget_mode": {
+          "description": "observe: an over-budget lane writes a warning. enforce: it fails. New gates start in observe.",
+          "enum": ["observe", "enforce"]
+        },
+        "test_groups": {
+          "description": "Test impact map. A changed repo path matching a group's paths selects that group's tests; a changed test file selects its own group.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]*$" },
+          "additionalProperties": {
+            "type": "object", "additionalProperties": false, "required": ["paths", "tests"],
+            "properties": {
+              "paths": { "type": "array", "items": { "$ref": "#/$defs/glob" } },
+              "tests": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/glob" } },
+              "boundary": { "type": "boolean" },
+              "protects": { "type": "string", "maxLength": 200 }
+            }
+          }
+        },
+        "always": {
+          "description": "Groups that run in the required lane on every push (boundary tests, lint, the kit's own tests).",
+          "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" }
+        },
+        "shared_core": {
+          "description": "Repo globs whose change makes the required lane run every test.",
+          "type": "array", "items": { "$ref": "#/$defs/glob" }
+        },
+        "ignore": {
+          "description": "Repo globs that never select tests and never count as unknown (docs, notes).",
+          "type": "array", "items": { "$ref": "#/$defs/glob" }
+        },
+        "commands": {
+          "type": "object", "additionalProperties": false, "required": ["selected", "full"],
+          "properties": {
+            "selected": { "description": "Runs the selected test files; {files} is replaced by them.", "type": "string", "pattern": "\\{files\\}" },
+            "full": { "type": "string", "minLength": 1 },
+            "lint": { "type": "string" },
+            "host_proof": { "type": "string" }
+          }
+        }
+      }
+    },
+    "install": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["adapter", "payload", "marketplace", "hosts", "after_install_check"],
+      "properties": {
+        "adapter": { "enum": ["host-marketplace", "super-outer-bundle"] },
+        "payload": {
+          "type": "object", "additionalProperties": false, "required": ["root", "include", "exclude"],
+          "properties": {
+            "root": { "$ref": "#/$defs/repoPathOrDot" },
+            "include": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/glob" } },
+            "exclude": { "type": "array", "items": { "$ref": "#/$defs/glob" } }
+          }
+        },
+        "marketplace": {
+          "type": "object", "additionalProperties": false, "required": ["name", "stage_root"],
+          "properties": {
+            "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+            "stage_root": {
+              "description": "Where each CI-proved commit is staged as its own local marketplace folder, <stage_root>/<version>-<sha12>/. ~ is the home folder.",
+              "type": "string", "pattern": "^~/"
+            },
+            "category": { "type": "string" }
+          }
+        },
+        "hosts": {
+          "type": "object", "additionalProperties": false, "minProperties": 1,
+          "properties": {
+            "claude": { "$ref": "#/$defs/hostInstall" },
+            "codex": { "$ref": "#/$defs/hostInstall" }
+          }
+        },
+        "after_install_check": {
+          "description": "Doctor mode run after an install. starts proves the host loads the plugin with no model spend; live sends one real prompt per host.",
+          "enum": ["static", "starts", "live"]
+        },
+        "legacy_sources": {
+          "description": "Install locations used before the kit, recorded so the first kit install can snapshot them for rollback.",
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["host", "kind", "location"],
+            "properties": {
+              "host": { "enum": ["claude", "codex"] },
+              "kind": { "enum": ["directory-marketplace", "github-marketplace", "git-marketplace", "bundle-marketplace"] },
+              "location": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "hooks": {
+      "description": "Whether the plugin ships hooks in each host. A host with hooks gets the trust check (Codex /hooks) and the hooks-switched-off check (Claude Code).",
+      "type": "object", "additionalProperties": false, "required": ["claude", "codex"],
+      "properties": { "claude": { "type": "boolean" }, "codex": { "type": "boolean" } }
+    },
+    "skills": {
+      "type": "object", "additionalProperties": false, "required": ["required", "optional"],
+      "properties": {
+        "required": {
+          "description": "Skills (names inside this plugin) that must be present and not blocked; a missing or blocked one makes doctor exit 1. A machine may mark a skill not used in the private machine config; doctor then lists it as not checked.",
+          "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/skillName" }
+        },
+        "optional": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/skillName" } }
+      }
+    },
+    "extra_checks": {
+      "description": "Plugin-relative module exporting doctorChecks(context) for plugin-specific checks (Super-outer hooks, super-design workflows).",
+      "$ref": "#/$defs/repoPath"
+    },
+    "companions": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["plugin", "required", "why"],
+        "properties": {
+          "plugin": { "$ref": "#/$defs/pluginId" },
+          "required": { "type": "boolean" },
+          "required_for": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/skillName" } },
+          "min_version": { "$ref": "#/$defs/semver" },
+          "hosts": { "type": "array", "uniqueItems": true, "items": { "enum": ["claude", "codex"] } },
+          "why": { "type": "string", "minLength": 5, "maxLength": 240 }
+        }
+      }
+    },
+    "conflicts": {
+      "description": "Plugins that must not be installed beside this one (they answer the same requests). Retired plugins in moves.json are checked as well.",
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["plugin", "severity", "why"],
+        "properties": {
+          "plugin": { "$ref": "#/$defs/pluginId" },
+          "severity": { "enum": ["fault", "warning"] },
+          "why": { "type": "string", "minLength": 5, "maxLength": 240 }
+        }
+      }
+    },
+    "binaries": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name", "required", "why"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[A-Za-z0-9._+-]+$" },
+          "required": { "description": "Missing makes doctor exit 1 whatever skill is in use.", "type": "boolean" },
+          "required_for": { "description": "Skills blocked while it is missing; a blocked required skill makes doctor exit 1.", "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/skillName" } },
+          "min_version": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+){0,2}$" },
+          "version_args": { "type": "array", "items": { "type": "string" } },
+          "why": { "type": "string", "minLength": 5, "maxLength": 240 }
+        }
+      }
+    },
+    "outside_skills": {
+      "description": "Skills from other publishers this plugin's skills call by name. Missing ones are warnings unless required_for names a required skill.",
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["name", "why"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9:-]*$" },
+          "required_for": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/skillName" } },
+          "why": { "type": "string", "minLength": 5, "maxLength": 240 }
+        }
+      }
+    },
+    "ledger": {
+      "type": "object", "additionalProperties": false, "required": ["name"],
+      "properties": { "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" } }
+    },
+    "delta": {
+      "type": "object", "additionalProperties": false, "required": ["max_deltas", "shared_core", "ignore"],
+      "properties": {
+        "max_deltas": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "shared_core": { "type": "array", "items": { "$ref": "#/$defs/glob" } },
+        "ignore": { "type": "array", "items": { "$ref": "#/$defs/glob" } },
+        "surfaces_file": { "description": "Repo-relative JSON file with the surface map (delta-input.surfaces shape).", "$ref": "#/$defs/repoPath" }
+      }
+    },
+    "doctor": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "canary": {
+          "description": "The one invented prompt doctor --live sends per host, and the skill it must route to.",
+          "type": "object", "additionalProperties": false, "required": ["prompt", "expect_skill"],
+          "properties": {
+            "prompt": { "type": "string", "minLength": 10, "maxLength": 300 },
+            "expect_skill": { "$ref": "#/$defs/skillName" }
+          }
+        }
+      }
+    },
+    "self_update": {
+      "type": "object", "additionalProperties": false, "required": ["enabled", "check_every_hours", "max_commits"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "check_every_hours": { "description": "How often a doctor run may trigger a check; the daily schedule and a manual run always check.", "type": "integer", "minimum": 1, "maximum": 168 },
+        "max_commits": { "description": "How many first-parent commits back from the branch head to look for the newest one whose CI passed.", "type": "integer", "minimum": 1, "maximum": 50 }
+      }
+    },
+    "trigger": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "public_corpus": { "description": "Repo-relative file of invented prompts for the keyed CI lane. The real-prompt corpus stays on the mini.", "$ref": "#/$defs/repoPath" }
+      }
+    }
+  },
+  "$defs": {
+    "pluginId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "skillName": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "semver": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "repoSlug": { "type": "string", "pattern": "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$" },
+    "repoPath": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!~)[A-Za-z0-9._@-]+(/[A-Za-z0-9._@-]+)*$" },
+    "repoPathOrDot": { "type": "string", "minLength": 1, "pattern": "^(\\.|(?!/)(?!~)[A-Za-z0-9._@-]+(/[A-Za-z0-9._@-]+)*)$" },
+    "glob": { "type": "string", "minLength": 1, "pattern": "^(?!/)[A-Za-z0-9._@*?{},/-]+$" },
+    "lane": {
+      "type": "object", "additionalProperties": false, "required": ["budget_minutes", "jobs"],
+      "properties": {
+        "budget_minutes": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "jobs": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "hostInstall": {
+      "type": "object", "additionalProperties": false, "required": ["plugin_id", "manifest"],
+      "properties": {
+        "plugin_id": { "description": "<plugin>@<marketplace> exactly as the host records it.", "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*@[a-z0-9][a-z0-9-]*$" },
+        "manifest": { "description": "Plugin-relative manifest the host reads.", "$ref": "#/$defs/repoPath" },
+        "loaded_from": {
+          "description": "How the host runs the plugin: marketplace (Claude Code runs a directory marketplace's plugin from that folder) or cache (the host copies it into its plugin cache).",
+          "enum": ["marketplace", "cache"]
+        },
+        "extra_files": {
+          "description": "Files copied beside the plugin into the host profile (e.g. a Codex agent role), with backup and sha256 in the receipt.",
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["from", "to"],
+            "properties": {
+              "from": { "description": "Plugin-relative source.", "$ref": "#/$defs/repoPath" },
+              "to": { "description": "Profile-relative target, e.g. agents/x.toml under CODEX_HOME.", "$ref": "#/$defs/repoPath" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema_version": "1.0.0",
+      "kit": { "role": "copy", "upstream": { "repo": "Shivak11/super-outer", "tag_prefix": "harness-kit-v", "manifest_path": "harness-kit/manifest.json" } },
+      "plugin": { "id": "example", "display_name": "Example", "plugin_root": ".", "version_files": [".claude-plugin/plugin.json"] },
+      "github": { "repo": "Owner/example", "account": "Owner", "branch": "main", "visibility": "private", "fetch": ["ssh", "https-gh"], "ssh_url": "git@github.com:Owner/example.git", "compare": "api", "public_mirror": null },
+      "ci": {
+        "status": "planned", "workflow_path": ".github/workflows/ci.yml", "workflow_name": "CI", "accepted_events": ["push", "workflow_dispatch"],
+        "required_jobs": ["Required", "Release (macos-latest)", "Release (ubuntu-latest)"],
+        "lanes": { "required": { "budget_minutes": 5, "jobs": ["Required"] }, "release": { "budget_minutes": 15, "jobs": ["Release (macos-latest)", "Release (ubuntu-latest)"] }, "nightly": { "cron": "17 21 * * *" } },
+        "budget_mode": "observe",
+        "test_groups": { "kit": { "paths": ["harness-kit/**"], "tests": ["harness-kit/tests/*.test.mjs"], "boundary": true } },
+        "always": ["kit"], "shared_core": ["package.json"], "ignore": ["docs/**"],
+        "commands": { "selected": "node --test {files}", "full": "node --test tests/*.test.mjs harness-kit/tests/*.test.mjs" }
+      },
+      "install": {
+        "adapter": "host-marketplace",
+        "payload": { "root": ".", "include": ["**"], "exclude": ["tests/**"] },
+        "marketplace": { "name": "example", "stage_root": "~/.local/share/example/marketplaces" },
+        "hosts": { "claude": { "plugin_id": "example@example", "manifest": ".claude-plugin/plugin.json", "loaded_from": "marketplace" } },
+        "after_install_check": "starts"
+      },
+      "hooks": { "claude": false, "codex": false },
+      "skills": { "required": ["example"], "optional": [] },
+      "companions": [],
+      "binaries": [{ "name": "node", "required": true, "min_version": "20", "why": "runs the kit and the plugin's command" }],
+      "ledger": { "name": "example" },
+      "delta": { "max_deltas": 3, "shared_core": ["package.json"], "ignore": ["docs/**"] },
+      "self_update": { "enabled": true, "check_every_hours": 6, "max_commits": 10 }
+    }
+  ]
+}

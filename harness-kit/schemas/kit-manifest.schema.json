@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harness-kit/schemas/kit-manifest.schema.json",
+  "title": "Harness kit: manifest.json",
+  "description": "harness-kit/manifest.json: the kit version and the sha256 of the raw bytes of every file under harness-kit/ except manifest.json itself and .DS_Store. Written only by `kit manifest --write` in the upstream repo (Super-outer); every copy checks itself against it with `kit check-copy`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "kit_version", "files"],
+  "properties": {
+    "schema": { "const": "harness-kit/manifest@1" },
+    "kit_version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "files": {
+      "description": "Kit-relative POSIX path -> sha256 hex, keys sorted.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^(?!/)(?!manifest\\.json$)[A-Za-z0-9._@/-]+$" },
+      "additionalProperties": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+    }
+  },
+  "examples": [
+    {
+      "schema": "harness-kit/manifest@1",
+      "kit_version": "1.0.0",
+      "files": {
+        "VERSION": "0000000000000000000000000000000000000000000000000000000000000000",
+        "bin/kit.mjs": "1111111111111111111111111111111111111111111111111111111111111111"
+      }
+    }
+  ]
+}

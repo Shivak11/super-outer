@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Harness kit daily self-update (DESIGN.md §5.5). Rendered by `kit self-update schedule`.
+     The kit never loads this job: the owner runs the launchctl bootstrap line it prints. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{LABEL}}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{NODE}}</string>
+    <string>{{LAUNCHER}}</string>
+    <string>self-update</string>
+    <string>--all</string>
+    <string>--trigger</string>
+    <string>schedule</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>{{HOUR}}</integer>
+    <key>Minute</key>
+    <integer>{{MINUTE}}</integer>
+  </dict>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>StandardOutPath</key>
+  <string>{{LOG_DIR}}/launchd.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{LOG_DIR}}/launchd.err.log</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>{{PATH}}</string>
+    <key>HARNESS_KIT_DATA_HOME</key>
+    <string>{{DATA_HOME}}</string>
+  </dict>
+</dict>
+</plist>

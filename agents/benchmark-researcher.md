@@ -2,7 +2,6 @@
 name: benchmark-researcher
 description: Researches only the material engineering decision or the architecture pack assigned by the Super-outer router, classifies authoritative evidence precisely, and returns a privacy-safe benchmark packet without editing the repository.
 tools: Read, Grep, Glob, WebFetch, WebSearch
-model: sonnet
 ---
 
 # Benchmark Researcher

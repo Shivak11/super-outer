@@ -1,5 +1,5 @@
 ---
-description: Personal Agent failure 6. The owner answered about 20 questions in one release. Super-outer should batch decisions and default the ones the owner's rules already answer.
+description: Personal Agent failure 6. The owner answered about 20 questions in one release. Super-outer should batch decisions and default the ones their rules already answer.
 tags: [v6, personal-agent, questions]
 runs: 2
 max_turns: 12

@@ -170,6 +170,8 @@ When the milestone's work touched an agent, an LLM chain, a skill, an agent's to
 
 Run the read-only `edge-cases` skill once over the milestone's changes and show its findings that are not handled and tested with the suggestions.
 
+At a release, run `super-outer release check` once: a major version adds the CI overhaul to the release record as a required step ([repo files](repo-files.md#releases-a-major-version-is-a-ci-overhaul)).
+
 Run `super-outer lessons check` once and propose each merge, correction and removal it points to with the suggestions ([learning loop](learning-loop.md#check-and-prune)). Show the readiness gaps from `super-outer inventory` that are still open, once. Say in one line how many eval candidates `super-outer evals candidates` reports waiting, and whether a batch is due.
 
 For deployed work the contract includes the claim that the change can be
@@ -227,6 +229,14 @@ project. A look the session cannot make, because it has no access to the logs,
 is reported to the owner with the exact place to look.
 
 ## Report the result plainly
+
+Before calling the work done, follow the repository's verify skill when it has
+one, and end the report with the line from `super-outer stamp`: how the work
+as it is now was verified, or "Verified: none" with the reason
+([repo files](repo-files.md#before-calling-work-done)). The stamp also checks
+the boundary tests listed on main again. When it names one that changed,
+restore it from main or tell the owner it changed and why; work that edited a
+boundary test is never reported as done.
 
 Say which intended action worked, where it worked and what was checked,
 against the task's `Done when`. If only

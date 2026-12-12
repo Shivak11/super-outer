@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { collectGitEvidence, describeDeliveryFailures, verifyDeliveryEvidence, verifyGitHubActionsEvidence } from "../src/git-evidence.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_DATE: "2026-08-03T00:00:00Z", GIT_COMMITTER_DATE: "2026-08-03T00:00:00Z" } }).trim();
 const write = (root, relative, content) => { fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true }); fs.writeFileSync(path.join(root, relative), content); };
@@ -21,7 +22,7 @@ const ciEvidence = (head_sha, overrides = {}) => ({
 });
 
 const repository = () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-git-"));
+  const root = tempDir("super-outer-git-");
   git(root, "init", "-b", "main");
   git(root, "config", "user.email", "test@example.com");
   git(root, "config", "user.name", "Test");
@@ -129,7 +130,7 @@ test("Git evidence identifies linked worktrees, stacked branches, and merge comm
   const merged = collectGitEvidence({ cwd: root, baseRef: "main" });
   assert.ok(merged.details.commitDetails.some((entry) => entry.parents.length === 2));
 
-  const worktree = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-linked-"));
+  const worktree = tempDir("super-outer-linked-");
   fs.rmdirSync(worktree);
   git(root, "worktree", "add", "-b", "stacked", worktree, "feature");
   write(worktree, "stacked.txt", "stacked\n"); git(worktree, "add", "."); git(worktree, "commit", "-m", "stacked");

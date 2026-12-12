@@ -1,0 +1,34 @@
+{
+  "$comment": "Invented test config for the install and self-update tests (builder B2). Not a real plugin.",
+  "schema_version": "1.0.0",
+  "kit": { "role": "copy", "upstream": { "repo": "Owner/kit-upstream", "tag_prefix": "harness-kit-v", "manifest_path": "harness-kit/manifest.json" } },
+  "plugin": { "id": "example", "display_name": "Example", "plugin_root": ".", "version_files": [".claude-plugin/plugin.json", ".codex-plugin/plugin.json"] },
+  "github": { "repo": "Owner/example", "account": "Owner", "branch": "main", "visibility": "private", "fetch": ["ssh", "https-gh"], "ssh_url": "git@github.com:Owner/example.git", "compare": "api", "public_mirror": null },
+  "ci": {
+    "status": "live", "workflow_path": ".github/workflows/ci.yml", "workflow_name": "CI", "accepted_events": ["push", "workflow_dispatch"],
+    "required_jobs": ["Required", "Release (macos-latest)", "Release (ubuntu-latest)"],
+    "lanes": { "required": { "budget_minutes": 5, "jobs": ["Required"] }, "release": { "budget_minutes": 15, "jobs": ["Release (macos-latest)", "Release (ubuntu-latest)"] }, "nightly": { "cron": "17 21 * * *" } },
+    "budget_mode": "observe",
+    "test_groups": { "kit": { "paths": ["harness-kit/**"], "tests": ["harness-kit/tests/*.test.mjs"], "boundary": true } },
+    "always": ["kit"], "shared_core": ["package.json"], "ignore": ["docs/**"],
+    "commands": { "selected": "node --test {files}", "full": "node --test harness-kit/tests/*.test.mjs" }
+  },
+  "install": {
+    "adapter": "host-marketplace",
+    "payload": { "root": ".", "include": ["**"], "exclude": ["harness-kit/tests/**", "tests/**", ".github/**", "**/.DS_Store"] },
+    "marketplace": { "name": "example", "stage_root": "~/.local/share/example/marketplaces", "category": "Productivity" },
+    "hosts": {
+      "claude": { "plugin_id": "example@example", "manifest": ".claude-plugin/plugin.json", "loaded_from": "marketplace" },
+      "codex": { "plugin_id": "example@example", "manifest": ".codex-plugin/plugin.json", "loaded_from": "cache" }
+    },
+    "after_install_check": "starts",
+    "legacy_sources": [{ "host": "claude", "kind": "directory-marketplace", "location": "~/legacy/example-marketplace" }]
+  },
+  "hooks": { "claude": false, "codex": false },
+  "skills": { "required": ["one"], "optional": [] },
+  "companions": [],
+  "binaries": [],
+  "ledger": { "name": "example" },
+  "delta": { "max_deltas": 3, "shared_core": ["package.json"], "ignore": ["docs/**"] },
+  "self_update": { "enabled": true, "check_every_hours": 6, "max_commits": 10 }
+}

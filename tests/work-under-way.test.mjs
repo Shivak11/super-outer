@@ -11,6 +11,7 @@ import {
   AGENT_PHRASES, asksToPlanOrBuild, detectAgentProduct, isPlanFile, journeyMapRecorded, readsAsRequirementChange, readsAsScopeChange, uncoveredMoments, walkRecorded,
 } from "../src/work-under-way.mjs";
 import { isolatedEnv } from "./helpers/isolated-env.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 // 5.17: Super-outer follows the work under way in a session. These tests
 // replay a build session modelled on one from 15 October 2026, in which a
@@ -22,7 +23,7 @@ const HOOK = path.resolve("hooks/super-outer-hook.mjs");
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
 const courseBuilderLike = ({ agentSdk = true, records = true } = {}) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-work-repo-"));
+  const root = tempDir("super-outer-work-repo-");
   git(root, "init", "-b", "main");
   git(root, "config", "user.email", "test@example.com");
   git(root, "config", "user.name", "Test");
@@ -38,7 +39,7 @@ const courseBuilderLike = ({ agentSdk = true, records = true } = {}) => {
   }
   git(root, "add", ".");
   git(root, "commit", "-m", "base");
-  return { root, stateDir: fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-work-state-")) };
+  return { root, stateDir: tempDir("super-outer-work-state-") };
 };
 
 const callHook = ({ root, stateDir }, event, payload, session = "course-session") => {

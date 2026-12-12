@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 
@@ -14,11 +13,12 @@ import {
   resolveProfile,
   validateProfile,
 } from "../src/profile.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const fixturePath = new URL("./fixtures/profiles/source-map.json", import.meta.url);
 
 async function makeRepository() {
-  const root = await mkdtemp(path.join(tmpdir(), "super-outer-profile-"));
+  const root = tempDir("super-outer-profile-");
   const sourceMap = JSON.parse(await readFile(fixturePath, "utf8"));
   for (const source of [
     sourceMap.companyAlpha.ui,
@@ -403,7 +403,7 @@ test("observed repository precedent cannot downgrade an explicit company contrac
 
 test("canonical containment rejects source and inheritance symlinks outside the repository", async () => {
   const { root } = await makeRepository();
-  const outside = await mkdtemp(path.join(tmpdir(), "super-outer-profile-outside-"));
+  const outside = tempDir("super-outer-profile-outside-");
   await writeFile(path.join(outside, "secret.txt"), "private evidence\n");
   await symlink(path.join(outside, "secret.txt"), path.join(root, "linked-secret.txt"));
 

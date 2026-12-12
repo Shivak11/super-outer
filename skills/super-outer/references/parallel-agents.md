@@ -4,16 +4,23 @@ Parallel agents save time only when their work is independent. These are
 Super-outer's orchestration rules for builders, design variants and judges. One
 orchestrator owns the plan, the shared files and every commit.
 
-## Agents by depth
+## Roles, chosen by the review tier
 
-| Depth | Agents | Models |
-|---|---|---|
-| `QUICK` | None | |
-| `FOCUSED` | Up to 2 scouts | Sonnet |
-| `FULL` | Scouts, up to 3 builders, sweep reviewers | Scouts on Sonnet, builders inherit, reviewers on Sonnet or Opus by risk |
-| `CRITICAL` | `FULL` plus the independent verifier | Opus |
+Each subagent re-reads what it needs and reports back, so start one only when
+the work splits into sizeable independent pieces ("When parallel agents help"
+below); do small reads, searches and edits yourself. There is no fixed number
+of scouts or builders for any depth.
 
-- At most 6 agents per task.
+- The roles stay: scout, builder, dimension reviewer, failure scout,
+  independent verifier, experience reviewer, design prototyper, and the
+  breaker and cabinet runs ([review-runs.md](review-runs.md)).
+- The review tier, which comes from what the change touches, chooses the
+  reviewers and the independent verifier ([review-ladder.md](review-ladder.md#reviewers-by-tier)).
+- The tier also chooses each role's model, passed when you start it: the
+  session's own at T0, Sonnet for T1 reading and review, Opus for T2, T3 and
+  anything protected. Builders inherit the session's model. No role file pins
+  a model.
+- At most 6 agents per task. The independent verifier is never the one cut.
 - Verify every report from disk. A report is not proof.
 - Agents never ask the owner anything. Each agent returns its questions to the
   router, which is the only interviewer and asks them in one batch.
@@ -96,10 +103,6 @@ work produces collisions and conflicting guesses.
   host requires the user's permission before spawning, spawn only after the
   user grants it. Without permission, run the units one after another and say
   so in the report.
-- **Cursor:** Super-outer runs through its hook bridge. When Cursor runs
-  several agents at once, give each agent its own worktree and file list under
-  the same rules, and check Cursor's current documentation for how agents are
-  started.
 
 ## Stop conditions
 

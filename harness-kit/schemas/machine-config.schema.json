@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harness-kit/schemas/machine-config.schema.json",
+  "title": "Harness kit: private machine config",
+  "description": "~/.config/harness-kit/machine.json (mode 0600). Per-machine choices that never go in a repo: which hosts are in use here, how private repos are fetched, the self-update mode, skills marked not used on this machine, trigger-test auth, the model and effort for review runs per host, where taste-fit keeps its stores and when an upgrade is due, and the display name written into staged marketplace manifests. Every field is optional; a missing file means the defaults in DESIGN.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "schema_version": { "const": "1.0.0" },
+    "machine": { "description": "A short label for logs, e.g. mini or macbook.", "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,30}$" },
+    "owner_display_name": { "description": "Written as owner.name in staged marketplace manifests. Default: owner.", "type": "string", "maxLength": 80 },
+    "hosts": {
+      "description": "Hosts the plugins must be installed in on this machine. auto = every host found.",
+      "oneOf": [{ "const": "auto" }, { "type": "array", "uniqueItems": true, "minItems": 1, "items": { "enum": ["claude", "codex"] } }]
+    },
+    "fetch": { "type": "array", "uniqueItems": true, "minItems": 1, "items": { "enum": ["ssh", "https-gh", "github-artifact"] } },
+    "gh_accounts": {
+      "description": "Override of kit.config github.account per repo owner, e.g. {\"Shivak11\": \"Shivak11\"}.",
+      "type": "object", "additionalProperties": { "type": "string", "pattern": "^[A-Za-z0-9-]+$" }
+    },
+    "self_update": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "description": "auto: report-only for the first 7 days after the first run, then live. report-only / live / off: fixed by the owner.",
+          "enum": ["auto", "report-only", "live", "off"]
+        },
+        "schedule": {
+          "type": "object", "additionalProperties": false,
+          "properties": { "hour": { "type": "integer", "minimum": 0, "maximum": 23 }, "minute": { "type": "integer", "minimum": 0, "maximum": 59 } }
+        }
+      }
+    },
+    "not_used": {
+      "description": "Per plugin, skills the owner marked not used on this machine. Doctor does not fail on them and lists them every run as not checked.",
+      "type": "object",
+      "additionalProperties": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" } }
+    },
+    "claude_budget": {
+      "description": "Whether Claude has budget left for review runs on this machine. low: a breaker or cabinet run with runner auto goes to Codex instead of Claude. Default ok.",
+      "enum": ["ok", "low"]
+    },
+    "runners": {
+      "description": "Model and effort per host for independent review runs (breaker, cabinet, verifier) on this machine. Config only: shared text names no model, and a missing entry means the host's own default.",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "codex": { "$ref": "#/$defs/runner" },
+        "claude": { "$ref": "#/$defs/runner" }
+      }
+    },
+    "taste": {
+      "description": "taste-fit on this machine (DESIGN.md §17). Without this section nothing runs on a schedule: harvest, record and report still work by hand, into the local store.",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "store": {
+          "description": "Where each plugin's taste store lives. local: <data>/<plugin>/taste/. folder: <path>/<plugin>/, e.g. a synced notes folder; each machine writes only its own files there (events.<machine>.jsonl), so a sync tool never sees two writers on one file.",
+          "type": "object", "additionalProperties": false, "required": ["kind"],
+          "properties": {
+            "kind": { "enum": ["local", "folder"] },
+            "path": { "type": "string", "pattern": "^(~/|/)", "maxLength": 1024 }
+          },
+          "if": { "properties": { "kind": { "const": "folder" } } },
+          "then": { "required": ["kind", "path"] }
+        },
+        "machine_id": { "description": "The name in this machine's store files. Default: machine, else this computer's name.", "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,30}$" },
+        "daily_harvest": { "description": "The daily self-update job also harvests session history into the stores (report-only; it never edits a plugin). Default true once this section exists.", "type": "boolean" },
+        "cadence": {
+          "description": "When an upgrade cycle is due: the first `first_cycles` cycles every `first_interval_days`, then every `then_interval_days`, counted from `start` (default: the store's first entry) or the last cycle.",
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "start": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}" },
+            "first_interval_days": { "type": "integer", "minimum": 1, "maximum": 365 },
+            "first_cycles": { "type": "integer", "minimum": 0, "maximum": 50 },
+            "then_interval_days": { "type": "integer", "minimum": 1, "maximum": 365 }
+          }
+        },
+        "backup": {
+          "description": "Optional encrypted backup of this machine's store files. Off unless enabled is true. Files are encrypted on this machine (AES-256-GCM) before upload; the key and the bucket credentials are read from the macOS Keychain and never written anywhere. Every person or team sets up their own bucket and key.",
+          "type": "object", "additionalProperties": false, "required": ["kind"],
+          "properties": {
+            "kind": { "enum": ["r2"] },
+            "enabled": { "type": "boolean" },
+            "account_id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+            "bucket": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$" },
+            "prefix": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,100}$" },
+            "key_keychain_service": { "description": "Keychain service holding the 32-byte encryption key, base64 or hex.", "type": "string", "maxLength": 120 },
+            "access_key_keychain_service": { "description": "Keychain service holding the R2 access key id.", "type": "string", "maxLength": 120 },
+            "secret_keychain_service": { "description": "Keychain service holding the R2 secret access key.", "type": "string", "maxLength": 120 }
+          },
+          "if": { "properties": { "enabled": { "const": true } }, "required": ["enabled"] },
+          "then": { "required": ["kind", "enabled", "account_id", "bucket", "key_keychain_service", "access_key_keychain_service", "secret_keychain_service"] }
+        }
+      }
+    },
+    "trigger": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "codex_auth": {
+          "description": "api-key: CODEX_API_KEY from the Keychain service named below, in the child's environment only. copy: the signed-in auth.json is copied into the throwaway CODEX_HOME for the run (see DESIGN.md for the refresh risk). none: the Codex arm is skipped.",
+          "enum": ["api-key", "copy", "none"]
+        },
+        "codex_keychain_service": { "type": "string", "maxLength": 80 },
+        "claude_model": { "type": "string", "maxLength": 80 },
+        "codex_model": { "type": "string", "maxLength": 80 },
+        "budget_usd": { "type": "number", "minimum": 0, "maximum": 100 },
+        "per_case_usd": { "type": "number", "minimum": 0, "maximum": 5 },
+        "codex_max_cases": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "claude_settings": {
+          "description": "Claude Code settings every claude child of the trigger test gets (pre-flight, cases, calibration), passed as --settings '<json>'. Past the skill-listing budget Claude Code lists skills by name only, so a run can lower routing for a reason the plugins under test did not cause. Absent or {}: the host's own defaults.",
+          "$ref": "#/$defs/claude_settings"
+        },
+        "claude_builtin_skills": {
+          "description": "Bare skill names a newer Claude Code lists in a clean session beyond the kit's own list; the trigger pre-flight accepts them.",
+          "type": "array",
+          "maxItems": 200,
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}$" }
+        },
+        "owner_instructions": {
+          "description": "Files copied into the throwaway profiles for the with-instructions arm: CLAUDE.md for Claude Code, AGENTS.md for Codex.",
+          "type": "object", "additionalProperties": false,
+          "properties": { "claude": { "type": "string", "pattern": "^(~/|/)" }, "codex": { "type": "string", "pattern": "^(~/|/)" } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "claude_settings": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "skillListingBudgetFraction": { "description": "Share of the context window the skill listing may use (Claude Code default 0.01).", "type": "number", "minimum": 0, "maximum": 0.5 },
+        "skillListingMaxDescChars": { "description": "Longest description shown per skill in the listing.", "type": "integer", "minimum": 50, "maximum": 4000 }
+      }
+    },
+    "runner": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "model": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}$" },
+        "effort": { "enum": ["minimal", "low", "medium", "high", "xhigh", "max"] }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema_version": "1.0.0",
+      "machine": "mini",
+      "runners": { "codex": { "model": "example-codex-model", "effort": "high" } },
+      "taste": { "store": { "kind": "folder", "path": "~/Notes/_meta/taste-fit" }, "cadence": { "first_interval_days": 15, "first_cycles": 2, "then_interval_days": 30 } },
+      "hosts": ["claude", "codex"],
+      "fetch": ["ssh", "https-gh"],
+      "self_update": { "mode": "auto", "schedule": { "hour": 7, "minute": 30 } },
+      "not_used": { "super-design": ["publish-youtube-video"] },
+      "trigger": { "codex_auth": "copy", "budget_usd": 8, "per_case_usd": 0.25, "codex_max_cases": 150, "claude_settings": { "skillListingBudgetFraction": 0.05, "skillListingMaxDescChars": 1024 } }
+    }
+  ]
+}

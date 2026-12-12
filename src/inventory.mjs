@@ -8,7 +8,9 @@
  * the candidate protected files and the stack, which is every direct
  * dependency with its pinned version plus the platform config files, for the
  * tool check. From 6.5 it also lists the readiness gaps: what the project
- * lacks for agent work, judged from files only. `summarise` turns that result
+ * lacks for agent work, judged from files only. From 7.0 it lists which of the
+ * four repository files (verify skill, REVIEW.md, steward rules, CLAUDE.md)
+ * are missing. `summarise` turns that result
  * into the plain summary that ends
  * with `runnable: true` or `runnable: false`. The module
  * makes no network request, writes nothing, and runs nothing when it is
@@ -39,6 +41,8 @@ const FIXTURE_PATTERN = /(^|\/)(fixtures?|__snapshots__|golden|snapshots?)(\/|$)
 const TEST_FILE_PATTERN = /(^|\/)(tests?|spec|__tests__|e2e)(\/|$)|\.(test|spec)\.[cm]?[jt]sx?$|_test\.py$|^test_.*\.py$/i;
 const SIMULATOR_PATTERN = /simulator|emulator|xcrun|adb|device-check|device_check/i;
 
+// The repository files an agent needs to check its own work (src/repo-files.mjs drafts them).
+const REPO_FILES = [".claude/skills/verify/SKILL.md", "REVIEW.md", ".claude/skills/steward/SKILL.md", "CLAUDE.md"];
 const CONVENTION_FILES = ["AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", ".cursorrules", ".github/copilot-instructions.md"];
 const SETUP_FILES = ["bin/setup", "scripts/setup.sh", "scripts/setup.mjs", "scripts/setup.js", "scripts/setup.py", "scripts/bootstrap.sh", "setup.sh", "bootstrap.sh", "Brewfile", "flake.nix", "docker-compose.yml", "docker-compose.yaml", "compose.yaml", "mise.toml", ".tool-versions"];
 const SECRET_SCAN_FILES = [".gitleaks.toml", ".gitleaksignore", ".secrets.baseline", ".trufflehog.yml", ".github/secret_scanning.yml"];
@@ -197,6 +201,7 @@ export function inventory(directory = process.cwd()) {
     lessons,
     readiness: { gaps: runnable ? readinessGaps({ root, files, present, scripts, makefile, ciWorkflows, testFrameworks }) : [] },
     protectedFiles: protectedFiles.slice(0, 80),
+    repoFiles: { missing: runnable ? REPO_FILES.filter((file) => !present(file)) : [] },
     counts: { files: files.length, code: codeFiles.length, prose: proseFiles.length },
     stack: readStack(root),
   };
@@ -217,6 +222,8 @@ export function summarise(result) {
   lines.push(`Readiness gaps: ${gaps.length ? gaps.map((item) => item.gap).join("; ") : "none found"}`);
   lines.push(`Candidate protected files: ${result.protectedFiles.length ? result.protectedFiles.slice(0, 20).join(", ") + (result.protectedFiles.length > 20 ? ` and ${result.protectedFiles.length - 20} more` : "") : "none"}`);
   for (const line of summariseStack(result.stack ?? { manifests: {}, unread: [], config: [] })) lines.push(`Stack: ${line}`);
+  const missingRepoFiles = result.repoFiles?.missing ?? [];
+  if (missingRepoFiles.length) lines.push(`Repo files missing: ${missingRepoFiles.join(", ")} (super-outer repo-files draft writes drafts where missing)`);
   lines.push(`Files: ${result.counts.files} (code ${result.counts.code}, prose ${result.counts.prose})`);
   lines.push(`runnable: ${result.runnable}`);
   return lines.join("\n");

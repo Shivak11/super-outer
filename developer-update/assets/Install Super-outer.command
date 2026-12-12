@@ -2,37 +2,18 @@
 set -u
 
 bundle_dir="${0:A:h}"
-saved_choice="$HOME/.super-outer/components.json"
 clear
 print "SUPER-OUTER v__SUPER_OUTER_VERSION__ — DEVELOPER UPDATE"
 print ""
-print "This will install Super-outer globally for Claude Code, Codex and Cursor where present."
+print "This will install Super-outer globally for Claude Code and Codex where present."
 print "It first asks GitHub whether this exact version passed its checks, and"
 print "installs the copy GitHub built. It needs the gh command, signed in to an"
 print "account that can see Shivak11/super-outer."
 print "OUTER 2.1 and v3 will be deactivated and backed up, not deleted."
 print ""
-print "Super-outer can also install one optional part:"
-print "  1) Learning skills: Brief me and Meditate, for Claude Code and Codex"
-print "  2) No optional part"
-if [[ -f "$saved_choice" ]]; then
-  read "choice?Choose 1 or 2, or press Return to keep your current choice: "
-else
-  read "choice?Choose 1 or 2 (press Return for 1): "
-fi
-case "$choice" in
-  1) components=(--components skills) ;;
-  2) components=(--components none) ;;
-  "")
-    if [[ -f "$saved_choice" ]]; then components=(); else components=(--components skills); fi
-    ;;
-  *)
-    print "That was not 1 or 2. Nothing changed."
-    read -k 1 "?Press any key to close."
-    print ""
-    exit 0
-    ;;
-esac
+print "The optional learning skills, Brief me and Meditate, retired in 7.0."
+print "This update removes the copy an earlier Super-outer installed."
+components=(--components none)
 print ""
 read "reply?Continue? Type YES: "
 if [[ "$reply" != "YES" ]]; then

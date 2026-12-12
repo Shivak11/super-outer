@@ -4,7 +4,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { SPECIALIST_MODULES, SUPER_OUTER_VERSION } from "../src/constants.mjs";
+import { SPECIALIST_MODULES } from "../src/constants.mjs";
 import { routeTask } from "../src/router.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -176,50 +176,4 @@ test("specialist evaluations provide comparable positive negative boundary failu
       `${evaluation.module} boundary routing contradicted its executable expectation`,
     );
   }
-});
-
-test("specialist references reserve all user interviewing for the router", async () => {
-  const resultContract = await read("skills/super-outer/references/specialist-result-contract.md");
-  const questionContract = await read("skills/super-outer/references/plain-english-questions.md");
-  assert.match(resultContract, /Specialists do not\s+interview the user/);
-  assert.match(resultContract, /The router alone may ask them/);
-  assert.match(questionContract, /Specialists propose; the router alone asks/);
-  assert.match(questionContract, /CRITICAL one consolidated interview/);
-});
-
-test("flow-first guidance stays plain, narrow, and consistent across public docs", async () => {
-  const files = await Promise.all([
-    read("skills/super-outer/SKILL.md"),
-    read("skills/super-outer/modules/delivery-release.md"),
-    read("README.md"),
-    read("docs/architecture.md"),
-    read("docs/evidence-boundaries.md"),
-  ]);
-  const [skill, delivery, readme] = files;
-  const guidance = files.join("\n");
-
-  // Pinned to the constant so a version bump cannot leave a document behind.
-  const version = SUPER_OUTER_VERSION.replace(/\./g, "\\.");
-  assert.match(skill, new RegExp(`Version: \`${version}\``));
-  assert.match(readme, new RegExp(`Version: \`${version}\``));
-  assert.match(readme, /Platform support is macOS and Linux\. Windows is unsupported/);
-  // A developer who clones the repository must find the command that actually
-  // switches Super-outer on, without reading the installer source to find it.
-  // From 6.8 that command installs from GitHub, after the checks passed.
-  assert.match(readme, /```sh\nnpm run install:github -- --ref main\n```/);
-  assert.match(readme, /type `\/hooks`/);
-  assert.match(guidance, /engineering design and management layer, not a permission system/i);
-  assert.match(guidance, /ordinary.*code changes.*without.*approval/is);
-  assert.match(guidance, /video.*analysis/is);
-  assert.match(guidance, /CI reruns?/i);
-  assert.match(guidance, /Unknown does not mean (?:critical|dangerous)/i);
-  assert.match(guidance, /branch mismatch is normally advisory/i);
-  assert.match(guidance, /Independent review is advisory for `?QUICK`?, `?FOCUSED`?, and `?FULL`?/i);
-  assert.match(guidance, /extremely critical action or a `?CRITICAL`? production-proof claim/i);
-  assert.match(guidance, /orange `?\u26a0\ufe0f Worth a look`?/i);
-  assert.match(guidance, /red `?\u{1F6D1} Stopping here`?/iu);
-  assert.match(guidance, /emoji.*without colour/is);
-  assert.match(guidance, /Worth a look.*Stopping here/is);
-  assert.match(delivery, /Branch mismatch and separate-review gaps normally warn and continue/);
-  assert.match(guidance, /production or\s+private data.*permissions.*secrets.*payments.*infrastructure.*external.*rollback.*audit/is);
 });

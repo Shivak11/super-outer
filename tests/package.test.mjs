@@ -5,6 +5,10 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import test from "node:test";
 import { buildPackage, verifyPackage } from "../scripts/build-package.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
+
+// Files a test writes (evidence, packages) go in one folder that is removed at exit.
+const FILES = tempDir("super-outer-package-files-");
 
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
@@ -26,10 +30,10 @@ const extractStoredZip = (filename, destination) => {
 };
 
 const sourceFixture = () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-package-source-"));
+  const root = tempDir("super-outer-package-source-");
   for (const relative of [".codex-plugin/plugin.json", ".claude-plugin/plugin.json"]) {
     fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
-    fs.writeFileSync(path.join(root, relative), JSON.stringify({ name: "super-outer", version: "6.11.0" }));
+    fs.writeFileSync(path.join(root, relative), JSON.stringify({ name: "super-outer", version: "7.0.0" }));
   }
   fs.mkdirSync(path.join(root, "hooks"), { recursive: true });
   fs.writeFileSync(path.join(root, "hooks/hooks.json"), "{}\n");
@@ -47,9 +51,9 @@ const sourceFixture = () => {
 
 test("two deterministic builds are byte-identical and verify against SHA256", () => {
   const root = sourceFixture();
-  const first = buildPackage({ root, outputFile: path.join(os.tmpdir(), `super-outer-a-${process.pid}.zip`) });
+  const first = buildPackage({ root, outputFile: path.join(FILES, `super-outer-a-${process.pid}.zip`) });
   fs.utimesSync(path.join(root, "hooks/hooks.json"), new Date(), new Date());
-  const second = buildPackage({ root, outputFile: path.join(os.tmpdir(), `super-outer-b-${process.pid}.zip`) });
+  const second = buildPackage({ root, outputFile: path.join(FILES, `super-outer-b-${process.pid}.zip`) });
   assert.equal(first.sha256, second.sha256);
   assert.deepEqual(fs.readFileSync(first.package), fs.readFileSync(second.package));
   const verified = verifyPackage({ packageFile: first.package, checksumFile: first.checksumFile });
@@ -61,7 +65,7 @@ test("two deterministic builds are byte-identical and verify against SHA256", ()
 });
 
 test("package verification rejects corruption", () => {
-  const built = buildPackage({ root: sourceFixture(), outputFile: path.join(os.tmpdir(), `super-outer-corrupt-${process.pid}.zip`) });
+  const built = buildPackage({ root: sourceFixture(), outputFile: path.join(FILES, `super-outer-corrupt-${process.pid}.zip`) });
   const buffer = fs.readFileSync(built.package);
   const nameLength = buffer.readUInt16LE(26);
   const extraLength = buffer.readUInt16LE(28);
@@ -87,7 +91,7 @@ test("Git packaging excludes ignored and untracked credentials while the extract
   fs.writeFileSync(path.join(root, "cloud-credentials.json"), "{\"secret\":true}\n");
   fs.writeFileSync(path.join(root, "untracked-note.txt"), "not part of the release\n");
 
-  const output = path.join(os.tmpdir(), `super-outer-private-${process.pid}.zip`);
+  const output = path.join(FILES, `super-outer-private-${process.pid}.zip`);
   const built = buildPackage({ root, outputFile: output });
   const verified = verifyPackage({ packageFile: built.package, checksumFile: built.checksumFile });
   const names = verified.entries.map((entry) => entry.name);
@@ -95,7 +99,7 @@ test("Git packaging excludes ignored and untracked credentials while the extract
   assert.ok(names.includes("super-outer/bin/super-outer.mjs"));
   assert.ok(names.includes("super-outer/src/runtime.mjs"));
 
-  const extracted = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-extracted-"));
+  const extracted = tempDir("super-outer-extracted-");
   extractStoredZip(built.package, extracted);
   const result = execFileSync(process.execPath, [path.join(extracted, "super-outer/bin/super-outer.mjs")], { encoding: "utf8" });
   assert.equal(result, "SELF_CONTAINED\n");
@@ -162,4 +166,16 @@ test("credential examples and redaction placeholders do not trigger the package 
   assert.doesNotThrow(() =>
     buildPackage({ root, outputFile: path.join(root, "redacted-examples.zip") }),
   );
+});
+
+test("the files agents use when working on this repository stay out of the package", () => {
+  const root = sourceFixture();
+  for (const relative of [".claude/skills/verify/SKILL.md", ".claude/skills/steward/SKILL.md", "REVIEW.md"]) {
+    fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
+    fs.writeFileSync(path.join(root, relative), "repository-only\n");
+  }
+  const built = buildPackage({ root, outputFile: path.join(FILES, `super-outer-repo-files-${process.pid}.zip`) });
+  const names = verifyPackage({ packageFile: built.package, checksumFile: built.checksumFile }).entries.map((entry) => entry.name);
+  assert.equal(names.some((name) => name.includes("/.claude/") || name.endsWith("/REVIEW.md")), false);
+  assert.ok(names.some((name) => name.endsWith(".claude-plugin/plugin.json")), "the plugin manifest still ships");
 });

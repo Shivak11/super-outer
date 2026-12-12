@@ -6,9 +6,10 @@ import path from "node:path";
 
 import { readProjectFacts } from "../src/project-facts.mjs";
 import { routeTask } from "../src/router.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const repo = (files = {}) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "so-facts-"));
+  const root = tempDir("so-facts-");
   for (const [name, body] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
     fs.writeFileSync(path.join(root, name), body);
@@ -89,7 +90,7 @@ test("anchors written on one line, as the product brief shows them", async () =>
   const os = await import("node:os");
   const p = await import("node:path");
   const { readProjectFacts } = await import("../src/project-facts.mjs");
-  const dir = fs.mkdtempSync(p.join(os.tmpdir(), "pf-inline-"));
+  const dir = tempDir("pf-inline-");
   fs.mkdirSync(p.join(dir, ".engineering/super-outer"), { recursive: true });
   fs.writeFileSync(p.join(dir, ".engineering/super-outer/product-brief.md"), "Scale: now: 1 owner; next: 100 users in weeks\n");
   const { anchors } = readProjectFacts(dir);

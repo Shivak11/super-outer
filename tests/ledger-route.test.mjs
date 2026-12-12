@@ -8,6 +8,7 @@ import path from "node:path";
 import { LEDGER_PATH, ledgerRouteLines, routeLedgerCheck } from "../src/sequencing.mjs";
 import { defaultSearch, searchTerms } from "../src/archetypes.mjs";
 import { isolatedEnv } from "./helpers/isolated-env.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 // Routing checks the deferral ledger on its own, so the owner hears about a
 // deferred part that has come due without anyone running `ledger check`.
@@ -35,7 +36,7 @@ const waitsOnNumber = (id) => entry(id, {
 
 // git grep searches tracked files only, so every fixture file is committed.
 const repo = ({ ledger = null, ledgerText = null, files = {} } = {}) => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-ledger-route-"));
+  const root = tempDir("super-outer-ledger-route-");
   git(root, "init", "-b", "main");
   git(root, "config", "user.email", "test@example.com");
   git(root, "config", "user.name", "Test");
@@ -56,7 +57,7 @@ const repo = ({ ledger = null, ledgerText = null, files = {} } = {}) => {
 const ledgerOf = (...entries) => ({ schema_version: "1.0.0", entries });
 
 const session = () => ({
-  stateDir: fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-ledger-route-state-")),
+  stateDir: tempDir("super-outer-ledger-route-state-"),
   id: `ledger-session-${Math.random().toString(16).slice(2)}`,
 });
 

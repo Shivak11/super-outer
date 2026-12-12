@@ -1,6 +1,6 @@
 # Super-outer v__SUPER_OUTER_VERSION__ developer update
 
-This package switches Super-outer on for Claude Code, Codex and Cursor on this
+This package switches Super-outer on for Claude Code and Codex on this
 computer. If you have the repository cloned instead, you do not need this
 package at all: run `npm run install:github -- --ref <branch-or-tag>` in the
 clone and stop reading here.
@@ -15,10 +15,9 @@ It needs the `gh` command, signed in to an account that can see
 
 1. Quit Claude Code and Codex.
 2. Double-click `Install Super-outer.command`.
-3. Choose 1 for the optional learning skills, or 2 for no optional part.
-4. Type `YES` once.
-5. Restart Claude Code and Codex when the installer finishes.
-6. Open Codex and type `/hooks`. After an update that changes hook scripts,
+3. Type `YES` once.
+4. Restart Claude Code and Codex when the installer finishes.
+5. Open Codex and type `/hooks`. After an update that changes hook scripts,
    Codex skips them until you review them once: review and trust the
    Super-outer entries, then start a new session. The installer says
    "installed, pending your review" until you have.
@@ -46,17 +45,14 @@ confirm once.
   phrases. Approval is reserved for a concrete extreme consequence.
 - Missing, stale, branch-mismatched, or multiple OUTER task records may produce
   a warning, but do not block ordinary tools, commits, integration merges, or CI.
-- Cursor, where present, gets the Super-outer bridge and skills, and rollback
-  puts its files back.
+- Cursor is no longer supported from 7.0, and this update does not change
+  Cursor's files.
 
 ## Optional parts
 
-- The learning skills are Brief me and Meditate, for Claude Code and Codex.
-  Brief me gives you the vocabulary of a field before you build in it, with
-  each term's source page and an example request. Meditate turns a finished
-  stretch of work into a short visual study that starts with a map of how the
-  thing you built works.
-- Your choice is saved. A later update keeps it unless you choose again.
+- This release has no optional part. The learning skills, Brief me and
+  Meditate, retired in 7.0. This update removes the copy an earlier
+  Super-outer installed; rollback puts it back.
 
 Repositories that still contain the old v3 `outer-delivery-gate` have a
 separate, repository-local legacy rule. This global update does not silently

@@ -269,7 +269,10 @@ const GENERAL_MOMENTS = Object.freeze([
 const CODE_ONLY = Object.freeze([
   ":(exclude,glob)**/skills/super-outer/**", ":(exclude,glob)**/skills/draw-system-diagram/**", ":(exclude,glob)**/skills/team-technical-diagram/**",
   ":(exclude,glob)**/skills/jev-opportunities/**", ":(exclude,glob)**/skills/caveman-opportunities/**",
-  ":(exclude,glob)**/skills/edge-cases/**", ":(exclude,glob)**/skills/agent-tool-review/**", ":(exclude,glob)**/skills/eval-design/**",
+  ":(exclude,glob)**/skills/edge-cases/**", ":(exclude,glob)**/skills/agent-tool-review/**", ":(exclude,glob)**/skills/eval-design/**", ":(exclude,glob)**/skills/gearbox/**",
+  ":(exclude,glob)**/skills/break-the-service/**", ":(exclude,glob)**/skills/test-with-a-user-cabinet/**",
+  ":(exclude,glob)**/skills/build-even-glasses-app/**", ":(exclude,glob)**/skills/clean-up-mac/**", ":(exclude,glob)**/skills/manage-jira-work/**",
+  ":(exclude,glob)**/skills/harness-fit/**", ":(exclude,glob)**/skills/taste-fit/**",
   ":(exclude,glob).engineering/**", ":(exclude,glob)docs/**",
   ":(exclude,glob)**/*.md", ":(exclude,glob)**/*.mdx", ":(exclude,glob)**/package.json",
   ":(exclude,glob)**/package-lock.json", ":(exclude,glob)**/pnpm-lock.yaml", ":(exclude,glob)**/yarn.lock", ":(exclude,glob)**/bun.lock*",

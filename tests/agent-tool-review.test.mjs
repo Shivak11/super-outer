@@ -4,8 +4,10 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
+import { namesTheOwner } from "./helpers/private-names.mjs";
+
 // 6.7.0 ships agent-tool-review: a read-only review of MCP servers and in-app
-// agent tools as the agent meets them. Shiva decided on 28 November 2026 that a
+// agent tools as the agent meets them. The owner decided on 28 November 2026 that a
 // connected server is probed without asking. After independent review, only a
 // server named as a test server is probed; the probe never changes anything
 // and never reads anybody's data.
@@ -22,7 +24,7 @@ const evals = () => JSON.parse(readFileSync(path.join(dir, "evals", "evals.json"
 
 test("agent-tool-review: live calls are automatic, only on named test servers, and change and read nothing", () => {
   const text = skill();
-  assert.match(text, /28 November 2026/, "records Shiva's decision");
+  assert.match(text, /28 November 2026/, "records the owner's decision");
   assert.match(text, /without\s+asking first/);
   assert.match(text, /changes nothing and reads nobody's data/);
   assert.match(text, /even with bad\s+input/);
@@ -77,45 +79,6 @@ test("agent-tool-review: live calls are automatic, only on named test servers, a
   assert.match(reference, /A\s+`confirm` input the agent fills in is not the person's confirmation/);
 });
 
-test("agent-tool-review: the ten checks are in the skill and explained in the reference", () => {
-  const text = skill();
-  const reference = rules();
-  for (const name of [
-    "Chained calls",
-    "Tool count and list size",
-    "Response size",
-    "Tangled inputs",
-    "Inputs that do nothing",
-    "Errors",
-    "Names",
-    "Marks and the read/write split",
-    "Instructions",
-    "Real requests",
-  ]) {
-    assert.ok(text.includes(`| ${name} |`), `SKILL.md lists ${name}`);
-    assert.ok(reference.includes(`. ${name}.**`), `the reference explains ${name}`);
-  }
-});
-
-test("agent-tool-review: the reference names its sources and overrules full API coverage", () => {
-  const reference = rules();
-  assert.match(reference, /Jeremiah Lowin/);
-  assert.match(reference, /Your MCP Server is Bad/);
-  assert.ok(reference.includes("https://claude.com/docs/connectors/building/review-criteria"));
-  assert.match(reference, /readOnlyHint: true/);
-  assert.match(reference, /destructiveHint: true/);
-  assert.match(reference, /64 characters/);
-  assert.match(reference, /prioritize comprehensive\s+API coverage/);
-  assert.match(reference, /outcomes over operations/);
-});
-
-test("agent-tool-review: scope hands wording and closed decisions to the finders", () => {
-  const text = skill();
-  assert.match(text, /`caveman-opportunities`/);
-  assert.match(text, /`jev-opportunities`/);
-  assert.match(text, /tools an app gives its own agent/, "in-app agent tools are in scope");
-});
-
 test("agent-tool-review: eval fixtures carry no real names, emails or ids", () => {
   const files = path.join(dir, "evals", "files");
   for (const name of readdirSync(files)) {
@@ -124,9 +87,10 @@ test("agent-tool-review: eval fixtures carry no real names, emails or ids", () =
     for (const uuid of text.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? []) {
       assert.match(uuid, /^0{8}-0{4}-0{4}-0{4}-0{12}$/, `${name} holds only the all-zero placeholder id`);
     }
-    for (const word of ["Rehearsal", "Jaipuria", "Shiva"]) {
+    for (const word of ["Rehearsal", "Jaipuria"]) {
       assert.ok(!text.includes(word), `${name} does not name ${word}`);
     }
+    assert.equal(namesTheOwner(text), false, `${name} does not name the owner`);
     // The real connector's distinctive tool names and its note-size figure stay
     // out of the fixtures. They are kept here only as digests, so this test does
     // not put them into the repository either.

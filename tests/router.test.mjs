@@ -3,7 +3,6 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import {
-  ARCHETYPE_QUESTION_BUDGET,
   QUESTION_BUDGETS,
   SCORE_DIMENSIONS,
   SPECIALIST_MODULES,
@@ -29,6 +28,7 @@ test("route decisions expose exactly the versioned schema fields", () => {
     "material",
     "mode",
     "question_budget",
+    "review_tier",
     "schema_version",
     "scores",
     "selected_modules",
@@ -42,16 +42,11 @@ for (const scenario of goldenScenarios) {
     const route = routeTask({ description: scenario.description });
     assert.equal(route.mode, scenario.expectedMode);
     assert.deepEqual(selectedModuleIds(route).sort(), scenario.expectedModules.sort());
-    // A matched anticipation library raises the ceiling above its tier. Before
-    // 5.5.0 a full specialist room suppressed the match, so tier ceiling and
-    // allowance were always identical and this assertion could not tell the
-    // difference between the two rules.
-    assert.equal(
-      route.question_budget,
-      route.archetypes.length > 0
-        ? Math.max(QUESTION_BUDGETS[route.mode], ARCHETYPE_QUESTION_BUDGET)
-        : QUESTION_BUDGETS[route.mode],
-    );
+    // Until 7.0 a matched anticipation library raised the ceiling above its
+    // tier. Before 5.5.0 a full specialist room suppressed the match, so tier
+    // ceiling and allowance were always identical. From 7.0 the allowance is
+    // the depth's own again, library or not.
+    assert.equal(route.question_budget, QUESTION_BUDGETS[route.mode]);
     assert.equal(route.schema_version, "1.0.0");
     assert.equal(route.task_id, "unbound-task");
   });

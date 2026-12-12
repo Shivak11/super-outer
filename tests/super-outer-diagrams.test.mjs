@@ -3,13 +3,13 @@
 // from. When one fails, redraw that part of the picture first, then update its
 // facts block (docs/diagrams/README.md says how). No network, no hook runs.
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
 import { APPROVAL_TTL_MS } from "../src/approval.mjs";
-import { ARCHETYPE_QUESTION_BUDGET, QUESTION_BUDGETS, REVIEW_MODES, SPECIALIST_MODULES, SUPER_OUTER_VERSION } from "../src/constants.mjs";
+import { QUESTION_BUDGETS, REVIEW_MODES, SPECIALIST_MODULES, SUPER_OUTER_VERSION } from "../src/constants.mjs";
 import { ENDPOINT } from "../src/jev/client.mjs";
 import { PROMPT_LIMITS } from "../src/jev/judge.mjs";
 import { loadSettings } from "../src/jev/settings.mjs";
@@ -18,6 +18,7 @@ import { LEDGER_PATH } from "../src/sequencing.mjs";
 import { LATER_DAYS as SESSION_LATER_DAYS } from "../src/session-start.mjs";
 import { TOOL_CHECK_PATH } from "../src/stack-facts.mjs";
 import { ANSWERS, LATER_DAYS, LIMITS, auditVerdict, scanSkillText } from "../src/tool-check.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (file) => readFileSync(new URL(file, ROOT), "utf8");
@@ -52,12 +53,10 @@ test("the architecture diagram names the version, hosts and hook events the sour
   const claude = Object.keys(JSON.parse(read("hooks/hooks.json")).hooks);
   for (const event of arch.hookEvents) assert.ok(claude.includes(event), `hooks/hooks.json no longer runs the hook on ${event}; redraw the prompt hook box`);
 
-  const cursor = Object.keys(JSON.parse(read("adapters/cursor/hooks.json")).hooks);
-  for (const event of arch.cursorEvents) assert.ok(cursor.includes(event), `Cursor no longer sends ${event}; redraw the Cursor bridge`);
-  const cursorStarts = cursor.some((event) => /session/i.test(event)) || /SessionStart/.test(read("adapters/cursor/bridge.mjs"));
-  assert.equal(arch.cursorSessionStart, cursorStarts, "the Cursor bridge box says Cursor has no session-start event");
-
-  assert.deepEqual(arch.hosts, ["Claude Code", "Codex", "Cursor"]);
+  // Cursor was dropped in 7.0 (owner decision 9): no bridge ships, and the picture draws none.
+  assert.ok(!existsSync(new URL("adapters/cursor", ROOT)), "a Cursor adapter is back; redraw the hosts");
+  assert.ok(!/Cursor/.test(read("docs/diagrams/super-outer-architecture.svg")), "the picture still draws Cursor");
+  assert.deepEqual(arch.hosts, ["Claude Code", "Codex"]);
 });
 
 test("the architecture diagram counts the specialists, review agents and shipped skills", () => {
@@ -72,15 +71,16 @@ test("the architecture diagram counts the specialists, review agents and shipped
   const shipped = list("skills/").filter((entry) => entry.isDirectory() && entry.name !== "super-outer").map((entry) => entry.name);
   assert.deepEqual([...arch.shippedSkills].sort(), shipped.sort(), "redraw the skills that ship with it");
 
-  const learning = list("optional/super-outer-learning/skills/").filter((entry) => entry.isDirectory()).map((entry) => entry.name);
-  assert.deepEqual([...arch.optionalParts].sort(), learning.sort(), "redraw the optional parts");
+  // The public package ships no optional part, so the folder may be absent.
+  const optional = existsSync(new URL("optional/", ROOT)) ? list("optional/").filter((entry) => entry.isDirectory()).map((entry) => entry.name) : [];
+  assert.deepEqual([...arch.optionalParts].sort(), optional.sort(), "redraw the optional parts");
 });
 
 test("the architecture diagram describes Jev as the source does", () => {
   assert.equal(arch.jevHost, new URL(ENDPOINT).hostname, "Jev is reached somewhere else now; redraw its box");
   assert.equal(arch.jevCharacters, PROMPT_LIMITS.stateCharacters);
   assert.equal(request.jevCharacters, PROMPT_LIMITS.stateCharacters);
-  const empty = mkdtempSync(path.join(os.tmpdir(), "super-outer-diagram-"));
+  const empty = tempDir("super-outer-diagram-");
   try {
     assert.equal(loadSettings({ env: {}, configDir: empty }).state, arch.jevWithoutKey, "Jev is no longer off without a key; its box may stop being dashed");
   } finally {
@@ -126,7 +126,8 @@ test("the traced request routes as the strip says", () => {
 test("the request pipeline states the depths, allowances, approach and proof", () => {
   assert.deepEqual(request.depths, REVIEW_MODES);
   assert.deepEqual(request.questionAllowance, QUESTION_BUDGETS, "redraw the band 1 closing lines");
-  assert.equal(request.knownBuildAllowance, ARCHETYPE_QUESTION_BUDGET);
+  // From 7.0 a known kind of build adds failure modes, not questions.
+  assert.equal(request.knownBuildAllowance, undefined, "a known kind of build no longer raises the allowance; redraw band 1");
 
   const approach = read("skills/super-outer/references/engineering-approach.md");
   assert.deepEqual(request.approachLines, [...approach.matchAll(/^### \d+\. (\w+)/gm)].map((match) => match[1]), "redraw Plan the build");

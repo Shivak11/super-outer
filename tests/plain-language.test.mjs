@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -237,21 +238,30 @@ test("rejects malformed choices rather than asking vague questions", () => {
   assert.equal(interview.omitted[0].reason, "missing_plain_language_context");
 });
 
-test("an archetype allowance above the tier budget is honoured on FULL work", () => {
-  // The router raises the allowance to 12 when an archetype matches. Capping it
-  // back to the FULL tier's 7 would silently drop the anticipated questions.
+// Until 7.0 a matched archetype raised the ceiling to twelve. From 7.0 the
+// depth's ceiling binds with or without a library (owner decision, 11
+// December 2026): the library's failure modes are checked against the
+// repository first, and the questions left over still fit the depth.
+test("the depth's ceiling binds on FULL work, with a matched archetype or without one", () => {
   const findings = [
     {
       specialistId: "product_ui_ux_motion",
       decisions: Array.from({ length: 10 }, (_, index) => decision(`moment-${index}`)),
     },
   ];
-  const withArchetype = { ...route("FULL", 12), archetypes: [{ id: "new-product-setup" }] };
+  const withArchetype = { ...route("FULL", 7), archetypes: [{ id: "new-product-setup" }] };
   const interview = consolidateQuestions({ route: withArchetype, findings });
-  assert.equal(interview.questions.length, 10);
+  assert.equal(interview.questions.length, 7);
   assert.doesNotThrow(() => assertQuestionBudget(interview));
-  // Without an archetype the tier stays a hard ceiling.
-  assert.equal(consolidateQuestions({ route: route("FULL", 12), findings }).questions.length, 7);
+  assert.equal(consolidateQuestions({ route: route("FULL", 7), findings }).questions.length, 7);
+});
+
+// The skill must not tell the model the opposite of the router: from 7.0 a
+// matched archetype adds failure modes, not questions (the route's allowance
+// line says the same, tests/review-ladder-hook.test.mjs).
+test("no shipped skill text says an archetype raises the question ceiling", () => {
+  const skill = readFileSync(new URL("../skills/super-outer/SKILL.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  assert.doesNotMatch(skill, /archetype[^.]{0,60}raises the question ceiling|question ceiling to twelve/i);
 });
 
 test("an empty interview does not claim the code answered anything", () => {

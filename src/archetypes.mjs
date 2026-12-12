@@ -11,7 +11,7 @@ const CORE_ARCHETYPE_DIR = join(
 
 /**
  * Archetypes match on *product* nouns — "voice", "recording", "upload",
- * "refunds" — because that is the vocabulary owners actually type.
+ * "refunds" — because that is the vocabulary the owner actually types.
  *
  * This is the whole reason the layer exists. `triggerGroups` in constants.mjs
  * matches engineering vocabulary (`retry`, `idempotency`, `backfill`) that a
@@ -73,8 +73,8 @@ function readDirectory(directory, source) {
   try {
     if (!statSync(directory).isDirectory()) return archetypes;
   } catch {
-    // A missing vault is the ordinary case under Codex, Cursor, CI, and any
-    // install that is not the author's laptop. Degrade silently, as the glossary does.
+    // A missing vault is the ordinary case under Codex, CI, and any
+    // install that is not the owner's laptop. Degrade silently, as the glossary does.
     return archetypes;
   }
   for (const name of readdirSync(directory).sort()) {
@@ -216,6 +216,14 @@ const SEARCH_EXCLUDES = Object.freeze([
   ":(exclude,glob)**/skills/edge-cases/**",
   ":(exclude,glob)**/skills/agent-tool-review/**",
   ":(exclude,glob)**/skills/eval-design/**",
+  ":(exclude,glob)**/skills/gearbox/**",
+  ":(exclude,glob)**/skills/break-the-service/**",
+  ":(exclude,glob)**/skills/test-with-a-user-cabinet/**",
+  ":(exclude,glob)**/skills/build-even-glasses-app/**",
+  ":(exclude,glob)**/skills/clean-up-mac/**",
+  ":(exclude,glob)**/skills/manage-jira-work/**",
+  ":(exclude,glob)**/skills/harness-fit/**",
+  ":(exclude,glob)**/skills/taste-fit/**",
   ":(exclude,glob).engineering/super-outer/**",
 ]);
 

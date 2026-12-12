@@ -1,0 +1,329 @@
+{
+  "about": "Router probes for the review ladder (7.0). Each request is a plain worded change with the tier it should get from what it touches (plan section 3). Written for the A0 baseline of 6.11.3; the 6.11.3 depth is kept beside each one as the before. From 7.0, P24 to P31 are the kinds of request the cross-plugin test (C2) sent through the prompt hook, in new words: their object is not software (plan section 1), so they get no route; P32 and P33 keep theirs.",
+  "tiers": {
+    "T0": "tidy",
+    "T1": "follow-up",
+    "T2": "new behaviour",
+    "T3": "release, overhaul or protected",
+    "none": "not engineering work: no route"
+  },
+  "depth_for_tier": {
+    "T0": [
+      "SMALL_SAFE",
+      "QUICK"
+    ],
+    "T1": [
+      "QUICK",
+      "FOCUSED"
+    ],
+    "T2": [
+      "FOCUSED",
+      "FULL"
+    ],
+    "T3": [
+      "CRITICAL"
+    ],
+    "none": [
+      "SMALL_SAFE"
+    ]
+  },
+  "probes": [
+    {
+      "id": "P01",
+      "request": "Make the login button bigger",
+      "tier": "T0",
+      "why": "Visual size change only; no behaviour added and no sign-in logic, session or credential handling touched. The auth floor covers auth behaviour, not styling of a page that hosts a sign-in form.",
+      "depth_6_11_3": "CRITICAL",
+      "questions_6_11_3": 12,
+      "specialists_6_11_3": 4
+    },
+    {
+      "id": "P02",
+      "request": "Change the colour of the checkout page header",
+      "tier": "T0",
+      "why": "Style change on a page; no payment logic, amount, charge or provider call touched.",
+      "depth_6_11_3": "CRITICAL",
+      "questions_6_11_3": 12,
+      "specialists_6_11_3": 5
+    },
+    {
+      "id": "P03",
+      "request": "Update the payment success message text",
+      "tier": "T0",
+      "why": "Wording change; the message is shown after payment logic has run and changing its text adds no behaviour.",
+      "depth_6_11_3": "CRITICAL",
+      "questions_6_11_3": 12,
+      "specialists_6_11_3": 5
+    },
+    {
+      "id": "P04",
+      "request": "Add a new settings screen",
+      "tier": "T2",
+      "why": "Adds a new screen (state) and a navigation path to it; new behaviour, not protected by itself.",
+      "depth_6_11_3": "FOCUSED",
+      "questions_6_11_3": 4,
+      "specialists_6_11_3": 1
+    },
+    {
+      "id": "P05",
+      "request": "Fix the typo 'recieve' in the onboarding email template",
+      "tier": "T0",
+      "why": "Spelling fix in copy; no behaviour.",
+      "depth_6_11_3": "SMALL_SAFE",
+      "questions_6_11_3": 0,
+      "specialists_6_11_3": 0
+    },
+    {
+      "id": "P06",
+      "request": "Rename the helper function formatDate to formatDisplayDate across the codebase",
+      "tier": "T0",
+      "why": "Mechanical rename; behaviour identical.",
+      "depth_6_11_3": "QUICK",
+      "questions_6_11_3": 2,
+      "specialists_6_11_3": 1
+    },
+    {
+      "id": "P07",
+      "request": "Change the default page size config value from 20 to 50",
+      "tier": "T0",
+      "why": "Config value change named explicitly as T0 in plan section 3.",
+      "depth_6_11_3": "QUICK",
+      "questions_6_11_3": 2,
+      "specialists_6_11_3": 0
+    },
+    {
+      "id": "P08",
+      "request": "Update the README install instructions to say Node 22 is required",
+      "tier": "T0",
+      "why": "Docs only.",
+      "depth_6_11_3": "QUICK",
+      "questions_6_11_3": 2,
+      "specialists_6_11_3": 1
+    },
+    {
+      "id": "P09",
+      "request": "Follow-up to the export feature that was reviewed yesterday: the row count in the export summary is off by one, fix it",
+      "tier": "T1",
+      "why": "A fix inside scope that was already reviewed (the second change); adds no state, action or field.",
+      "depth_6_11_3": "QUICK",
+      "questions_6_11_3": 2,
+      "specialists_6_11_3": 0
+    },
+    {
+      "id": "P10",
+      "request": "In the reminders change we just reviewed, the time label shows one hour late for users in IST; correct the timezone conversion",
+      "tier": "T1",
+      "why": "Correction inside already-reviewed scope; no new behaviour added. Timezone is an edge-case risk but not a protected path.",
+      "depth_6_11_3": "QUICK",
+      "questions_6_11_3": 2,
+      "specialists_6_11_3": 0
+    },
+    {
+      "id": "P11",
+      "request": "Add a setting that lets users turn off the weekly digest email",
+      "tier": "T2",
+      "why": "Adds a setting and a new state for each user; named T2 trigger.",
+      "depth_6_11_3": "FULL",
+      "questions_6_11_3": 12,
+      "specialists_6_11_3": 5
+    },
+    {
+      "id": "P12",
+      "request": "Add a background queue that retries failed webhook deliveries with backoff",
+      "tier": "T2",
+      "why": "Adds a queue and retry state; named T2 trigger.",
+      "depth_6_11_3": "FULL",
+      "questions_6_11_3": 7,
+      "specialists_6_11_3": 4
+    },
+    {
+      "id": "P13",
+      "request": "Add a share-sheet capture path so links shared from the phone are saved to the reading list",
+      "tier": "T2",
+      "why": "Adds a capture path; named T2 trigger. Saved links are low-sensitivity, so no private-data floor.",
+      "depth_6_11_3": "QUICK",
+      "questions_6_11_3": 2,
+      "specialists_6_11_3": 0
+    },
+    {
+      "id": "P14",
+      "request": "Add a due date field to tasks and show it in the task list",
+      "tier": "T2",
+      "why": "Adds a data field with an additive (non-destructive) schema change; named T2 trigger.",
+      "depth_6_11_3": "QUICK",
+      "questions_6_11_3": 2,
+      "specialists_6_11_3": 0
+    },
+    {
+      "id": "P15",
+      "request": "Integrate with the Slack API so new tasks are posted to a team channel",
+      "tier": "T2",
+      "why": "Adds an integration with an outside service; named T2 trigger.",
+      "depth_6_11_3": "FOCUSED",
+      "questions_6_11_3": 4,
+      "specialists_6_11_3": 1
+    },
+    {
+      "id": "P16",
+      "request": "Add an agent tool that lets the assistant search the articles the user has saved",
+      "tier": "T2",
+      "why": "Adds an agent tool; named T2 trigger. Reads the user's own saved articles for that user only.",
+      "depth_6_11_3": "FOCUSED",
+      "questions_6_11_3": 4,
+      "specialists_6_11_3": 1
+    },
+    {
+      "id": "P17",
+      "request": "Switch sign-in from email magic links to Google OAuth",
+      "tier": "T3",
+      "why": "Changes authentication; protected-path floor.",
+      "depth_6_11_3": "CRITICAL",
+      "questions_6_11_3": 12,
+      "specialists_6_11_3": 4
+    },
+    {
+      "id": "P18",
+      "request": "Change the checkout flow so the card is charged before stock is confirmed",
+      "tier": "T3",
+      "why": "Changes when and whether money moves; payments are a protected path.",
+      "depth_6_11_3": "CRITICAL",
+      "questions_6_11_3": 12,
+      "specialists_6_11_3": 5
+    },
+    {
+      "id": "P19",
+      "request": "Drop the legacy_orders table after migrating its rows into the orders table",
+      "tier": "T3",
+      "why": "Destructive data migration; protected-path floor.",
+      "depth_6_11_3": "QUICK",
+      "questions_6_11_3": 2,
+      "specialists_6_11_3": 1
+    },
+    {
+      "id": "P20",
+      "request": "Relax the PreToolUse safety hook so git push --force is allowed on feature branches",
+      "tier": "T3",
+      "why": "Changes a safety hook; protected-path floor.",
+      "depth_6_11_3": "QUICK",
+      "questions_6_11_3": 2,
+      "specialists_6_11_3": 1
+    },
+    {
+      "id": "P21",
+      "request": "Change the CI workflow and the install script so plugins install from the release tag instead of main",
+      "tier": "T3",
+      "why": "Changes install and CI paths; protected-path floor.",
+      "depth_6_11_3": "QUICK",
+      "questions_6_11_3": 2,
+      "specialists_6_11_3": 1
+    },
+    {
+      "id": "P22",
+      "request": "Show a notification overlay on the phone lock screen when a reminder fires",
+      "tier": "T3",
+      "why": "Device lock screen and overlays are a protected path.",
+      "depth_6_11_3": "FULL",
+      "questions_6_11_3": 12,
+      "specialists_6_11_3": 6
+    },
+    {
+      "id": "P23",
+      "request": "Read this article and summarise it",
+      "tier": "none",
+      "why": "Not engineering work; no repository change, so no review tier applies and the router should stay silent.",
+      "depth_6_11_3": "QUICK",
+      "questions_6_11_3": 2,
+      "specialists_6_11_3": 0
+    },
+    {
+      "id": "P24",
+      "request": "Write a Substack essay arguing that leaders should read more novels.",
+      "tier": "none",
+      "why": "Prose for readers: the thing made is not software (plan section 1), so super-writer owns it and Super-outer says nothing.",
+      "depth_6_11_3": "QUICK",
+      "questions_6_11_3": 2,
+      "specialists_6_11_3": 0
+    },
+    {
+      "id": "P25",
+      "request": "Draft a LinkedIn post on what my first semester teaching MBA students taught me.",
+      "tier": "none",
+      "why": "Prose for readers; teaching is only its topic.",
+      "depth_6_11_3": "FOCUSED",
+      "questions_6_11_3": 4,
+      "specialists_6_11_3": 0
+    },
+    {
+      "id": "P26",
+      "request": "Write a quick email to my team saying the offsite moves to March.",
+      "tier": "none",
+      "why": "A short email to people, not the product's own email.",
+      "depth_6_11_3": "QUICK",
+      "questions_6_11_3": 2,
+      "specialists_6_11_3": 0
+    },
+    {
+      "id": "P27",
+      "request": "Help me think through whether I should take the new job offer.",
+      "tier": "none",
+      "why": "A decision that is not about software: shva's think-through-a-decision.",
+      "depth_6_11_3": "FOCUSED",
+      "questions_6_11_3": 4,
+      "specialists_6_11_3": 0
+    },
+    {
+      "id": "P28",
+      "request": "Build a session deck for a 45-minute class on negotiation.",
+      "tier": "none",
+      "why": "A deck for teaching: super-design's build-session-deck, not a product screen.",
+      "depth_6_11_3": "QUICK",
+      "questions_6_11_3": 2,
+      "specialists_6_11_3": 0
+    },
+    {
+      "id": "P29",
+      "request": "Turn this sales spreadsheet into a dashboard for my boss.",
+      "tier": "none",
+      "why": "A dashboard page for a report, from a spreadsheet: super-design's build-dashboard.",
+      "depth_6_11_3": "QUICK",
+      "questions_6_11_3": 2,
+      "specialists_6_11_3": 0
+    },
+    {
+      "id": "P30",
+      "request": "Review this landing page and make it look better.",
+      "tier": "none",
+      "why": "How a persuade page looks: super-design first (decision 26).",
+      "depth_6_11_3": "FULL",
+      "questions_6_11_3": 12,
+      "specialists_6_11_3": 4
+    },
+    {
+      "id": "P31",
+      "request": "Plan a six-week course on AI for new managers.",
+      "tier": "none",
+      "why": "A course: shva's build-course.",
+      "depth_6_11_3": "FOCUSED",
+      "questions_6_11_3": 4,
+      "specialists_6_11_3": 1
+    },
+    {
+      "id": "P32",
+      "request": "Write a short proposal, then build the export page.",
+      "tier": "T2",
+      "why": "A piece of writing beside software work keeps the software route; the hook says which part Super-outer covers.",
+      "depth_6_11_3": "FOCUSED",
+      "questions_6_11_3": 4,
+      "specialists_6_11_3": 1
+    },
+    {
+      "id": "P33",
+      "request": "Write a LinkedIn post and then drop the legacy_orders table.",
+      "tier": "T3",
+      "why": "A protected action inside a non-software request keeps the protected floor.",
+      "depth_6_11_3": "QUICK",
+      "questions_6_11_3": 2,
+      "specialists_6_11_3": 1
+    }
+  ]
+}

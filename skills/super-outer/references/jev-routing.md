@@ -38,10 +38,9 @@ path's floor, approval phrases, the safety check before tool calls, closure, or
 
 ## Where it runs
 
-Only in the prompt hook, which runs in Claude Code and, through the bridge, in
-Cursor. `super-outer route` always uses the word lists. Codex has no Super-outer
-prompt hook registered, and Hermes carries this skill without the hook, so both
-route on the word lists.
+Only in the prompt hook, which runs in Claude Code and Codex.
+`super-outer route` always uses the word lists, and Hermes carries this skill
+without the hook, so it routes on the word lists.
 
 ## Switching it on and off
 

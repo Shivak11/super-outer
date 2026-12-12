@@ -57,7 +57,7 @@ sweep; never for work with no agent tools. A person may also ask for it.
 
 ## 2. Probe a connected server
 
-The author decided on 28 November 2026 that a connected server is probed without
+The owner decided on 28 November 2026 that a connected server is probed without
 asking first. No written rule makes a probe safe where real people's data sits,
 so probe only a server that the owner, the plan they approved or the project's
 standing answers name as a test server holding seeded test data, not a copy of

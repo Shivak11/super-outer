@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { runCli } from "../src/cli.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 const capture = () => {
@@ -24,7 +25,7 @@ const invoke = async (argv, cwd) => {
 };
 
 test("a material task moves from repository understanding to bounded isolated proof", async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "super-outer-integration-repo-"));
+  const root = tempDir("super-outer-integration-repo-");
   git(root, "init", "-b", "main");
   git(root, "config", "user.email", "test@example.com");
   git(root, "config", "user.name", "Test");

@@ -60,6 +60,7 @@ import {
   TYPO_PROMPT,
 } from "../src/doctor.mjs";
 import { readCodexPluginHooks } from "./check-codex-hooks.mjs";
+import { codexReviewLine } from "../harness-kit/lib/doctor.mjs";
 import { BUNDLE_PROOF_KIND, compareInstalledTree, extractVerifiedBundle, normalizeSha256, verifyBundleArtifact } from "../src/verified-bundle.mjs";
 import { isMainModule } from "../src/is-main.mjs";
 
@@ -70,6 +71,8 @@ const SHIPPED_SKILL_CHECK = "super-outer:eval-design";
 const PINS = path.join(ROOT, "ci", "host-versions.json");
 const KEY_VARIABLES = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY", "OPENROUTER_API_KEY", "SUPER_OUTER_OPENROUTER_KEY"];
 export const HOST_PROOF_EXIT = Object.freeze({ pass: 0, fail: 1, unproved: 2 });
+// From 7.0 the installed `super-outer doctor` is the harness kit's: in a throwaway home it neither self-updates nor asks GitHub.
+export const KIT_DOCTOR_OFFLINE = Object.freeze(["--no-self-update", "--offline"]);
 
 /** The recorded "modified" inventory with its placeholder replaced by an installed plugin folder. */
 export const modifiedInventoryFixture = (codexPluginRoot) => {
@@ -333,26 +336,12 @@ export const runHostProof = async ({ options, env: baseEnv = process.env, log = 
       // Codex is replayed from the commands Codex itself listed, which is what it would run.
       if (host === "codex") replayTargets[host].registrations = (inventory.hooks ?? []).filter((hook) => String(hook.pluginId ?? "").startsWith("super-outer@"));
     }
-    // Cursor needs no CLI: its bridge and runtime are installed from the bundle's payload and replayed.
-    const cursorHome = path.join(base, "cursor-home");
-    fs.mkdirSync(path.join(cursorHome, ".cursor"), { recursive: true });
-    const cursorInstall = spawnSync(process.execPath, [path.join(payloadRoot, "scripts", "install-cursor.mjs")], {
-      encoding: "utf8", env: { ...env, HOME: cursorHome, SUPER_OUTER_INSTALL_HOME: cursorHome }, cwd: base, timeout: 300_000,
-    });
-    if (cursorInstall.status === 0) {
-      replayTargets.cursor = {
-        hookFile: path.join(cursorHome, ".cursor", "hooks", "super-outer-bridge.mjs"),
-        manifest: path.join(cursorHome, ".cursor", "hooks.json"),
-        runtimeRoot: path.join(cursorHome, ".super-outer", "cursor-runtime"),
-        home: cursorHome,
-      };
-    } else fail(`The Cursor installer from the bundle did not complete: ${(cursorInstall.stderr || cursorInstall.stdout).trim().slice(0, 300)}.`);
     report.replay.results = replayContract({ hosts: replayTargets, env, scratch: path.join(base, "replay") });
     for (const host of Object.keys(replayTargets)) {
       const results = report.replay.results.filter((result) => result.host === host);
       const passed = results.filter((result) => result.pass);
       const detail = results.map((result) => `${result.event}${result.case === "material" || result.case === "typo" ? ` (${result.case})` : ""}: ${result.expect === "route" ? "route line and receipt" : result.expect === "quiet" ? "quiet" : result.expect === "silent" ? `healthy silence (printed ${result.printed})` : result.expect === "allow" ? "allowed" : "not blocked"}, ${result.elapsed_ms} ms`).join("; ");
-      log(`  ${HOST_NAMES[host]}${host === "cursor" ? " (bridge and runtime installed from the bundle; Cursor itself was not started)" : ""}: ${passed.length} of ${results.length} answers as defined. ${detail}.`);
+      log(`  ${HOST_NAMES[host]}: ${passed.length} of ${results.length} answers as defined. ${detail}.`);
       for (const result of results.filter((entry) => !entry.pass)) fail(`Replay, ${HOST_NAMES[host]} ${result.event} (${result.case}): ${result.why}.`);
       if (results.length !== contractCases(host).length) fail(`Replay, ${HOST_NAMES[host]}: ${results.length} cases ran, ${contractCases(host).length} are defined.`);
     }
@@ -398,12 +387,13 @@ export const runHostProof = async ({ options, env: baseEnv = process.env, log = 
       const trust = [...new Set(listed.map((hook) => hook.trustStatus))];
       // Fresh profile: trust was never given, and automation cannot give it.
       const doctorCli = path.join(home, ".super-outer", "developer-marketplace", version, "plugins", "super-outer", "bin", "super-outer.mjs");
-      const doctorRun = spawnSync(process.execPath, [doctorCli, "doctor", "--home", home, "--project", project, "--hosts", "codex"], { encoding: "utf8", env, cwd: project, timeout: 300_000 });
+      const doctorRun = spawnSync(process.execPath, [doctorCli, "doctor", "--home", home, "--project", project, "--hosts", "codex", ...KIT_DOCTOR_OFFLINE], { encoding: "utf8", env, cwd: project, timeout: 300_000 });
       const checker = spawnSync(process.execPath, [path.join(root ?? payloadRoot, "scripts", "check-codex-hooks.mjs"), root ?? payloadRoot], { encoding: "utf8", env, cwd: project, timeout: 300_000 });
       report.codex_trust = {
         status_per_event: Object.fromEntries(listed.map((hook) => [hook.eventName, hook.trustStatus])),
         doctor_exit_code: doctorRun.status,
-        doctor_names_hooks_step: doctorRun.stdout.includes(CODEX_REVIEW_LINE),
+        // The installed doctor is the kit's from 7.0; it words the same step as codexReviewLine.
+        doctor_names_hooks_step: doctorRun.stdout.includes(CODEX_REVIEW_LINE) || doctorRun.stdout.includes(codexReviewLine("Super-outer")),
         readiness_checker_exit_code: checker.status,
         readiness_checker_says_untrusted: /untrusted/.test(checker.stderr),
       };
@@ -476,7 +466,7 @@ export const runHostProof = async ({ options, env: baseEnv = process.env, log = 
     if (installOk) {
       const doctorCli = path.join(home, ".super-outer", "developer-marketplace", version, "plugins", "super-outer", "bin", "super-outer.mjs");
       const runInstalledDoctor = (host) => {
-        const result = spawnSync(process.execPath, [doctorCli, "doctor", "--home", home, "--project", project, "--hosts", host, "--json"], { encoding: "utf8", env, cwd: project, timeout: 300_000, maxBuffer: 64 * 1024 * 1024 });
+        const result = spawnSync(process.execPath, [doctorCli, "doctor", "--home", home, "--project", project, "--hosts", host, "--json", ...KIT_DOCTOR_OFFLINE], { encoding: "utf8", env, cwd: project, timeout: 300_000, maxBuffer: 64 * 1024 * 1024 });
         let parsed = null;
         try { parsed = JSON.parse(result.stdout); } catch {}
         return { exit_code: result.status, report: parsed };

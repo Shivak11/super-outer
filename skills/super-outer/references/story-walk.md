@@ -22,6 +22,7 @@ Contents:
 - [The architecture pack](#the-architecture-pack)
 - [The stack recommendation](#the-stack-recommendation)
 - [Show the plan, then wait or proceed](#show-the-plan-then-wait-or-proceed)
+- [A short walk for new behaviour](#a-short-walk-for-new-behaviour)
 - [Example: the study-buddy agent](#example-the-study-buddy-agent)
 
 The walk runs after the [product brief](product-brief.md) and the
@@ -266,6 +267,27 @@ owner's own words, and wait when in doubt.
 An authorisation covers the request that carried it and nothing later. A new
 decision in a later message waits for the owner as before. It never accepts a
 rendered design and never approves a protected action.
+
+## A short walk for new behaviour
+
+The full walk above, with its hold for the owner, is for a new product and an
+overhaul. A change that adds behaviour to something that exists (a setting, a
+screen, a queue, a capture path, a data field, an integration or an agent tool)
+gets a short walk instead, and a fix or a tidy gets none.
+
+1. Name one person who will meet the change, and write the few moments the
+   change sits in: the first use, a normal use, **coming back to it later**
+   (the next day, after an update, on another device), and one thing going
+   wrong.
+2. For each moment, say what the person sees and does with the simplest
+   version, and where it fails. Check the failure against the code before
+   calling it one.
+3. Fix only what the walk finds, and show the moments and the fixes with the
+   plan, in plain words.
+
+The short walk does not wait for the owner. An owner decision it turns up is
+asked as one question, and only the work that depends on it pauses. The review
+ladder decides which changes get it ([review-ladder.md](review-ladder.md)).
 
 ## Example: the study-buddy agent
 

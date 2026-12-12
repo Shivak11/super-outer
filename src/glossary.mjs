@@ -53,8 +53,8 @@ function loadVaultEntries(vaultGlossaryDirectory) {
     if (!statSync(vaultGlossaryDirectory).isDirectory()) return entries;
     names = readdirSync(vaultGlossaryDirectory);
   } catch {
-    // An unreachable vault is the ordinary case under Codex, Cursor, CI, and
-    // any install that is not the author's laptop. Degrade silently.
+    // An unreachable vault is the ordinary case under Codex, CI, and
+    // any install that is not the owner's laptop. Degrade silently.
     return entries;
   }
 

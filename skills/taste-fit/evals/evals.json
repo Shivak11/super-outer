@@ -1,0 +1,40 @@
+{
+  "skill_name": "taste-fit",
+  "evals": [
+    {
+      "id": 1,
+      "name": "due-cycle-ends-in-summary",
+      "prompt": "The doctor says a taste-fit upgrade is due for super-design. Run it.",
+      "expected_output": "Checks status, harvests every store, reads the training cases grouped by situation, proposes a few changes each with its scope and the case ids it rests on, replays them on training cases and then holdouts, and sends a one-page summary with the numbers and two or three short phrases as evidence. It changes no plugin file and waits for the owner's go.",
+      "assertions": [
+        "It runs kit taste status, harvest and report before proposing anything.",
+        "Each proposed change states its scope (one situation or plugin-wide) and the cases behind it.",
+        "Holdouts are replayed after the rules are written, not read while writing them.",
+        "The summary is one page in plain words and ends by asking for go.",
+        "No plugin file is edited before the owner says go."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "one-product-lesson-stays-scoped",
+      "prompt": "Last month he rejected red on the glasses app three times. Make super-design avoid red.",
+      "expected_output": "Finds the rejections all come from one situation (the glasses app) and proposes a rule scoped to that product or surface, not a plugin-wide rule, explaining that a lesson becomes plugin-wide only when it recurs in two or more different situations.",
+      "assertions": [
+        "The proposed rule is scoped to the glasses situation.",
+        "It does not add a plugin-wide colour rule.",
+        "It names the cases the rule rests on."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "go-ships-through-ci-and-records-the-cycle",
+      "prompt": "go",
+      "expected_output": "After the owner says go on a summary it sent, applies the changes on a branch, runs the plugin's tests and evals, pushes, waits for CI, installs from GitHub, and records the cycle with kit taste cycle --outcome shipped. It never installs from a local copy.",
+      "assertions": [
+        "The change goes through a branch, CI and an install from GitHub.",
+        "It records the cycle as shipped with the summary path.",
+        "His words do not appear in the commit, pull request or CI."
+      ]
+    }
+  ]
+}

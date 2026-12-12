@@ -1,0 +1,34 @@
+[
+  {
+    "id": "sign-in",
+    "name": "Sign in, sign out and coming back later",
+    "paths": ["src/auth/**", "src/pages/sign-in.*", "src/pages/sign-out.*"],
+    "journeys": ["sign-in-with-email", "come-back-after-a-week"],
+    "seats": ["careless-phone-user", "first-time-visitor"],
+    "probes": ["expired-session", "double-submit", "wrong-person"]
+  },
+  {
+    "id": "recipe-editor",
+    "name": "Write, edit and resume a recipe",
+    "paths": ["src/editor/**", "src/pages/recipes/edit.*", "src/api/recipes/**"],
+    "journeys": ["write-a-recipe", "resume-a-draft", "delete-a-recipe"],
+    "seats": ["first-time-cook", "power-user-on-laptop"],
+    "probes": ["oversized-photo", "offline-save", "stop-halfway"]
+  },
+  {
+    "id": "shopping-list",
+    "name": "Shopping list from a recipe",
+    "paths": ["src/shopping/**", "src/api/shopping/**"],
+    "journeys": ["add-ingredients-to-list", "tick-items-in-the-shop"],
+    "seats": ["careless-phone-user"],
+    "probes": ["two-devices-at-once", "empty-list"]
+  },
+  {
+    "id": "settings",
+    "name": "Account settings and data export",
+    "paths": ["src/settings/**", "src/api/export/**"],
+    "journeys": ["change-email", "export-my-recipes"],
+    "seats": ["power-user-on-laptop"],
+    "probes": ["time-zone-change", "export-with-no-recipes"]
+  }
+]

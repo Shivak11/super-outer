@@ -8,6 +8,7 @@ import test from "node:test";
 import { addCandidate, candidatesFile, collectionIsOn, correctionRefusal, FIELD_CHARACTERS, listCandidates as countCandidates, markCandidate, MAX_CANDIDATES, READY_AT, waitingForBatch } from "../src/eval-candidates.mjs";
 import { sessionStartLine } from "../src/session-start.mjs";
 import { isolatedEnv } from "./helpers/isolated-env.mjs";
+import { tempDir } from "./helpers/temp-dir.mjs";
 
 // 6.5: eval cases are collected from the owner's own corrections and run
 // later in one batch (references/learning-loop.md). Collection is local: no
@@ -15,7 +16,7 @@ import { isolatedEnv } from "./helpers/isolated-env.mjs";
 
 const HOOK = path.resolve("hooks/super-outer-hook.mjs");
 const CLI = path.resolve("bin/super-outer.mjs");
-const temp = (prefix) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+const temp = (prefix) => tempDir(prefix);
 const store = () => ({ SUPER_OUTER_DATA_DIR: temp("so-evals-data-") });
 const listCandidates = ({ env }) => countCandidates({ env, text: true });
 const agentCase = (n) => ({ asked: `asked ${n}: can the export include totals`, did: `did ${n}: started a build`, should: `should ${n}: answer and stop` });

@@ -1,0 +1,1433 @@
+{
+  "$schema": "./schemas/moves.schema.json",
+  "version": "1.1.0",
+  "generated": "2026-12-11",
+  "plan": {
+    "file": "plugin-overhaul-handover-2026-12-11.md",
+    "sections": [
+      "§1 (both tables and the paragraphs under them)",
+      "§2 decisions 14-20",
+      "§4.5 (super-writer routes)"
+    ],
+    "work_item": "A1"
+  },
+  "wording_status": "draft",
+  "plugins": [
+    {
+      "id": "super-outer",
+      "status": "live",
+      "repo": "super-outer",
+      "skills_root": "skills",
+      "note": "Software: code, repos, devices, apps, the dev machine, engineering tickets and software review."
+    },
+    {
+      "id": "shva",
+      "status": "live",
+      "repo": "shva",
+      "skills_root": "shva/skills",
+      "note": "Thinking, teaching and learning that is not software."
+    },
+    {
+      "id": "super-writer",
+      "status": "live",
+      "repo": "super-writer",
+      "skills_root": "skills",
+      "note": "Prose for readers. One front door (skills/super-writer); incoming writing skills become routes under skills/super-writer/routes/ and are registered in shared/routing-table.json. The routes folder is this manifest's proposal for lane B-SW."
+    },
+    {
+      "id": "super-design",
+      "status": "live",
+      "repo": "super-design",
+      "skills_root": "plugin/skills",
+      "note": "Anything people look at: screens, pages, decks, dashboards, diagrams, films."
+    },
+    {
+      "id": "super-outer-learning",
+      "status": "retired",
+      "repo": "super-outer",
+      "skills_root": "optional/super-outer-learning/skills",
+      "note": "Retired once brief-me and meditate are merged into shva; uninstalled from both hosts on both Macs after the merge ships."
+    }
+  ],
+  "retired_plugins": [
+    "super-outer-learning"
+  ],
+  "uninstall_scope": {
+    "host_skill_folders": [
+      "~/.claude/skills",
+      "~/.agents/skills",
+      "~/.codex/skills"
+    ],
+    "plugin_caches": [
+      "~/.claude/plugins/cache",
+      "~/.codex/plugins/cache"
+    ],
+    "cache_cleanup": [
+      {
+        "plugin": "shva",
+        "versions": "older-than-installed"
+      },
+      {
+        "plugin": "super-outer-learning",
+        "versions": "all-after-uninstall"
+      },
+      {
+        "plugin": "super-outer",
+        "versions": "older-than-installed"
+      }
+    ],
+    "rule": "Match uninstall names only in the host skill folders, and in the plugin caches remove only the versions that cache_cleanup names for the source plugins it lists; never touch another plugin's skills, never remove the skill served by the installed plugin, and back everything up first as in the 10 Dec prune.",
+    "known_collisions": [
+      {
+        "name": "vid",
+        "entry": "shva.build-dashboard",
+        "served_by": "atom-creator",
+        "hosts": [
+          "claude"
+        ],
+        "note": "The atom-creator plugin serves its own vid skill from its plugin cache and its local marketplace; it has the same description as the vid that shva merged into build-dashboard, so it keeps competing with super-design's build-dashboard, but only an atom-creator release may remove it: the clean-up leaves it alone and doctor never flags it."
+      },
+      {
+        "name": "build-dashboard",
+        "entry": "shva.build-dashboard",
+        "served_by": "data-analytics",
+        "hosts": [
+          "codex"
+        ],
+        "note": "Codex's curated data-analytics plugin serves a different skill also named build-dashboard from its plugin cache; it is not a copy of this one, so the clean-up leaves it alone and doctor never flags it."
+      }
+    ]
+  },
+  "entries": [
+    {
+      "id": "shva.break-the-service",
+      "skill": "break-the-service",
+      "action": "move",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/break-the-service",
+        "skill_md": "shva/skills/break-the-service/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-outer",
+        "name": "break-the-service",
+        "path_in_target_repo": "skills/break-the-service",
+        "route_only": false
+      },
+      "not_for": "Not for testing a course, case or document: use shva's test-with-learners or super-writer's cabinet review.",
+      "uninstall_names": [
+        "break-the-service"
+      ],
+      "shared_refs": [
+        {
+          "file": "internal-register.md",
+          "now": "shva/skills/break-the-service/references/internal-register.md (one of six identical copies)",
+          "after": "One Super-outer copy shared by break-the-service and test-with-a-user-cabinet: skills/super-outer/references/internal-register.md, the router's own register, which both skills link (placed by lane B-SO)."
+        }
+      ],
+      "settled_by": "§1 Super-outer row; decision 14 (breaker and cabinet move to Super-outer, software only).",
+      "notes": "Software only. Ledger, delta mode, escaped field and environment-blocked channel are B-SO2; runner choice claude, codex or auto is B-SO3 (§4.4). The rule that every reviewed release runs the breaker first goes (decision 19). Its mentions of the owner by name become \"the owner\", because Super-outer syncs to a public repo (decision 7). In shva it is covered by tests/test-with-a-user-cabinet.test.mjs and tests/internal-register-and-jev.test.mjs."
+    },
+    {
+      "id": "shva.test-with-a-user-cabinet",
+      "skill": "test-with-a-user-cabinet",
+      "action": "split",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/test-with-a-user-cabinet",
+        "skill_md": "shva/skills/test-with-a-user-cabinet/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-outer",
+        "name": "test-with-a-user-cabinet",
+        "path_in_target_repo": "skills/test-with-a-user-cabinet",
+        "route_only": false
+      },
+      "split_parts": [
+        {
+          "scope": "Software: apps, web services, APIs and agents",
+          "plugin": "super-outer",
+          "name": "test-with-a-user-cabinet",
+          "path_in_target_repo": "skills/test-with-a-user-cabinet",
+          "route_only": false
+        },
+        {
+          "scope": "Courses and teaching cases, including the exercises in a session deck",
+          "plugin": "shva",
+          "name": "test-with-learners",
+          "path_in_target_repo": "shva/skills/test-with-learners",
+          "route_only": false,
+          "entry": "shva.test-with-learners"
+        },
+        {
+          "scope": "Documents: chapters, essays, papers, CVs and the words of a deck",
+          "plugin": "super-writer",
+          "name": "cabinet",
+          "path_in_target_repo": "shared/review-kinds.json",
+          "route_only": true,
+          "entry": "super-writer.cabinet"
+        }
+      ],
+      "not_for": "For a course or case, use shva's test-with-learners; for a document, use super-writer's cabinet review.",
+      "uninstall_names": [
+        "test-with-a-user-cabinet"
+      ],
+      "shared_refs": [
+        {
+          "file": "internal-register.md",
+          "now": "shva/skills/test-with-a-user-cabinet/references/internal-register.md (one of six identical copies)",
+          "after": "One Super-outer copy shared by break-the-service and test-with-a-user-cabinet: skills/super-outer/references/internal-register.md, the router's own register, which both skills link (placed by lane B-SO)."
+        }
+      ],
+      "settled_by": "§1 Super-outer row \"test-with-a-user-cabinet (software targets)\" and the paragraph \"Testing a course, case or document with simulated users isn't software\"; decision 14.",
+      "notes": "Super-outer's copy is software only: drop references/read-through.md and the words \"course, case or document\" from its description, so neither host sees a non-software mode (decision 14). Its seat design (references/cabinet-design.md, persona-brief.md, report.md) is the source that test-with-learners and super-writer's cabinet review copy. Seats by tier on Sonnet 5.5 or Opus 5.5 and no Haiku-to-Sonnet re-check (decision 6, B-SO4); runner choice per §4.4; drop the jev call used only to pick a type (survey). Callers to update: super-writer's shared/routing-table.json lists it as a reviewer for paper, substack, deck and cv; build-session-deck and write-book-chapter call it by name and switch to test-with-learners or super-writer's cabinet review."
+    },
+    {
+      "id": "shva.build-even-glasses-app",
+      "skill": "build-even-glasses-app",
+      "action": "move",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/build-even-glasses-app",
+        "skill_md": "shva/skills/build-even-glasses-app/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-outer",
+        "name": "build-even-glasses-app",
+        "path_in_target_repo": "skills/build-even-glasses-app",
+        "route_only": false
+      },
+      "not_for": "For an app or web page that does not run on the glasses, use Super-outer's main workflow, and super-design's design-product-screens to draw its screens.",
+      "uninstall_names": [
+        "build-even-glasses-app"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 Super-outer row; §4.1 item 8.",
+      "notes": "Owner-specific values (the phone model, the personal site address) move to private config before the move, because Super-outer syncs to a public repo (decision 7). Companion: Even's everything-evenhub skills, an outside plugin the doctor should list as a companion, never require. Taps on the owner's own phone stay allowlist-only."
+    },
+    {
+      "id": "shva.clean-up-mac",
+      "skill": "clean-up-mac",
+      "action": "move",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/clean-up-mac",
+        "skill_md": "shva/skills/clean-up-mac/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-outer",
+        "name": "clean-up-mac",
+        "path_in_target_repo": "skills/clean-up-mac",
+        "route_only": false
+      },
+      "not_for": "Not for tidying the code or files inside one project: Super-outer's main workflow handles that.",
+      "uninstall_names": [
+        "clean-up-mac"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 Super-outer row (\"the dev machine\"); §4.1 item 8.",
+      "notes": "Its only drive path is a generic example in references/setup.md, so nothing needs to move to private config. shva's cli/doctor.mjs checks this skill today; that check moves to Super-outer's kit.config.json (required skills, outside binaries). Test tests/mac-clean-up.test.mjs travels. The older name mac-clean-up was not found on this Mac."
+    },
+    {
+      "id": "shva.manage-jira-work",
+      "skill": "manage-jira-work",
+      "action": "move",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/manage-jira-work",
+        "skill_md": "shva/skills/manage-jira-work/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-outer",
+        "name": "manage-jira-work",
+        "path_in_target_repo": "skills/manage-jira-work",
+        "route_only": false
+      },
+      "not_for": "Not for writing a post, email or report about the work: use super-writer.",
+      "uninstall_names": [
+        "manage-jira-work"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 Super-outer row (\"Jira is engineering scoping\"); decision 17 note.",
+      "notes": "The Jira site address (9 mentions), product names and the owner's name move to private config before the move, because Super-outer syncs to a public repo (decision 7). Its Python test tests/test_jira_delivery_dates.py travels, and shva's cli/doctor.mjs check moves to Super-outer's kit config. The standalone links in ~/.claude/skills and ~/.agents/skills point into the shva marketplace folder, so after the move they would dangle or keep serving the old copy."
+    },
+    {
+      "id": "shva.jira-inbox",
+      "skill": "jira-inbox",
+      "action": "retire",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/jira-inbox",
+        "skill_md": "shva/skills/jira-inbox/SKILL.md"
+      },
+      "target": null,
+      "replaced_by": {
+        "plugin": "super-outer",
+        "name": "manage-jira-work",
+        "why": "Compatibility entry for an older command; manage-jira-work already handles every Jira request."
+      },
+      "not_for": null,
+      "uninstall_names": [
+        "jira-inbox"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 Super-outer row: \"Retire the jira-inbox and jira-outer-dev-ticketing compatibility entries\"; decision 17.",
+      "notes": "Today it only points at ../manage-jira-work/SKILL.md. Found as standalone links in ~/.claude/skills and ~/.agents/skills that point into the shva marketplace folder."
+    },
+    {
+      "id": "shva.jira-outer-dev-ticketing",
+      "skill": "jira-outer-dev-ticketing",
+      "action": "retire",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/jira-outer-dev-ticketing",
+        "skill_md": "shva/skills/jira-outer-dev-ticketing/SKILL.md"
+      },
+      "target": null,
+      "replaced_by": {
+        "plugin": "super-outer",
+        "name": "manage-jira-work",
+        "why": "Compatibility entry for an older command; manage-jira-work already handles every Jira request."
+      },
+      "not_for": null,
+      "uninstall_names": [
+        "jira-outer-dev-ticketing"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 Super-outer row: \"Retire the jira-inbox and jira-outer-dev-ticketing compatibility entries\"; decision 17.",
+      "notes": "Today it only points at ../manage-jira-work/SKILL.md. Found as standalone links in ~/.claude/skills, ~/.agents/skills and ~/.codex/skills."
+    },
+    {
+      "id": "shva.build-dashboard",
+      "skill": "build-dashboard",
+      "action": "move",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/build-dashboard",
+        "skill_md": "shva/skills/build-dashboard/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-design",
+        "name": "build-dashboard",
+        "path_in_target_repo": "plugin/skills/build-dashboard",
+        "route_only": false
+      },
+      "not_for": "For a written report or brief that is mostly prose, use super-writer.",
+      "uninstall_names": [
+        "build-dashboard",
+        "so-what-dashboard",
+        "vid",
+        "visual-intelligence-designer"
+      ],
+      "shared_refs": [
+        {
+          "file": "critique-page-design/references/build-rules.md, chart-styling.md, choosing-the-look.md, critique-rubric.md",
+          "now": "shva/skills/critique-page-design/references/, read as ../critique-page-design/references/",
+          "after": "Unchanged paths: critique-page-design moves to super-design with this skill, so the sibling folder still resolves."
+        }
+      ],
+      "settled_by": "§1 super-design row; decision 16.",
+      "notes": "Moves with the approved figure board (§4.3). Its 12 phases are a harness-fit candidate (survey). The owner's global instructions send every dashboard request to /shva:build-dashboard and $build-dashboard; those lines need the new plugin name at release (owner's step; lanes never edit ~/.claude or ~/.codex). visual-intelligence-designer is the full standalone predecessor of vid, which shva merged into this skill. Tests tests/so-what-dashboard.test.mjs and the dashboard parts of tests/plugin-structure-0.37.test.mjs travel; shva's cli/doctor.mjs check moves to super-design. Two of its uninstall names are also served by other plugins (vid by atom-creator, build-dashboard by Codex's data-analytics): see uninstall_scope.known_collisions; names are matched only in the host skill folders, so those plugins' skills are never touched."
+    },
+    {
+      "id": "shva.critique-page-design",
+      "skill": "critique-page-design",
+      "action": "move",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/critique-page-design",
+        "skill_md": "shva/skills/critique-page-design/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-design",
+        "name": "critique-page-design",
+        "path_in_target_repo": "plugin/skills/critique-page-design",
+        "route_only": false
+      },
+      "not_for": "For the words on the page, use super-writer; for whether the code behind it works, use Super-outer.",
+      "uninstall_names": [
+        "critique-page-design"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 super-design row; decision 16.",
+      "notes": "Its references/build-rules.md is read by nine shva skills that stay (build-course, convert-to-workbook, design-learning-game, learn-the-vocabulary, make-worksheet, meditate, plan-session, prioritise-ai-use-cases, think-through-a-decision), so shva needs its own copy (see those entries). Product screens stay with super-design's design-product-screens and restyle-product-screens, never this skill; keep that boundary in its description. Test tests/style-gallery.test.mjs travels."
+    },
+    {
+      "id": "shva.build-pitch-deck",
+      "skill": "build-pitch-deck",
+      "action": "move",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/build-pitch-deck",
+        "skill_md": "shva/skills/build-pitch-deck/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-design",
+        "name": "build-pitch-deck",
+        "path_in_target_repo": "plugin/skills/build-pitch-deck",
+        "route_only": false
+      },
+      "not_for": "For a pitch written as a document or email rather than slides, use super-writer.",
+      "uninstall_names": [
+        "build-pitch-deck"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 super-design row.",
+      "notes": "super-writer's routing table lists it as an author for the deck form; that becomes a call into super-design. It names build-session-deck (moves with it) and build-course and handle-office-politics (stay in shva) by name only."
+    },
+    {
+      "id": "shva.build-session-deck",
+      "skill": "build-session-deck",
+      "action": "move",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/build-session-deck",
+        "skill_md": "shva/skills/build-session-deck/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-design",
+        "name": "build-session-deck",
+        "path_in_target_repo": "plugin/skills/build-session-deck",
+        "route_only": false
+      },
+      "not_for": "For the session plan, worksheet or course behind the deck, use shva's plan-session, make-worksheet or build-course.",
+      "uninstall_names": [
+        "build-session-deck"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 super-design row.",
+      "notes": "It checks exercise instructions with test-with-a-user-cabinet (SKILL.md and references/review.md); after the move that check calls shva's test-with-learners, as a companion that is skipped with a note when shva is absent. It also names plan-session, make-worksheet, premise-led-work, search-my-books and search-highlights in shva. super-writer's routing table lists it as an author for the deck form. Test tests/build-session-deck.test.mjs travels; shva's cli/doctor.mjs check moves to super-design."
+    },
+    {
+      "id": "shva.build-interactive-brain",
+      "skill": "build-interactive-brain",
+      "action": "move",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/build-interactive-brain",
+        "skill_md": "shva/skills/build-interactive-brain/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-design",
+        "name": "build-interactive-brain",
+        "path_in_target_repo": "plugin/skills/build-interactive-brain",
+        "route_only": false
+      },
+      "not_for": "For a written profile of how someone thinks, use super-writer's profile-from-text.",
+      "uninstall_names": [
+        "build-interactive-brain"
+      ],
+      "shared_refs": [
+        {
+          "file": "critique-page-design/references/build-rules.md",
+          "now": "shva/skills/critique-page-design/references/build-rules.md, read as ../critique-page-design/references/build-rules.md",
+          "after": "Unchanged path: critique-page-design moves to super-design with this skill, so the sibling folder still resolves."
+        }
+      ],
+      "settled_by": "§1 super-design row.",
+      "notes": "The older name interactive-brain-creator was not found on this Mac. Test tests/interactive-brain-creator.test.mjs travels."
+    },
+    {
+      "id": "shva.draw-system-diagram",
+      "skill": "draw-system-diagram",
+      "action": "split",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/draw-system-diagram",
+        "skill_md": "shva/skills/draw-system-diagram/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-design",
+        "name": "draw-process-diagram",
+        "path_in_target_repo": "plugin/skills/draw-process-diagram",
+        "route_only": false
+      },
+      "split_parts": [
+        {
+          "scope": "Systems that are not software: a course, an organisation or a process",
+          "plugin": "super-design",
+          "name": "draw-process-diagram",
+          "path_in_target_repo": "plugin/skills/draw-process-diagram",
+          "route_only": false
+        },
+        {
+          "scope": "Software: architecture, pipeline, code-flow and one-problem diagrams",
+          "plugin": "super-outer",
+          "name": "draw-system-diagram",
+          "path_in_target_repo": "skills/draw-system-diagram",
+          "route_only": false,
+          "entry": "super-outer.draw-system-diagram"
+        }
+      ],
+      "not_for": "For a diagram of software, use Super-outer's draw-system-diagram.",
+      "uninstall_names": [
+        "draw-system-diagram"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 super-design row: \"the non-software parts of draw-system-diagram (Super-outer keeps its own software system diagrams)\"; §4.3 incoming skills; §4.1 item 8.",
+      "notes": "The two copies have diverged (survey finding 7). super-design takes the non-software scope: references/non-software.md, style.md, pipeline.md for processes, the render and check scripts and the templates; code-flow.md stays software-only. The name draw-process-diagram is a DRAFT for the owner, chosen so two plugins never offer the same skill name. Software improvements in shva's copy that Super-outer's lacks (SKILL.md, evals/evals.json, agents/openai.yaml differ) go into Super-outer's copy. Test tests/draw-system-diagram.test.mjs splits the same way."
+    },
+    {
+      "id": "shva.write-linkedin-post",
+      "skill": "write-linkedin-post",
+      "action": "move",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/write-linkedin-post",
+        "skill_md": "shva/skills/write-linkedin-post/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-writer",
+        "name": "write-linkedin-post",
+        "path_in_target_repo": "skills/super-writer/routes/write-linkedin-post",
+        "route_only": true,
+        "route": {
+          "form": "linkedin",
+          "role": "author"
+        }
+      },
+      "not_for": "For a carousel, slide deck or video, use super-design.",
+      "uninstall_names": [
+        "write-linkedin-post",
+        "linkedin-post"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 super-writer row; decision 15; §4.5 (routes behind one front door).",
+      "notes": "Take its references and remove the 19 capitalised boosters (§4.2, B-SW1). write-essay reads three of its references (sourcing-and-gathering.md, themes-and-lenses.md, voice-and-audience.md); they stay reachable as a sibling route. The standalone ~/.agents/skills/write-linkedin-post is an older full copy already listed in super-writer's known_stale_copies. Tests tests/observer-content-contracts.test.mjs and tests/writing-reader-progression.test.mjs cover it."
+    },
+    {
+      "id": "shva.write-substack-post",
+      "skill": "write-substack-post",
+      "action": "move",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/write-substack-post",
+        "skill_md": "shva/skills/write-substack-post/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-writer",
+        "name": "write-substack-post",
+        "path_in_target_repo": "skills/super-writer/routes/write-substack-post",
+        "route_only": true,
+        "route": {
+          "form": "substack",
+          "role": "author"
+        }
+      },
+      "not_for": "For a course, session or worksheet built from the same material, use shva.",
+      "uninstall_names": [
+        "write-substack-post",
+        "substack-post-writer"
+      ],
+      "shared_refs": [
+        {
+          "file": "premise-led-work/SKILL.md",
+          "now": "shva/skills/premise-led-work/SKILL.md, read as ../premise-led-work/SKILL.md",
+          "after": "A cross-plugin call to shva's premise-led-work (handover C2), which super-writer already makes; the route must still work, with a note, when shva is not installed."
+        }
+      ],
+      "settled_by": "§1 super-writer row; decision 15; §4.5.",
+      "notes": "Super-outer's optional shva-status strip names /shva:write-substack-post (15 mentions) and must name the super-writer route after the move. The standalone ~/.agents/skills/write-substack-post is an older full copy. Tests tests/session-to-article.test.mjs, tests/shva-status-release.test.mjs and tests/writing-reader-progression.test.mjs cover it."
+    },
+    {
+      "id": "shva.write-essay",
+      "skill": "write-essay",
+      "action": "move",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/write-essay",
+        "skill_md": "shva/skills/write-essay/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-writer",
+        "name": "write-essay",
+        "path_in_target_repo": "skills/super-writer/routes/write-essay",
+        "route_only": true,
+        "route": {
+          "form": "substack",
+          "role": "author"
+        }
+      },
+      "not_for": "For slides on the same idea, use super-design's build-session-deck.",
+      "uninstall_names": [
+        "write-essay",
+        "essay"
+      ],
+      "shared_refs": [
+        {
+          "file": "write-linkedin-post/SKILL.md and references/sourcing-and-gathering.md, themes-and-lenses.md, voice-and-audience.md; write-substack-post/SKILL.md",
+          "now": "shva/skills/write-linkedin-post/ and shva/skills/write-substack-post/, read as ../<skill>/...",
+          "after": "Sibling route folders inside super-writer (all three move together), so the relative paths still resolve."
+        },
+        {
+          "file": "premise-led-work/SKILL.md",
+          "now": "shva/skills/premise-led-work/SKILL.md, read as ../premise-led-work/SKILL.md",
+          "after": "A cross-plugin call to shva's premise-led-work (handover C2), which super-writer already makes; the route must still work, with a note, when shva is not installed."
+        }
+      ],
+      "settled_by": "§1 super-writer row; decision 15; §4.5.",
+      "notes": "super-writer's routing table already lists it as a primary writer for the substack form; its site mode (essays for the owner's own site) rides on the same route. Hands finished articles to publish-to-medium, which moves with it."
+    },
+    {
+      "id": "shva.write-book-chapter",
+      "skill": "write-book-chapter",
+      "action": "move",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/write-book-chapter",
+        "skill_md": "shva/skills/write-book-chapter/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-writer",
+        "name": "write-book-chapter",
+        "path_in_target_repo": "skills/super-writer/routes/write-book-chapter",
+        "route_only": true,
+        "route": {
+          "form": "book_chapter",
+          "role": "author"
+        }
+      },
+      "not_for": "For the course, sessions or exercises the chapter belongs to, use shva's build-course.",
+      "uninstall_names": [
+        "write-book-chapter",
+        "book-chapter"
+      ],
+      "shared_refs": [
+        {
+          "file": "premise-led-work/SKILL.md",
+          "now": "shva/skills/premise-led-work/SKILL.md, read as ../premise-led-work/SKILL.md",
+          "after": "A cross-plugin call to shva's premise-led-work (handover C2), which super-writer already makes; the route must still work, with a note, when shva is not installed."
+        },
+        {
+          "file": "internal-register.md",
+          "now": "shva/skills/write-book-chapter/references/internal-register.md (one of six identical copies)",
+          "after": "super-writer's own copy, or folded into super-writer's existing references if they already cover it."
+        }
+      ],
+      "settled_by": "§1 super-writer row; decision 15; §4.5.",
+      "notes": "Delete the nested aip-pilot folder before the move (see shva.aip-pilot). shva's build-course imports this skill's chapters with its scripts/manuscript.mjs (see shva.build-course). Its cabinet step (SKILL.md, references/review.md and references/reader-context-cabinet.md name test-with-a-user-cabinet) becomes super-writer's cabinet review after the move. Scripts chapter-stats.mjs and manuscript.mjs travel inside the route folder. Test tests/book-chapter.test.mjs travels."
+    },
+    {
+      "id": "shva.turn-session-into-article",
+      "skill": "turn-session-into-article",
+      "action": "move",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/turn-session-into-article",
+        "skill_md": "shva/skills/turn-session-into-article/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-writer",
+        "name": "turn-session-into-article",
+        "path_in_target_repo": "skills/super-writer/routes/turn-session-into-article",
+        "route_only": true,
+        "route": {
+          "form": "substack",
+          "role": "author_support"
+        }
+      },
+      "not_for": "For a private reflection on what a session taught you, use shva's meditate.",
+      "uninstall_names": [
+        "turn-session-into-article",
+        "session-to-article"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 super-writer row; decision 15; §4.5.",
+      "notes": "Offered by Super-outer's optional shva-status strip (13 mentions of /shva:turn-session-into-article) and the Codex end-of-session check; both must name the super-writer route after the move. Writes through write-substack-post, which moves with it. Tests tests/session-to-article.test.mjs, tests/shva-status-release.test.mjs and tests/premise-led-work-integration.test.mjs cover it."
+    },
+    {
+      "id": "shva.publish-to-medium",
+      "skill": "publish-to-medium",
+      "action": "move",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/publish-to-medium",
+        "skill_md": "shva/skills/publish-to-medium/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-writer",
+        "name": "publish-to-medium",
+        "path_in_target_repo": "skills/super-writer/routes/publish-to-medium",
+        "route_only": true,
+        "route": {
+          "form": null,
+          "role": "production"
+        }
+      },
+      "not_for": "Not for publishing or deploying a website or app: use Super-outer.",
+      "uninstall_names": [
+        "publish-to-medium",
+        "medium-publish"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 super-writer row; decision 15; §4.5.",
+      "notes": "Runs only on explicit request and needs the owner's approval for each publication; keep that gate. It is a publishing step, not a form, so its route has no form. Site and publication names live in private config (decision 7)."
+    },
+    {
+      "id": "shva.find-post-ideas",
+      "skill": "find-post-ideas",
+      "action": "move",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/find-post-ideas",
+        "skill_md": "shva/skills/find-post-ideas/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-writer",
+        "name": "find-post-ideas",
+        "path_in_target_repo": "skills/super-writer/routes/find-post-ideas",
+        "route_only": true,
+        "route": {
+          "form": "linkedin",
+          "role": "author_support"
+        }
+      },
+      "not_for": "For a private study of what the work taught you, use shva's meditate.",
+      "uninstall_names": [
+        "find-post-ideas",
+        "skill-to-linkedin"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 super-writer row; decision 15; §4.5.",
+      "notes": "Has optional session-capture hooks and a daily shortlist (scripts/install-hooks.mjs, capture.mjs, review-state.mjs); installed hooks point at the shva skill path and must be repointed, as the installer already does for the older skill-to-linkedin path. Hands ideas to write-linkedin-post, which moves with it. Tests tests/skill-to-linkedin-editorial.test.mjs and its own tests/ folder travel."
+    },
+    {
+      "id": "shva.review-paper",
+      "skill": "review-paper",
+      "action": "move",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/review-paper",
+        "skill_md": "shva/skills/review-paper/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-writer",
+        "name": "review-paper",
+        "path_in_target_repo": "skills/super-writer/routes/review-paper",
+        "route_only": true,
+        "route": {
+          "form": "paper",
+          "role": "reviewer"
+        }
+      },
+      "not_for": "For the design of a page or deck, use super-design's critique-page-design.",
+      "uninstall_names": [
+        "review-paper",
+        "paper-review"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 super-writer row (\"reviews of writing\"); decision 15; §4.5.",
+      "notes": "Already listed as the reviewer for the paper form in super-writer's routing table."
+    },
+    {
+      "id": "shva.profile-from-text",
+      "skill": "profile-from-text",
+      "action": "move",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/profile-from-text",
+        "skill_md": "shva/skills/profile-from-text/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-writer",
+        "name": "profile-from-text",
+        "path_in_target_repo": "skills/super-writer/routes/profile-from-text",
+        "route_only": true,
+        "route": {
+          "form": "other",
+          "role": "author"
+        }
+      },
+      "not_for": "For an interactive 3D map of how someone thinks, use super-design's build-interactive-brain.",
+      "uninstall_names": [
+        "profile-from-text",
+        "persona-profile"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 super-writer row (\"profiles\"); decision 15; §4.5.",
+      "notes": "Sits next to shva's spot-hidden-agendas, which reads motives rather than interests and style; keep the two descriptions apart."
+    },
+    {
+      "id": "shva.build-course",
+      "skill": "build-course",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/build-course",
+        "skill_md": "shva/skills/build-course/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "build-course",
+        "path_in_target_repo": "shva/skills/build-course",
+        "route_only": false
+      },
+      "not_for": "For the course book's chapter prose use super-writer, and for the slides use super-design's build-session-deck.",
+      "uninstall_names": [
+        "build-course",
+        "teaching-programme"
+      ],
+      "shared_refs": [
+        {
+          "file": "critique-page-design/references/build-rules.md",
+          "now": "shva/skills/critique-page-design/references/build-rules.md, read as ../critique-page-design/references/build-rules.md",
+          "after": "critique-page-design moves to super-design, and shva must work alone (decision 1): shva keeps one shared copy of the build rules (proposed shva/shared/build-rules.md), kept in step with super-design's copy, which is the source."
+        },
+        {
+          "file": "write-book-chapter/SKILL.md and write-book-chapter/scripts/manuscript.mjs",
+          "now": "shva/skills/write-book-chapter/, read as ../write-book-chapter/ (chapter import and export)",
+          "after": "write-book-chapter becomes a super-writer route. shva must work alone, so shva either keeps its own copy of manuscript.mjs for chapter import and export, or the book step is skipped with a note when super-writer is absent."
+        }
+      ],
+      "settled_by": "§1 \"stays in shva\" row; decision 20.",
+      "notes": "Names write-book-chapter 49 times and build-session-deck 7 times; those become cross-plugin calls."
+    },
+    {
+      "id": "shva.plan-session",
+      "skill": "plan-session",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/plan-session",
+        "skill_md": "shva/skills/plan-session/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "plan-session",
+        "path_in_target_repo": "shva/skills/plan-session",
+        "route_only": false
+      },
+      "not_for": "For the slides and speaking script, use super-design's build-session-deck.",
+      "uninstall_names": [
+        "plan-session",
+        "teaching-session"
+      ],
+      "shared_refs": [
+        {
+          "file": "critique-page-design/references/build-rules.md",
+          "now": "shva/skills/critique-page-design/references/build-rules.md, read as ../critique-page-design/references/build-rules.md",
+          "after": "critique-page-design moves to super-design, and shva must work alone (decision 1): shva keeps one shared copy of the build rules (proposed shva/shared/build-rules.md), kept in step with super-design's copy, which is the source."
+        },
+        {
+          "file": "internal-register.md",
+          "now": "shva/skills/plan-session/references/internal-register.md (one of six identical copies)",
+          "after": "One shared shva copy (§4.2; proposed shva/shared/internal-register.md), not a copy per skill."
+        }
+      ],
+      "settled_by": "§1 \"stays in shva\" row; decision 20.",
+      "notes": "A standalone predecessor of its older name teaching-designer exists on this Mac under a personal name; it is listed for the owner in the review, not here (decision 7)."
+    },
+    {
+      "id": "shva.make-worksheet",
+      "skill": "make-worksheet",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/make-worksheet",
+        "skill_md": "shva/skills/make-worksheet/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "make-worksheet",
+        "path_in_target_repo": "shva/skills/make-worksheet",
+        "route_only": false
+      },
+      "not_for": "For a handout that is an article to read rather than exercises to fill in, use super-writer.",
+      "uninstall_names": [
+        "make-worksheet",
+        "teaching-worksheet"
+      ],
+      "shared_refs": [
+        {
+          "file": "critique-page-design/references/build-rules.md",
+          "now": "shva/skills/critique-page-design/references/build-rules.md, read as ../critique-page-design/references/build-rules.md",
+          "after": "critique-page-design moves to super-design, and shva must work alone (decision 1): shva keeps one shared copy of the build rules (proposed shva/shared/build-rules.md), kept in step with super-design's copy, which is the source."
+        },
+        {
+          "file": "internal-register.md",
+          "now": "shva/skills/make-worksheet/references/internal-register.md (one of six identical copies)",
+          "after": "One shared shva copy (§4.2; proposed shva/shared/internal-register.md), not a copy per skill."
+        }
+      ],
+      "settled_by": "§1 \"stays in shva\" row; decision 20.",
+      "notes": "super-writer's routing table lists it as the author for the teaching form; that stays a cross-plugin call."
+    },
+    {
+      "id": "shva.convert-to-workbook",
+      "skill": "convert-to-workbook",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/convert-to-workbook",
+        "skill_md": "shva/skills/convert-to-workbook/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "convert-to-workbook",
+        "path_in_target_repo": "shva/skills/convert-to-workbook",
+        "route_only": false
+      },
+      "not_for": "For testing the skill or MCP itself as software, use Super-outer.",
+      "uninstall_names": [
+        "convert-to-workbook",
+        "skill-to-workbook"
+      ],
+      "shared_refs": [
+        {
+          "file": "critique-page-design/references/build-rules.md",
+          "now": "shva/skills/critique-page-design/references/build-rules.md, read as ../critique-page-design/references/build-rules.md",
+          "after": "critique-page-design moves to super-design, and shva must work alone (decision 1): shva keeps one shared copy of the build rules (proposed shva/shared/build-rules.md), kept in step with super-design's copy, which is the source."
+        },
+        {
+          "file": "internal-register.md",
+          "now": "shva/skills/convert-to-workbook/references/internal-register.md (one of six identical copies)",
+          "after": "One shared shva copy (§4.2; proposed shva/shared/internal-register.md), not a copy per skill."
+        },
+        {
+          "file": "make-worksheet/SKILL.md",
+          "now": "shva/skills/make-worksheet/SKILL.md, read as ../make-worksheet/SKILL.md",
+          "after": "Unchanged: make-worksheet stays in shva."
+        }
+      ],
+      "settled_by": "§1 \"stays in shva\" row; decision 20.",
+      "notes": "super-writer's routing table lists it as an author for the teaching form."
+    },
+    {
+      "id": "shva.find-teaching-material",
+      "skill": "find-teaching-material",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/find-teaching-material",
+        "skill_md": "shva/skills/find-teaching-material/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "find-teaching-material",
+        "path_in_target_repo": "shva/skills/find-teaching-material",
+        "route_only": false
+      },
+      "not_for": "For research to back a post or essay, use super-writer.",
+      "uninstall_names": [
+        "find-teaching-material",
+        "teaching-sources"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 \"stays in shva\" row; decision 20.",
+      "notes": "Hands material to build-session-deck (super-design after the move) and names write-book-chapter (super-writer after the move)."
+    },
+    {
+      "id": "shva.design-learning-game",
+      "skill": "design-learning-game",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/design-learning-game",
+        "skill_md": "shva/skills/design-learning-game/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "design-learning-game",
+        "path_in_target_repo": "shva/skills/design-learning-game",
+        "route_only": false
+      },
+      "not_for": "For a game built as a software product rather than a teaching exercise, use Super-outer.",
+      "uninstall_names": [
+        "design-learning-game",
+        "teaching-game",
+        "game-design-theory"
+      ],
+      "shared_refs": [
+        {
+          "file": "critique-page-design/references/build-rules.md",
+          "now": "shva/skills/critique-page-design/references/build-rules.md, read as ../critique-page-design/references/build-rules.md",
+          "after": "critique-page-design moves to super-design, and shva must work alone (decision 1): shva keeps one shared copy of the build rules (proposed shva/shared/build-rules.md), kept in step with super-design's copy, which is the source."
+        }
+      ],
+      "settled_by": "§1 \"stays in shva\" row; decision 20.",
+      "notes": "The older name game-design was not found on this Mac; teaching-game and game-design-theory were (empty stub folders)."
+    },
+    {
+      "id": "shva.combine-weak-signals",
+      "skill": "combine-weak-signals",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/combine-weak-signals",
+        "skill_md": "shva/skills/combine-weak-signals/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "combine-weak-signals",
+        "path_in_target_repo": "shva/skills/combine-weak-signals",
+        "route_only": false
+      },
+      "not_for": "For writing the code that carries out the rule, use Super-outer.",
+      "uninstall_names": [
+        "combine-weak-signals"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 \"stays in shva\" row; decision 20.",
+      "notes": "Named in the owner's global instructions as /shva:combine-weak-signals; the name and plugin do not change."
+    },
+    {
+      "id": "shva.think-through-a-decision",
+      "skill": "think-through-a-decision",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/think-through-a-decision",
+        "skill_md": "shva/skills/think-through-a-decision/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "think-through-a-decision",
+        "path_in_target_repo": "shva/skills/think-through-a-decision",
+        "route_only": false
+      },
+      "not_for": "For deciding how a piece of software should be built, use Super-outer.",
+      "uninstall_names": [
+        "think-through-a-decision",
+        "strategic-inquiry",
+        "decision-rehearsal",
+        "assess-constraints",
+        "clarify-values",
+        "compare-actor-positions",
+        "compare-alternatives",
+        "evidence-curation",
+        "frame-the-issue",
+        "judgement-review",
+        "map-causality",
+        "map-dependencies",
+        "preserve-options",
+        "stress-test-a-plan",
+        "test-an-analogy",
+        "trace-feedback",
+        "use-reference-cases",
+        "explore-scenarios",
+        "update-a-forecast",
+        "test-explanations",
+        "trace-incentives"
+      ],
+      "shared_refs": [
+        {
+          "file": "critique-page-design/references/build-rules.md",
+          "now": "shva/skills/critique-page-design/references/build-rules.md, read as ../critique-page-design/references/build-rules.md",
+          "after": "critique-page-design moves to super-design, and shva must work alone (decision 1): shva keeps one shared copy of the build rules (proposed shva/shared/build-rules.md), kept in step with super-design's copy, which is the source."
+        }
+      ],
+      "settled_by": "§1 \"stays in shva\" row; decision 20.",
+      "notes": "strategic-inquiry is a full standalone copy of the procedure this skill absorbed from second-order; decision-rehearsal is one of its methods and survives only as an empty stub folder. The other 18 names are the rest of the second-order methods this skill holds in methods/: 14 full standalone copies and 4 stub folders, all in ~/.agents/skills on the mini (A1 check, 11 Dec), which Codex still loads and which compete with this skill. Named in the owner's global instructions; the name and plugin do not change."
+    },
+    {
+      "id": "shva.prioritise-ai-use-cases",
+      "skill": "prioritise-ai-use-cases",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/prioritise-ai-use-cases",
+        "skill_md": "shva/skills/prioritise-ai-use-cases/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "prioritise-ai-use-cases",
+        "path_in_target_repo": "shva/skills/prioritise-ai-use-cases",
+        "route_only": false
+      },
+      "not_for": "For a pitch deck that sells the chosen use cases, use super-design's build-pitch-deck.",
+      "uninstall_names": [
+        "prioritise-ai-use-cases",
+        "use-case-portfolio"
+      ],
+      "shared_refs": [
+        {
+          "file": "critique-page-design/references/build-rules.md",
+          "now": "shva/skills/critique-page-design/references/build-rules.md, read as ../critique-page-design/references/build-rules.md",
+          "after": "critique-page-design moves to super-design, and shva must work alone (decision 1): shva keeps one shared copy of the build rules (proposed shva/shared/build-rules.md), kept in step with super-design's copy, which is the source."
+        }
+      ],
+      "settled_by": "§1 \"stays in shva\" row; decision 20.",
+      "notes": "Names build-session-deck (super-design after the move) for teaching the method."
+    },
+    {
+      "id": "shva.handle-office-politics",
+      "skill": "handle-office-politics",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/handle-office-politics",
+        "skill_md": "shva/skills/handle-office-politics/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "handle-office-politics",
+        "path_in_target_repo": "shva/skills/handle-office-politics",
+        "route_only": false
+      },
+      "not_for": "For an ordinary email with no turf fight in it, use super-writer.",
+      "uninstall_names": [
+        "handle-office-politics"
+      ],
+      "shared_refs": [
+        {
+          "file": "spot-hidden-agendas/references/scoring.md",
+          "now": "shva/skills/spot-hidden-agendas/references/scoring.md, read as ../spot-hidden-agendas/references/scoring.md",
+          "after": "Unchanged: both skills stay in shva and share the private prediction score."
+        }
+      ],
+      "settled_by": "§1 \"stays in shva\" row (\"workplace judgement\"); decision 20.",
+      "notes": ""
+    },
+    {
+      "id": "shva.spot-hidden-agendas",
+      "skill": "spot-hidden-agendas",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/spot-hidden-agendas",
+        "skill_md": "shva/skills/spot-hidden-agendas/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "spot-hidden-agendas",
+        "path_in_target_repo": "shva/skills/spot-hidden-agendas",
+        "route_only": false
+      },
+      "not_for": "For a profile of someone's interests and style from their own writing, use super-writer's profile-from-text.",
+      "uninstall_names": [
+        "spot-hidden-agendas",
+        "hidden-agendas"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 \"stays in shva\" row; decision 20.",
+      "notes": "The older name analyse-incentives was not found on this Mac."
+    },
+    {
+      "id": "shva.choose-a-book",
+      "skill": "choose-a-book",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/choose-a-book",
+        "skill_md": "shva/skills/choose-a-book/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "choose-a-book",
+        "path_in_target_repo": "shva/skills/choose-a-book",
+        "route_only": false
+      },
+      "not_for": "For writing a chapter or essay from a book, use super-writer.",
+      "uninstall_names": [
+        "choose-a-book",
+        "book-taste",
+        "book-taste-curator"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 \"stays in shva\" row; decision 20.",
+      "notes": "book-taste-curator is a full standalone copy under the name shva used before 0.16; book-taste is an empty stub."
+    },
+    {
+      "id": "shva.search-my-books",
+      "skill": "search-my-books",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/search-my-books",
+        "skill_md": "shva/skills/search-my-books/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "search-my-books",
+        "path_in_target_repo": "shva/skills/search-my-books",
+        "route_only": false
+      },
+      "not_for": "For a piece of writing built on the passages, use super-writer, which calls this skill.",
+      "uninstall_names": [
+        "search-my-books",
+        "book-search"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 \"stays in shva\" row; decision 20.",
+      "notes": "super-writer lists it as a research skill (never sent to a classifier); that stays a cross-plugin call."
+    },
+    {
+      "id": "shva.search-highlights",
+      "skill": "search-highlights",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/search-highlights",
+        "skill_md": "shva/skills/search-highlights/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "search-highlights",
+        "path_in_target_repo": "shva/skills/search-highlights",
+        "route_only": false
+      },
+      "not_for": "For a piece of writing built on the highlights, use super-writer, which calls this skill.",
+      "uninstall_names": [
+        "search-highlights"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 \"stays in shva\" row; decision 20.",
+      "notes": "super-writer lists it as a research skill (never sent to a classifier); that stays a cross-plugin call."
+    },
+    {
+      "id": "shva.premise-led-work",
+      "skill": "premise-led-work",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/premise-led-work",
+        "skill_md": "shva/skills/premise-led-work/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "premise-led-work",
+        "path_in_target_repo": "shva/skills/premise-led-work",
+        "route_only": false
+      },
+      "not_for": "Not a writer: for the finished post, essay or chapter, use super-writer, which calls this skill first.",
+      "uninstall_names": [
+        "premise-led-work"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 \"stays in shva\" row: \"premise-led-work (a thinking method super-writer calls)\"; decision 20.",
+      "notes": "super-writer calls it for every form today (handover C2). Loading it by default is a ritual the survey lists for super-writer's harness-fit pass; that changes when super-writer calls it, not where it lives. Test tests/premise-led-work-integration.test.mjs stays in shva."
+    },
+    {
+      "id": "shva.learn-the-vocabulary",
+      "skill": "learn-the-vocabulary",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/learn-the-vocabulary",
+        "skill_md": "shva/skills/learn-the-vocabulary/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "learn-the-vocabulary",
+        "path_in_target_repo": "shva/skills/learn-the-vocabulary",
+        "route_only": false
+      },
+      "not_for": "For building the project once you know the words, use Super-outer for software or super-design for anything visual.",
+      "uninstall_names": [
+        "learn-the-vocabulary"
+      ],
+      "shared_refs": [
+        {
+          "file": "critique-page-design/references/build-rules.md",
+          "now": "shva/skills/critique-page-design/references/build-rules.md, read as ../critique-page-design/references/build-rules.md",
+          "after": "critique-page-design moves to super-design, and shva must work alone (decision 1): shva keeps one shared copy of the build rules (proposed shva/shared/build-rules.md), kept in step with super-design's copy, which is the source."
+        }
+      ],
+      "settled_by": "§1 \"stays in shva\" row and \"moves into shva\" row (absorbs brief-me); decision 20.",
+      "notes": "Absorbs super-outer-learning's brief-me (see super-outer-learning.brief-me); keep \"brief me\" as a trigger phrase in its description."
+    },
+    {
+      "id": "shva.help",
+      "skill": "help",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/help",
+        "skill_md": "shva/skills/help/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "help",
+        "path_in_target_repo": "shva/skills/help",
+        "route_only": false
+      },
+      "not_for": "For help with Super-outer, super-writer or super-design, ask that plugin; this lists shva's skills only.",
+      "uninstall_names": [
+        "help"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 \"stays in shva\" row; §4.2 (\"help rewritten for the new identity\").",
+      "notes": "Its command list and Older names table must drop the moved skills and say which plugin each went to; older names that point at moved skills (so-what-dashboard, linkedin-post and the rest) must name the new plugin. \"help\" is a generic name: the doctor should flag a standalone help folder only when its SKILL.md says it is shva's."
+    },
+    {
+      "id": "shva.meditate",
+      "skill": "meditate",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/meditate",
+        "skill_md": "shva/skills/meditate/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "meditate",
+        "path_in_target_repo": "shva/skills/meditate",
+        "route_only": false
+      },
+      "not_for": "For turning the work into a public article or post, use super-writer's turn-session-into-article or find-post-ideas.",
+      "uninstall_names": [
+        "meditate"
+      ],
+      "shared_refs": [
+        {
+          "file": "critique-page-design/references/build-rules.md",
+          "now": "shva/skills/critique-page-design/references/build-rules.md, read as ../critique-page-design/references/build-rules.md",
+          "after": "critique-page-design moves to super-design, and shva must work alone (decision 1): shva keeps one shared copy of the build rules (proposed shva/shared/build-rules.md), kept in step with super-design's copy, which is the source."
+        }
+      ],
+      "settled_by": "§1 \"moves into shva\" row: \"meditate (from super-outer-learning; owner's decision)\"; decision 17.",
+      "notes": "shva already holds the fuller copy (extra references declared-preferences.md, five-rs-reasoning.md, meditations-format.md), so it stays and receives the super-outer-learning copy (see super-outer-learning.meditate). Also used by integrations/local-meditation."
+    },
+    {
+      "id": "super-outer-learning.meditate",
+      "skill": "meditate",
+      "action": "merge",
+      "source": {
+        "plugin": "super-outer-learning",
+        "path": "optional/super-outer-learning/skills/meditate",
+        "skill_md": "optional/super-outer-learning/skills/meditate/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "meditate",
+        "path_in_target_repo": "shva/skills/meditate",
+        "route_only": false
+      },
+      "not_for": null,
+      "uninstall_names": [],
+      "shared_refs": [],
+      "settled_by": "§1 \"moves into shva\" row: \"meditate (from super-outer-learning; owner's decision)\"; decision 17.",
+      "notes": "Compare it with shva's copy (SKILL.md, agents/openai.yaml, evals/evals.json and three references differ) and keep anything only this copy has, such as its wording for a generic user, which helps the \"the owner\" rewrite (decision 7). It leaves the hosts when the super-outer-learning plugin is uninstalled (retired_plugins); its standalone name is listed once, under shva.meditate."
+    },
+    {
+      "id": "super-outer-learning.brief-me",
+      "skill": "brief-me",
+      "action": "merge",
+      "source": {
+        "plugin": "super-outer-learning",
+        "path": "optional/super-outer-learning/skills/brief-me",
+        "skill_md": "optional/super-outer-learning/skills/brief-me/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "learn-the-vocabulary",
+        "path_in_target_repo": "shva/skills/learn-the-vocabulary",
+        "route_only": false
+      },
+      "not_for": null,
+      "uninstall_names": [
+        "brief-me"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 \"moves into shva\" row: \"brief-me overlaps learn-the-vocabulary: merge it into learn-the-vocabulary, then retire the super-outer-learning plugin\".",
+      "notes": "learn-the-vocabulary is the restructured descendant: brief-me keeps the visual model (Step 5) and the reference seeds inline, where learn-the-vocabulary moved them to references/visual-mental-model.md and references/domain-seeds.md. Diff those and carry any newer rule across. Super-outer's optional shva-status strip names /shva:brief-me (18 mentions); those become /shva:learn-the-vocabulary. The brief-me stub in ~/.agents/skills is shva's own older name for learn-the-vocabulary; it is listed here so each name sits in one entry."
+    },
+    {
+      "id": "shva.aip-pilot",
+      "skill": "aip-pilot",
+      "action": "retire",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/write-book-chapter/aip-pilot",
+        "skill_md": "shva/skills/write-book-chapter/aip-pilot/SKILL.md"
+      },
+      "target": null,
+      "replaced_by": {
+        "plugin": "super-writer",
+        "name": "write-book-chapter",
+        "why": "write-book-chapter already has its own review; where a fixed multi-agent run is really needed, use a workflow or /goal in Claude Code and super-outer consult or gearbox in Codex (decision 18 note)."
+      },
+      "not_for": null,
+      "uninstall_names": [
+        "aip-pilot"
+      ],
+      "shared_refs": [],
+      "settled_by": "§1 \"retired\" row; decision 18.",
+      "notes": "Nested inside write-book-chapter, so delete the folder before write-book-chapter moves or it travels with it. Deleting the folder does not remove its evidence/ trial records (a draft, reviews, a source ledger) from git history. The standalone aip-compile and aip-runtime skills on this Mac are the general AIP toolchain and are not part of this retirement."
+    },
+    {
+      "id": "super-outer.draw-system-diagram",
+      "skill": "draw-system-diagram",
+      "action": "stay",
+      "source": {
+        "plugin": "super-outer",
+        "path": "skills/draw-system-diagram",
+        "skill_md": "skills/draw-system-diagram/SKILL.md"
+      },
+      "target": {
+        "plugin": "super-outer",
+        "name": "draw-system-diagram",
+        "path_in_target_repo": "skills/draw-system-diagram",
+        "route_only": false
+      },
+      "not_for": "For a diagram of a course, an organisation or a process, use super-design's draw-process-diagram.",
+      "uninstall_names": [],
+      "shared_refs": [],
+      "settled_by": "§1 super-design row: \"Super-outer keeps its own software system diagrams\"; §4.1 item 8.",
+      "notes": "Takes any software improvements from shva's diverged copy (see shva.draw-system-diagram). Nothing to uninstall: the standalone name is listed once, under shva.draw-system-diagram."
+    },
+    {
+      "id": "shva.test-with-learners",
+      "skill": "test-with-learners",
+      "action": "new",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/test-with-a-user-cabinet/references/read-through.md",
+        "skill_md": null
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "test-with-learners",
+        "path_in_target_repo": "shva/skills/test-with-learners",
+        "route_only": false
+      },
+      "not_for": "For software, use Super-outer's test-with-a-user-cabinet; for a document, use super-writer's cabinet review.",
+      "uninstall_names": [],
+      "shared_refs": [
+        {
+          "file": "cabinet-design.md, persona-brief.md, report.md (the seat design)",
+          "now": "shva/skills/test-with-a-user-cabinet/references/",
+          "after": "A copy inside test-with-learners, kept in step with Super-outer's test-with-a-user-cabinet, which is the source; shva must work alone (decision 1)."
+        },
+        {
+          "file": "internal-register.md",
+          "now": "shva/skills/test-with-a-user-cabinet/references/internal-register.md",
+          "after": "The one shared shva copy (§4.2)."
+        }
+      ],
+      "settled_by": "§1 paragraph: \"courses and cases get a shva skill, test-with-learners, which shares the seat-design reference\"; §4.2; decision 14.",
+      "notes": "Courses and teaching cases only, including the exercises in a session deck. Built from the cabinet's seat design and the course and case half of references/read-through.md. Callers: build-session-deck (exercise check, from super-design), build-course and make-worksheet. Seats chosen by tier, no fixed models (decisions 5 and 6). Its name and description are new wording for the owner's review (§7)."
+    },
+    {
+      "id": "super-writer.cabinet",
+      "skill": "cabinet",
+      "action": "merge",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/test-with-a-user-cabinet/references/read-through.md",
+        "skill_md": null
+      },
+      "target": {
+        "plugin": "super-writer",
+        "name": "cabinet",
+        "path_in_target_repo": "shared/review-kinds.json",
+        "route_only": true,
+        "route": {
+          "form": null,
+          "role": "reviewer"
+        }
+      },
+      "not_for": "For software use Super-outer's test-with-a-user-cabinet, and for a course or case use shva's test-with-learners.",
+      "uninstall_names": [],
+      "shared_refs": [
+        {
+          "file": "cabinet-design.md, persona-brief.md, report.md (the seat design)",
+          "now": "shva/skills/test-with-a-user-cabinet/references/",
+          "after": "super-writer's own copy for reader seats; super-writer must work alone (decision 1)."
+        }
+      ],
+      "settled_by": "§1 paragraph: \"documents use super-writer's existing cabinet review kind\"; decision 14.",
+      "notes": "super-writer's cabinet review already exists as a review kind (shared/review-kinds.json, kinds.cabinet), but its evidence is a cabinet report that test-with-a-user-cabinet produces today, and the routing table lists that skill as a reviewer for paper, substack, deck and cv. After the move super-writer's cabinet review runs its own reader seats for documents (chapters, essays, papers, CVs, the words of a deck) from the document half of read-through.md, so super-writer never calls Super-outer's software cabinet. route_only is true because it sits behind the super-writer front door."
+    }
+  ]
+}
