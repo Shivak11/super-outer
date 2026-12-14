@@ -72,6 +72,15 @@ const SHVA_OWNER = Object.freeze({
   "meditate": "shva", // shva's own copy stays; super-outer-learning's merges into it
 });
 
+/**
+ * shva skills added after the handover, each with the plugin that owns it. §1
+ * stays frozen at 41; a skill added later is listed here, by name, so the
+ * same coverage and owner rules apply to it.
+ */
+const SHVA_ADDED = Object.freeze({
+  "bullshit-or-real-shit": "shva", // JaipuriaAILabs/shva-marketplace PR #2, 14 December 2026
+});
+
 /** §1 "retired" row: these skills, and only these, are retired. */
 const RETIRED_SKILLS = Object.freeze(["jira-inbox", "jira-outer-dev-ticketing", "aip-pilot"]);
 /** §1 "retired" row: the one whole plugin that is retired. */
@@ -200,17 +209,17 @@ const RULES = {
     const shvaSkills = doc.entries.filter((entry) => entry.source?.plugin === "shva" && entry.source?.skill_md).map((entry) => entry.skill);
     const expected = [...Object.keys(SHVA_OWNER), ...RETIRED_SKILLS];
     if (expected.length !== SHVA_SKILL_COUNT) problems.push(`answer key holds ${expected.length} skills, not ${SHVA_SKILL_COUNT}`);
-    for (const skill of expected) {
+    for (const skill of [...expected, ...Object.keys(SHVA_ADDED)]) {
       const count = shvaSkills.filter((name) => name === skill).length;
       if (count !== 1) problems.push(`shva skill ${skill} is accounted for ${count} times`);
     }
-    for (const skill of new Set(shvaSkills)) if (!expected.includes(skill)) problems.push(`${skill} is not a shva skill in §1`);
+    for (const skill of new Set(shvaSkills)) if (!expected.includes(skill) && !(skill in SHVA_ADDED)) problems.push(`${skill} is not a shva skill in §1`);
     return problems;
   },
 
   "key-owner": (doc) => {
     const problems = [];
-    for (const [skill, owner] of Object.entries(SHVA_OWNER)) {
+    for (const [skill, owner] of [...Object.entries(SHVA_OWNER), ...Object.entries(SHVA_ADDED)]) {
       const entry = doc.entries.find((item) => item.id === `shva.${skill}`);
       if (!entry) { problems.push(`no entry shva.${skill}`); continue; }
       if (entry.target?.plugin !== owner) problems.push(`shva.${skill} goes to ${entry.target?.plugin ?? "nowhere"}, §1 says ${owner}`);

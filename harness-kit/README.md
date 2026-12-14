@@ -2,7 +2,7 @@
 
 One shared kit for the four plugins (Super-outer, shva, super-writer, super-design): a doctor that tells the truth, install from GitHub only after CI passed, self-update, a review ledger, delta reviews, broken-environment reports, a routing trigger test, a copy check and lean CI. The folder is byte-identical in every plugin; each plugin's own values live in `kit.config.json` beside it.
 
-Status: being built (kit 1.0.6). The design, the module contracts and the planted-fault tests are in [DESIGN.md](DESIGN.md).
+Status: being built (kit 1.0.7). The design, the module contracts and the planted-fault tests are in [DESIGN.md](DESIGN.md).
 
 ## Commands
 

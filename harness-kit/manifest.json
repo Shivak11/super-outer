@@ -2,8 +2,8 @@
   "files": {
     ".gitattributes": "705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da",
     "DESIGN.md": "9a278b074192613ef99fcd50618d067e2e619a88bde400acc426f9b111d79dee",
-    "README.md": "ad88a592b9a361ecbe44ce3485500c231538f095ccfb4405f5dbd8a01e9834ba",
-    "VERSION": "51c18dc8694861beb47a67894e61044864214435389f6d3a274704d9566ff96c",
+    "README.md": "96ed799a80a2149d417d36ebfa3f1e7634d7235cad907bde049794a7f3d3da0e",
+    "VERSION": "6d6b9230dd8b8aac527f8929b7c2fc1fa0365deccca856216de979d6f5c6a6fe",
     "bin/kit.mjs": "bd8a3d875f764c54e0c13ad4d45b2941063538d602a3c47e8bcd2c3803ff74db",
     "lib/check-copy.mjs": "d05498766cfb50d91ae5b86cadd99d3c5e898c05abf094b7e4f1df1ff14fc6f3",
     "lib/ci-plan.mjs": "21266397a4f23fe14cc274396484ad36b789aa6cc19ae52e62b56c9806c45272",
@@ -22,7 +22,7 @@
     "lib/taste.mjs": "25acc112646757e025e237293d9519caf762557b653fbb9f885e66fe53b5b92f",
     "lib/trigger.mjs": "d4b16fa8a2324d5aa6e4cb3e21166704ae600825f8e0dfdcad2696374f412b24",
     "lib/util.mjs": "b92bc99300dec94671cccd4cb4e286d1c054297e2b9e0442d198b7e586a0a6fb",
-    "moves.json": "af6daf64d73960814aab2aa08bc105390cbf8108697344b281f41c19079fdf94",
+    "moves.json": "782f0b7bca95f8ce5705f1e2060a5509ca6348967e68987fa545da570caca26f",
     "schemas/delta-input.schema.json": "0a5c0ea51904d693d8741b6e9a4202f7263879ab9138e9ff62b678989be53aee",
     "schemas/delta-output.schema.json": "d34b5570aba26e8839363b96513a0af16fea5e3044389493ecbb82bc1a0b45b3",
     "schemas/doctor-report.schema.json": "11ab57a101456c767a53f8740d9e08adb7286cf53b43b50df9c537af5a408370",
@@ -88,7 +88,7 @@
     "tests/install.test.mjs": "942574ecf95a5ef614d4e9eb2be4bd6d35aafa92a34d45ea46db2478f9983352",
     "tests/integration.test.mjs": "fc1da6892e26f66f6494240052504d83483e39afa8243ff4d09b606a4859b940",
     "tests/ledger.test.mjs": "02daa9560424909e413ddfe9f8c712ab0ec63e0e709b6255b73b0b9c9bd6a6aa",
-    "tests/moves.test.mjs": "993c3398fd25b531373a6e1baa32fe75db31bc83db935ede3fce9f9bc8402251",
+    "tests/moves.test.mjs": "ed2dd241e07c20fc1551b6d15a7d6fa74494448c7d838fb7ceb0d20be72301f8",
     "tests/report-env.test.mjs": "051dd5990cebbd397526a928aafaa57282b88ec221830439568e56102b0546f1",
     "tests/schema.test.mjs": "5045a0c593900d0b9d0203d752e734ae7e9e81f49e5f122f3855a6e60c1e4307",
     "tests/self-update.test.mjs": "dd68c9f67a76ec5dace3e6af7048c3b382d2abe1683426c57c984fbf754b5a69",
@@ -97,6 +97,6 @@
     "tests/trigger.test.mjs": "5c0c0434af757fe7d6c8a25b87365c6e2b3a0af5e9b2c6453ff47e94ebf56cdd",
     "tests/util.test.mjs": "fbeef5bb9a45161ad61af5b17d2d0a57805e01bac71d8e5e7063bfa7161cdcfc"
   },
-  "kit_version": "1.0.6",
+  "kit_version": "1.0.7",
   "schema": "harness-kit/manifest@1"
 }

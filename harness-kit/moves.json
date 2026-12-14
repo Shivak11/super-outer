@@ -1103,6 +1103,29 @@
       "notes": "The older name analyse-incentives was not found on this Mac."
     },
     {
+      "id": "shva.bullshit-or-real-shit",
+      "skill": "bullshit-or-real-shit",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/bullshit-or-real-shit",
+        "skill_md": "shva/skills/bullshit-or-real-shit/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "bullshit-or-real-shit",
+        "path_in_target_repo": "shva/skills/bullshit-or-real-shit",
+        "route_only": false
+      },
+      "not_for": "For what someone is really after, use shva's spot-hidden-agendas; for writing the finding up as a post, chapter or report, use super-writer.",
+      "uninstall_names": [
+        "bullshit-or-real-shit"
+      ],
+      "shared_refs": [],
+      "settled_by": "Added to shva after the handover, in JaipuriaAILabs/shva-marketplace PR #2 (14 December 2026); it stays in shva beside spot-hidden-agendas.",
+      "notes": "Investigates whether a claim or a subject's picture of itself is real and returns a dated verdict."
+    },
+    {
       "id": "shva.choose-a-book",
       "skill": "choose-a-book",
       "action": "stay",
