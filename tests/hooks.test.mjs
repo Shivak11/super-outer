@@ -988,7 +988,7 @@ test("probe records bind activation to the installed source digest and version",
     SUPER_OUTER_HOOK_PROBE_FILE: probeFile,
     SUPER_OUTER_ACTIVATION_ID: "activation-1",
     SUPER_OUTER_SOURCE_DIGEST: "digest-123",
-    SUPER_OUTER_VERSION: "7.0.0"
+    SUPER_OUTER_VERSION: "7.1.0"
   });
   const raw = fs.readFileSync(probeFile, "utf8");
   const records = raw.trim().split("\n").map((line) => JSON.parse(line));
@@ -997,7 +997,7 @@ test("probe records bind activation to the installed source digest and version",
   assert.deepEqual(records.map((record) => record.phase), ["started", "routed", "completed"]);
   assert.equal(records[1].route_reader, "words");
   assert.equal(raw.includes("ordinary prompt"), false);
-  assert.ok(records.every((record) => record.source_digest === "digest-123" && record.version === "7.0.0"));
+  assert.ok(records.every((record) => record.source_digest === "digest-123" && record.version === "7.1.0"));
 });
 
 test("official Codex apply_patch changes continue and path drift warns", () => {
@@ -1483,4 +1483,126 @@ test("a hostile two-megabyte prompt finishes inside the host's limit and still c
   callHook(fx, "UserPromptSubmit", { turn_id: "user-3", prompt: "APPROVE SUPER-OUTER HOST7788" });
   const attempt = callHook(fx, "PreToolUse", criticalRequest, { NO_COLOR: "1" });
   assert.equal(attempt.decision, "block");
+});
+
+// 13 Dec 2026, from the owner's session: the session ran in a folder that is
+// not a repository, `task approve` recorded a production deploy in the
+// repository it was run in, the owner typed the phrase back, and the deploy
+// (`cd <repo>/worker && npx wrangler deploy`) was still stopped as covered by
+// no record, because the record was read from the session's folder. From
+// 7.0.1 the record, the branch check and the phrase come from the repository
+// the command runs in: the tool's own folder, or one plain `cd` at its front.
+const WORKER_DEPLOY = (folder) => `cd ${folder} && ${["npx", "wrangler", "deploy"].join(" ")}`;
+const elsewhereFixture = () => {
+  const fx = fixture();
+  fs.rmSync(path.join(fx.root, ".engineering/super-outer/current-task.json"));
+  fs.mkdirSync(path.join(fx.root, "worker"));
+  // The session's own folder: outside the repository and not a repository itself.
+  const session = tempDir("super-outer-hook-session-");
+  const inSession = (event, input, env) => callHook(fx, event, { cwd: session, ...input }, env);
+  return { ...fx, session, inSession };
+};
+// Runs the approve command the agent would run from the session, through the
+// hook first, as the host does, then for real in the folder its `cd` names.
+const approveFrom = async (fx, line) => {
+  assert.equal(fx.inSession("PreToolUse", { tool_name: "Bash", tool_input: { command: line } }).decision, undefined, line);
+  const folder = /^cd (\S+) && /.exec(line)?.[1] ?? fx.root;
+  const { runCli } = await import("../src/cli.mjs");
+  let printed = "";
+  const sink = { write: (text) => { printed += text; return true; } };
+  const words = line.replace(/^cd \S+ && /, "").split(/\s+/).slice(1);
+  assert.equal(await runCli(words, { cwd: folder, env: isolatedEnv(), stdout: sink, stderr: sink }), 0, printed);
+  return JSON.parse(printed);
+};
+
+test("a deploy approved in its own repository runs once when the session started outside it, and only after the owner types the phrase", async () => {
+  const fx = elsewhereFixture();
+  const deploy = { tool_name: "Bash", tool_input: { command: WORKER_DEPLOY(path.join(fx.root, "worker")) } };
+  const first = fx.inSession("PreToolUse", deploy, { NO_COLOR: "1" });
+  assert.equal(first.decision, "block");
+  assert.ok(first.reason.includes(fx.root), "the stop names the repository it looked in");
+  const hinted = /`(cd \S+ && super-outer task approve [^`]+)`/.exec(first.reason)?.[1];
+  assert.ok(hinted, first.reason);
+  const approved = await approveFrom(fx, hinted);
+  assert.ok(fs.existsSync(path.join(fx.root, ".engineering/super-outer/current-task.json")));
+
+  // Without the phrase typed back, the deploy stays stopped.
+  assert.equal(fx.inSession("PreToolUse", deploy, { NO_COLOR: "1" }).decision, "block");
+  const bound = fx.inSession("Stop", { turn_id: "assistant-1", last_assistant_message: `This puts the worker live on production.\n\n${approved.phrase}` });
+  assert.match(bound.systemMessage ?? "", /bound to this extremely critical action/, JSON.stringify(bound));
+  assert.equal(fx.inSession("PreToolUse", deploy, { NO_COLOR: "1" }).decision, "block", "shown but not yet typed back");
+  fx.inSession("UserPromptSubmit", { turn_id: "user-2", prompt: approved.phrase });
+  const allowed = fx.inSession("PreToolUse", deploy);
+  assert.equal(allowed.decision, undefined, JSON.stringify(allowed));
+  assert.equal(fx.inSession("PreToolUse", deploy, { NO_COLOR: "1" }).decision, "block", "the phrase still works once");
+});
+
+test("a deploy approved outside the session's folder stays stopped when the owner's next message is not the phrase", async () => {
+  const fx = elsewhereFixture();
+  const deploy = { tool_name: "Bash", tool_input: { command: WORKER_DEPLOY(path.join(fx.root, "worker")) } };
+  const approved = await approveFrom(fx, `cd ${fx.root} && super-outer task approve --action deploy --destination production --environment production`);
+  fx.inSession("Stop", { turn_id: "assistant-1", last_assistant_message: `This puts the worker live.\n\n${approved.phrase}` });
+  fx.inSession("UserPromptSubmit", { turn_id: "user-2", prompt: "wait, check the logs first" });
+  fx.inSession("UserPromptSubmit", { turn_id: "user-3", prompt: approved.phrase });
+  assert.equal(fx.inSession("PreToolUse", deploy, { NO_COLOR: "1" }).decision, "block");
+});
+
+test("an approval recorded in one repository never covers a command that runs in another", async () => {
+  const fx = elsewhereFixture();
+  const other = fixture();
+  fs.rmSync(path.join(other.root, ".engineering/super-outer/current-task.json"));
+  fs.mkdirSync(path.join(other.root, "worker"));
+  const approved = await approveFrom(fx, `cd ${fx.root} && super-outer task approve --action deploy --destination production --environment production`);
+  fx.inSession("Stop", { turn_id: "assistant-1", last_assistant_message: `Deploy.\n\n${approved.phrase}` });
+  fx.inSession("UserPromptSubmit", { turn_id: "user-2", prompt: approved.phrase });
+  const elsewhere = fx.inSession("PreToolUse", { tool_name: "Bash", tool_input: { command: WORKER_DEPLOY(path.join(other.root, "worker")) } }, { NO_COLOR: "1" });
+  assert.equal(elsewhere.decision, "block");
+  assert.ok(elsewhere.reason.includes(other.root), elsewhere.reason);
+  // A session that sits in the approved repository gains nothing for a command aimed elsewhere either.
+  const fromRepo = callHook(fx, "PreToolUse", { tool_name: "Bash", tool_input: { command: WORKER_DEPLOY(path.join(other.root, "worker")) } }, { NO_COLOR: "1" });
+  assert.equal(fromRepo.decision, "block");
+  // The approval itself is still there for the repository it names.
+  assert.equal(fx.inSession("PreToolUse", { tool_name: "Bash", tool_input: { command: WORKER_DEPLOY(path.join(fx.root, "worker")) } }).decision, undefined);
+});
+
+test("a critical command that changes folder more than once, or in a way that cannot be followed, is covered by no record", async () => {
+  const deployWords = ["npx", "wrangler", "deploy"].join(" ");
+  for (const shape of [
+    (root) => `cd ${root} && cd worker && ${deployWords}`,
+    (root) => `cd ${root}; cd worker; ${deployWords}`,
+    (root) => `cd /tmp && ${deployWords} && cd ${root}`,
+    (root) => `(cd ${root}/worker && ${deployWords})`,
+    (root) => `pushd ${root}/worker && ${deployWords}`,
+    (root) => `cd "$REPO/worker" && ${deployWords}`,
+  ]) {
+    const fx = elsewhereFixture();
+    const approved = await approveFrom(fx, `cd ${fx.root} && super-outer task approve --action deploy --destination production --environment production`);
+    fx.inSession("Stop", { turn_id: "assistant-1", last_assistant_message: `Deploy.\n\n${approved.phrase}` });
+    fx.inSession("UserPromptSubmit", { turn_id: "user-2", prompt: approved.phrase });
+    const command = shape(fx.root);
+    const result = fx.inSession("PreToolUse", { tool_name: "Bash", tool_input: { command } }, { NO_COLOR: "1" });
+    assert.equal(result.decision, "block", command);
+    // So it is when the session sits in the approved repository itself.
+    const fromRepo = callHook(fx, "PreToolUse", { tool_name: "Bash", tool_input: { command } }, { NO_COLOR: "1" });
+    assert.equal(fromRepo.decision, "block", `from the repository: ${command}`);
+    assert.match(fromRepo.reason, /cannot tell which repository/, command);
+  }
+});
+
+test("the folder at the front of a command is read when absolute, quoted, relative to the session or given by the tool", async () => {
+  const deployWords = ["npx", "wrangler", "deploy"].join(" ");
+  for (const shape of [
+    (fx) => ({ command: `cd '${fx.root}/worker' && ${deployWords}` }),
+    (fx) => ({ command: `cd "${fx.root}/worker"; ${deployWords}` }),
+    (fx) => ({ command: `cd ${path.relative(fx.session, path.join(fx.root, "worker"))} && ${deployWords}` }),
+    (fx) => ({ command: deployWords, workdir: path.join(fx.root, "worker") }),
+  ]) {
+    const fx = elsewhereFixture();
+    const approved = await approveFrom(fx, `cd ${fx.root} && super-outer task approve --action deploy --destination production --environment production`);
+    fx.inSession("Stop", { turn_id: "assistant-1", last_assistant_message: `Deploy.\n\n${approved.phrase}` });
+    fx.inSession("UserPromptSubmit", { turn_id: "user-2", prompt: approved.phrase });
+    const input = shape(fx);
+    const result = fx.inSession("PreToolUse", { tool_name: "Bash", tool_input: input });
+    assert.equal(result.decision, undefined, `${JSON.stringify(input)}: ${JSON.stringify(result)}`);
+  }
 });

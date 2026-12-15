@@ -111,7 +111,9 @@ Then open that file in any text editor and add one line,
 `SUPER_OUTER_OPENROUTER_KEY=` followed by your key, so that the key never sits
 in your shell history. An `OPENROUTER_API_KEY` you keep for other tools never switches it on. To stop
 the reminder without switching Jev on, put `SUPER_OUTER_JEV=off` in that file.
-`super-outer jev status` shows what is switched on.
+`super-outer jev status` shows what is switched on, when Jev last answered and
+how many calls have failed in a row. After three failures in a row the next
+session starts with one line saying so, and the doctor reports it.
 
 When Jev is on, the words you typed in each request, at most the first 1,500
 characters, go to OpenRouter and TypeSafe. That includes anything you paste
@@ -126,6 +128,11 @@ holds a card number or a key in a known shape. Those requests get the same
 route as in 5.7.0. A misspelling or another language that the filter does not
 list, a value made only of letters with no credential word next to it, or a
 look-alike letter that the filter does not map can still be sent.
+From 7.1.0 a second call beside the first asks which plugins the request needs.
+It also sends up to four earlier requests you typed in the same session, at
+most 400 characters each, because "go ahead" means nothing alone. Each passes
+the same checks, and one that fails is left out.
+`SUPER_OUTER_JEV_EARLIER=off` in the environment sends the current request alone.
 OpenRouter says it stores no prompt text unless
 your account opts in. TypeSafe says it does not train on what it receives, and
 it names no period for keeping it. Each request costs about a hundredth of a
@@ -135,6 +142,27 @@ From 6.1.0, another plugin may send Jev a typed request with a fixed list of
 options through `super-outer jev ask`. The same key and switch apply. The
 request is sent only when it is at most 1,500 characters and passes the same
 secret check, and only the request, the kind and the option names are sent.
+
+## Opening the right plugin
+
+From 7.1.0, Super-outer chooses which of super-outer, super-writer,
+super-design and shva a request needs, among those switched on in the host. The
+agent is told at the start, and the work is stopped once if it arrives without
+that plugin having been opened:
+
+- for software: a plan, and, on larger work, a change to the code, a commit or
+  a pull request;
+- for writing: a document, a draft or message through a connector, or a long
+  reply in the chat;
+- for teaching and decisions: a document, a page shown to you, or a long reply
+  in the chat;
+- for what people look at: super-design's own check does this.
+
+Repeating the same step goes ahead, so a wrong choice costs one step. A helper
+agent is never stopped. A small change is not stopped either, except that a short
+request soon after larger work can be stopped once at its commit. Without Jev, the word lists choose
+only what they are sure of. `SUPER_OUTER_PLUGIN_CHECK=off` in the environment
+switches the whole check off; `SUPER_OUTER_ENFORCEMENT=advisory` does not.
 
 ## The tool check
 

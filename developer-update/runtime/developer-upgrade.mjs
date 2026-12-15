@@ -7,11 +7,11 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const VERSION = "7.0.0";
+export const VERSION = "7.1.0";
 export const MARKETPLACE = "super-outer-developer-update";
 /** This runtime's rollback can undo one named install, including one that was cut off before it finished. */
 export const RECOVERS_NAMED_TRANSACTION = true;
-export const PAYLOAD_DIGEST = "80cbb07bad8bd9181aa6f9d31d8f1feaeae90d5de42f02c62433dfb4a6ad9831";
+export const PAYLOAD_DIGEST = "7976d127f017e93550175f67913ac081505220f10c8ca3495a5327cdd4686aea";
 const MINIMUM_NODE_MAJOR = 22;
 /**
  * The optional plugins that ship beside the core, keyed by plugin name. The

@@ -6,7 +6,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { approvalAllows, consumeApproval, issueApproval, recordUserTurn } from "../src/approval.mjs";
+import { approvalAllows, consumeApproval, issueApproval, recalledApprovalRoot, recordUserTurn, rememberApprovalRoot } from "../src/approval.mjs";
 import { collectGitEvidence, describeDeliveryFailures, verifyDeliveryEvidence } from "../src/git-evidence.mjs";
 import { stagingWorkerRequest } from "../src/wrangler-staging.mjs";
 import { typedText } from "../src/host-blocks.mjs";
@@ -14,6 +14,7 @@ import { namesNewKindOfSystem, readsAsFixOrTask, routeTask, startsNewWork } from
 import { namesNewProduct } from "../src/change-shape.mjs";
 import { ownerPointerLine } from "../src/request-owner.mjs";
 import { namedRouteLine, tierRouteLine } from "../src/review-ladder.mjs";
+import { checkDelivery, checkReply, choiceLine, choosePlugins, earlierRequests, isOn as pluginCheckOn, note, openablePlugins, openedBy, openedByCommand, openedByMention, readNotes } from "../src/plugin-choice.mjs";
 import { taskCompletionReport } from "../src/completion-report.mjs";
 import { completionContractDigest } from "../src/completion.mjs";
 import { LEDGER_PATH, ledgerRouteLines, routeLedgerCheck } from "../src/sequencing.mjs";
@@ -78,10 +79,15 @@ const completionScopeDigest = (contract) => {
   }
 };
 
-const resolveScope = (input, task, evidence) => ({
+// Who is asking: the host, the person and the host session.
+const identityOf = (input) => ({
   client: firstString(process.env.SUPER_OUTER_CLIENT, input.client, input.client_name, process.env.CODEX_THREAD_ID ? "codex" : "", process.env.CLAUDE_SESSION_ID ? "claude" : "", "unknown-client"),
   user: firstString(process.env.SUPER_OUTER_USER, input.user, userIdentity()),
   session: firstString(process.env.SUPER_OUTER_SESSION_ID, input.session_id, input.sessionId, input.transcript_path, input.transcriptPath),
+});
+
+const resolveScope = (input, task, evidence) => ({
+  ...identityOf(input),
   repository: evidence.details.repositoryRoot,
   branch: evidence.branch,
   task: task.task_id,
@@ -2178,7 +2184,10 @@ const unboundPhraseNotice = (message, { recorded }) => recorded
 const approveCommandHint = (request, taskId = "") => {
   const args = toolInput(input);
   const command = LOCAL_SHELL_TOOLS.has(String(toolName(input) || "").toLowerCase()) ? firstString(args.command, args.cmd, args.script) : "";
-  const approve = `super-outer task approve${taskId ? ` --id ${taskId}` : ""}`;
+  // A command aimed at another repository than the session's records its step there.
+  const elsewhere = path.resolve(root) !== path.resolve(findRoot(sessionCwd))
+    ? `cd ${/^[A-Za-z0-9_./~+-]+$/.test(root) ? root : `'${root.replaceAll("'", "'\\''")}'`} && ` : "";
+  const approve = `${elsewhere}super-outer task approve${taskId ? ` --id ${taskId}` : ""}`;
   if (command && request.criticalReason === DELIVERY_REASON) {
     const operation = criticalShellOperation(command, DELIVERY_REASON);
     if (operation.length) return `\`${approve} --action ${operation.join("-")} --destination production --environment production\``;
@@ -2227,6 +2236,53 @@ const recordedShellScope = (finding) => {
 const commandDirectory = (input, args) => firstString(
   args.working_directory, args.workdir, args.cwd, input.cwd, input.working_directory, input.project_dir, process.cwd()
 );
+
+/**
+ * From 7.0.1: the folder whose task record covers a shell command. Claude Code
+ * sends a shell call with no folder of its own, so a command aimed at another
+ * repository says so with a `cd` at its front: `cd /repo/worker && npx
+ * wrangler deploy`. Until 7.0.1 the record was read from the session's folder
+ * whatever the command said, so a step approved in the repository it runs in
+ * was refused when the session had started somewhere else.
+ *
+ * The rule is narrow on purpose. The folder is the tool's own folder field
+ * when it sends one, moved by one plain `cd <folder>` at the very front,
+ * followed by `&&` or `;`. The folder may be absolute, start with `~/`, or be
+ * relative to the starting folder, quoted or not. Anything else that moves the
+ * shell (a second `cd`, a `cd` later on the line or inside brackets, `pushd`,
+ * `cd -`, a variable, a wildcard, a quoted `~`) is ambiguous, and an extremely
+ * critical command whose folder is ambiguous is covered by no record.
+ */
+const LEADING_CD = /^cd[ \t]+(?:'([^']*)'|"([^"$`\\]*)"|([^\s'"`$;&|<>(){}\\]+))[ \t]*(?:&&|;)[ \t]*(?=\S)/;
+const MOVES_FOLDER = /(?:^|[\s;&|(`{]|\$\()(?:cd|pushd|popd)(?=$|[\s;&|)}`])/g;
+const commandTarget = (command, start) => {
+  const line = String(command || "").trim();
+  const moves = line.match(MOVES_FOLDER)?.length ?? 0;
+  if (!moves) return { directory: start, ambiguous: false };
+  const match = line.match(LEADING_CD);
+  if (moves !== 1 || !match) return { directory: start, ambiguous: true };
+  const quoted = match[1] ?? match[2];
+  let folder = quoted ?? match[3];
+  if (!folder || folder === "-") return { directory: start, ambiguous: true };
+  if (quoted === undefined) {
+    if (/[*?[\]]/.test(folder)) return { directory: start, ambiguous: true };
+    folder = folder.replace(/^~(?=\/|$)/, os.homedir());
+  }
+  if (folder.startsWith("~")) return { directory: start, ambiguous: true };
+  if (!path.isAbsolute(folder) && !path.isAbsolute(start || "")) return { directory: start, ambiguous: true };
+  return { directory: path.resolve(start || "/", folder), ambiguous: false };
+};
+
+// `super-outer task approve` run by the session, with the folder it records in.
+const APPROVE_COMMAND = /(?:^|[\s;&|/])super-outer(?:\.mjs)?[ \t]+task[ \t]+approve(?=$|\s)/;
+const approveCommandRoot = (command, directory) => {
+  const line = String(command || "");
+  if (!APPROVE_COMMAND.test(line)) return "";
+  const named = line.match(/[ \t]--root(?:[ \t]+|=)(?:'([^']+)'|"([^"$`\\]+)"|([^\s'"`$;&|<>()\\]+))/);
+  const folder = named ? (named[1] ?? named[2] ?? named[3]).replace(/^~(?=\/|$)/, os.homedir()) : directory;
+  if (!folder || folder.startsWith("~")) return "";
+  return findRoot(path.resolve(directory || "/", folder));
+};
 
 const buildMutationRequest = (input) => {
   const name = toolName(input).toLowerCase();
@@ -2341,14 +2397,51 @@ const event = eventName(input);
 activeProbeEvent = event || "unknown";
 recordProbe("started");
 
-const cwd = firstString(
+const sessionCwd = firstString(
   input.cwd,
   input.working_directory,
   input.project_dir,
   process.cwd()
 );
+// From 7.0.1 a shell call is judged in the folder it runs in (commandTarget),
+// so the task record, the branch check and the approval all come from the
+// repository the command acts on. Other tool calls, and every other event,
+// keep the session's folder.
+const shellTarget = (() => {
+  if (event !== "PreToolUse" || !LOCAL_SHELL_TOOLS.has(String(toolName(input) || "").toLowerCase())) return null;
+  const args = toolInput(input);
+  const command = firstString(args.command, args.cmd, args.script);
+  const start = commandDirectory(input, args);
+  const target = commandTarget(command, start);
+  return { ...target, start, command };
+})();
+const cwd = shellTarget && !shellTarget.ambiguous ? shellTarget.directory : sessionCwd;
 const root = findRoot(cwd);
 const task = readTask(root);
+// Where the session's last `task approve` recorded its step, so the reply
+// that shows the phrase and the owner's typed phrase bind to that repository.
+if (shellTarget && !shellTarget.ambiguous) {
+  const approvedIn = approveCommandRoot(shellTarget.command, shellTarget.directory);
+  if (approvedIn) { try { rememberApprovalRoot({ ...identityOf(input), root: approvedIn }); } catch {} }
+}
+const hostSession = () => firstString(process.env.SUPER_OUTER_SESSION_ID, input.session_id, input.sessionId, input.transcript_path, input.transcriptPath);
+const runsInCodex = () => String(process.env.SUPER_OUTER_CLIENT || "").toLowerCase() === "codex" || Boolean(process.env.CODEX_THREAD_ID)
+  // Codex names its transcripts rollout-<time>-<id>.jsonl, whatever it puts in a hook's environment.
+  || /^rollout-.+\.jsonl$/.test(path.basename(firstString(input.transcript_path, input.transcriptPath)));
+// Jev has been failing for several calls in a row: said once a session (7.1).
+const jevOutageLine = async () => {
+  try {
+    const { outageLine, readHealth } = await import("../src/jev/health.mjs");
+    const { loadSettings, resolveDataDir } = await import("../src/jev/settings.mjs");
+    if (loadSettings().state !== "on") return "";
+    const line = outageLine(readHealth({ dataDir: resolveDataDir() }));
+    const said = line && oncePerSessionWarning(line, { session: hostSession(), repository: "" }, "jev-outage");
+    return said ? `Super-outer: ${said} Tell the owner this in one plain line at the start of your reply.` : "";
+  } catch {
+    return "";
+  }
+};
+const recordFile = (folder) => path.join(folder, ".engineering", "super-outer", "current-task.json");
 
 /**
  * From 6.0. SessionStart prints at most one line, only when a measured ledger
@@ -2359,7 +2452,9 @@ const task = readTask(root);
  * also fires PostToolUse; there it is skipped so a call is recorded once.
  */
 if (event === "SessionStart") {
-  const line = sessionStartLine(root);
+  // A compaction removes an opened skill's text, so it counts as closed again.
+  if (input.source === "compact") note(hostSession(), { kind: "compacted" });
+  const line = [await jevOutageLine(), sessionStartLine(root)].filter(Boolean).join(" ");
   if (line) output({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: line } });
   else recordProbe("completed");
   process.exit(0);
@@ -2996,17 +3091,62 @@ const routeReceipt = () => {
     ? ` Host diagnostic receipt: ${token}`
     : "";
 };
-const withinBudget = (lines) => budgetContext(lines, {
-  limit: CONTEXT_BUDGET - routeReceipt().length,
-  referencesDir: path.join(SKILL_DIR, "references"),
-  skillName: SKILL_NAME,
-});
+// The lines that name the plugins this message needs (7.1), worked out beside
+// the route and joined to whatever route text there is.
+let pluginLines = Promise.resolve([]);
+const withinBudget = async (lines) => {
+  // The route header stays first: the doctor and the host proof know a routed
+  // session by it.
+  const header = lines.findIndex(({ kind }) => kind !== "route" && kind !== "skill");
+  const after = header < 0 ? lines.length : header;
+  const all = [...lines.slice(0, after), ...await pluginLines, ...lines.slice(after)];
+  return all.length === 0 ? null : budgetContext(all, {
+    limit: CONTEXT_BUDGET - routeReceipt().length,
+    referencesDir: path.join(SKILL_DIR, "references"),
+    skillName: SKILL_NAME,
+  });
+};
+
+/**
+ * Chooses the plugins this message needs and notes them for the check at
+ * delivery. Jev reads the message with the earlier typed requests beside it;
+ * when it gives no answer the word route stands in. A small, safe request gets
+ * no choice. Never throws.
+ */
+const choosePluginLines = async (description, wordRoute) => {
+  const lines = [];
+  try {
+    if (pluginCheckOn() && (wordRoute.mode !== "SMALL_SAFE" || wordRoute.signals.includes("not-software"))) {
+      const budgetMs = stepBudget({ elapsedMs: performance.now(), deadlineMs: promptDeadlineMs(), limitMs: Infinity, reserveMs: AFTER_JEV_RESERVE_MS, floorMs: JEV_FLOOR_MS });
+      const { askPlugins, CHOSEN_AT } = await import("../src/jev/plugin-question.mjs");
+      const asked = budgetMs > 0
+        ? await askPlugins({ typed: description, earlier: earlierRequests(firstString(input.transcript_path, input.transcriptPath), description), budgetMs })
+        : { readings: null, status: "skipped", reason: "no_time" };
+      const plugins = choosePlugins({ readings: asked.readings, route: wordRoute, openable: openablePlugins({ isCodex: runsInCodex() }), cut: CHOSEN_AT });
+      const session = hostSession();
+      note(session, { kind: "choice", plugins, depth: wordRoute.mode });
+      const line = session ? choiceLine(readNotes(session)) : null;
+      if (line) lines.push(routeLine("plugins", line));
+      recordProbe("plugins", { plugins: plugins.map(({ plugin }) => plugin), plugin_reader: asked.readings ? "jev" : "words", plugin_reason: asked.reason });
+    }
+  } catch {
+    // The choice is an aid, like the route.
+  }
+  const outage = await jevOutageLine();
+  return outage ? [routeLine("outage", outage), ...lines] : lines;
+};
 
 const routeContext = async () => {
   try {
     const description = typedText(prompt(input));
     if (!description) return null;
+    // A new message: the last one's choice and refusals no longer apply.
+    note(hostSession(), { kind: "message" });
+    for (const plugin of [openedByCommand(prompt(input)), ...(runsInCodex() ? openedByMention(description) : [])].filter(Boolean)) {
+      note(hostSession(), { kind: "opened", plugin });
+    }
     const wordRoute = routeTask({ description, facts: readProjectFacts(root) });
+    pluginLines = choosePluginLines(description, wordRoute);
     const approvalLines = waivesApproval(description) ? [routeLine("approval", APPROVAL_WAIVER_LINE)] : [];
     // A small, safe request gets no route, but this one line is still said.
     // A request that is not software (plan §1) gets no route either. From 7.0
@@ -3018,7 +3158,7 @@ const routeContext = async () => {
         ? ownerPointerLine(wordRoute.signals.find((signal) => signal.startsWith("owner:"))?.slice("owner:".length))
         : null;
       const lines = [...(owner ? [routeLine("route", owner)] : []), ...approvalLines];
-      return lines.length ? withinBudget(lines) : null;
+      return await withinBudget(lines);
     }
     // A breaker, cabinet, Jira or clean-up request names its skill and stops
     // there, unless a protected action or other T2 or T3 work asked beside it
@@ -3027,7 +3167,7 @@ const routeContext = async () => {
     const skillAndMore = wordRoute.signals.some((signal) => signal.startsWith("skill-and-more:"));
     if (wordRoute.skill && wordRoute.skill !== GLASSES_SKILL && wordRoute.mode !== "CRITICAL" && !skillAndMore) {
       recordProbe("routed", { route_reader: "words", mode: wordRoute.mode, skill: wordRoute.skill });
-      return withinBudget([...ownStepsLines(wordRoute.skill, wordRoute.mode), ...approvalLines]);
+      return await withinBudget([...ownStepsLines(wordRoute.skill, wordRoute.mode), ...approvalLines]);
     }
     // A failure to load or run the Jev modules leaves the word route in place.
     // Jev gets what is left before the hook's deadline, up to its own 2.5
@@ -3048,6 +3188,8 @@ const routeContext = async () => {
     }
     if (recorded) await recorded;
     const usedJev = judged?.status === "used";
+    // A short go-ahead can read small by its words while Jev reads large work.
+    if (usedJev && judged.lines.some(({ name }) => name === "depth_higher")) note(hostSession(), { kind: "larger" });
     const route = usedJev ? judged.route : wordRoute;
     const designShown = usedJev ? judged.design.shown : namesDesignPath(wordRoute);
     recordProbe("routed", {
@@ -3087,6 +3229,9 @@ const routeContext = async () => {
     const granted = grantsBuild(description);
     if (continuesTask(previous, route, wordRoute, description, ambiguous, jevAdds, designShown)) {
       writeSessionRoute(previous);
+      // "Yes, build it" is small only by its words: it keeps the size of the
+      // larger work it carries on. A new, unrelated request never does.
+      note(hostSession(), { kind: "larger" });
       recordProbe("continued", { mode: previous.mode });
       // The router's guard reads the new message only. A task that is
       // CRITICAL or touches a protected domain never gets the offer, whatever
@@ -3101,7 +3246,7 @@ const routeContext = async () => {
           ...assumptionLines(route, true).map((text) => routeLine("assumptions", text)),
         ]
         : [];
-      return withinBudget([
+      return await withinBudget([
         routeLine("route", continuationLine(previous)),
         ...approvalLines,
         ...(offer ? [routeLine("prototype", PROTOTYPE_LINE)] : []),
@@ -3127,7 +3272,7 @@ const routeContext = async () => {
     // budget, which leaves the text as it is unless it is too long.
     const tierLine = tierRouteLine(routeTier(route, briefs), { walkReference: WALK_REFERENCE });
     const namedLine = namedRouteLine(route.review_tier?.named);
-    return withinBudget([
+    return await withinBudget([
       routeLine("route", `Super-outer routed this request as ${route.mode}.`),
       routeLine("skill", skillRouteLine(wordRoute.skill ?? SKILL_NAME, route.mode === "CRITICAL" ? [] : wordRoute.signals)),
       // The review ladder (7.0): the tier from what the request touches, and
@@ -3196,7 +3341,7 @@ const jevKeyNotice = async (noticeScope) => {
     const file = path.join(resolveConfigDir(), "jev.env");
     let text = "";
     if (settings.state === "no_key") {
-      text = `Super-outer chooses routes with its word lists. To let Jev, TypeSafe's routing model, decide which requests need the design path, add SUPER_OUTER_OPENROUTER_KEY=<your OpenRouter key> to ${file} and make that file readable only by you (chmod 600). Super-outer then sends each typed request, up to 1,500 characters, to OpenRouter and TypeSafe. To stop this notice, add SUPER_OUTER_JEV=off to that file.`;
+      text = `Super-outer chooses routes with its word lists. To let Jev, TypeSafe's routing model, decide which requests need the design path, add SUPER_OUTER_OPENROUTER_KEY=<your OpenRouter key> to ${file} and make that file readable only by you (chmod 600). Super-outer then sends each typed request, up to 1,500 characters, and up to four earlier ones from the session, to OpenRouter and TypeSafe. To stop this notice, add SUPER_OUTER_JEV=off to that file.`;
     } else if (settings.state === "key_file_permissions") {
       text = `Super-outer did not use ${file}, because other people on this computer can read it. Run chmod 600 on that file to use the key in it, or set SUPER_OUTER_JEV=off to stop this notice.`;
     }
@@ -3254,6 +3399,60 @@ const planWalkNotice = () => {
 const withPlanContext = (value, notice) => (notice
   ? { ...value, hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `Super-outer: ${notice}` } }
   : value);
+/**
+ * The check at delivery (7.1, src/plugin-choice.mjs), or null. A protected
+ * action is left to its own checks below. It is read before any notice that is
+ * said once a session, so a refused call never uses one up unseen. It has its
+ * own switch and does not follow advisory mode, which is a choice about
+ * protected actions. A helper agent carries its parent's instructions and is
+ * left alone.
+ */
+const pluginRefusal = () => {
+  try {
+    const session = hostSession();
+    if (!pluginCheckOn() || !session || firstString(input.agent_id, input.agentId) || process.env.SUPER_OUTER_CONSULT_DEPTH) return null;
+    const notes = readNotes(session);
+    const args = toolInput(input);
+    if (notes.choice.length > 0) {
+      const request = mutationRequest(input);
+      const shellCall = LOCAL_SHELL_TOOLS.has(String(toolName(input) || "").toLowerCase());
+      const isProtected = isExtremelyCritical(request) && !(!task && !shellCall && sendsOnlyAMessage(request));
+      const refused = isProtected ? null : checkDelivery(notes, { tool: toolName(input), args, paths: request.paths ?? [], cwd });
+      if (refused && refused.plugins.every((plugin) => note(session, { kind: "refused", plugin }))) {
+        recordProbe("plugin-refused", { plugins: refused.plugins });
+        return refused.reason;
+      }
+    }
+    for (const plugin of openedBy(toolName(input), args)) note(session, { kind: "opened", plugin });
+    return null;
+  } catch {
+    // A fault here never costs the owner a tool call.
+    return null;
+  }
+};
+if (event === "PreToolUse") {
+  const refused = pluginRefusal();
+  if (refused) {
+    output(deny(refused));
+    process.exit(0);
+  }
+}
+/**
+ * A long reply that is itself the writing or the teaching, given without its
+ * plugin. Asked only where a turn would otherwise end in the ordinary way, so
+ * the production-claim and approval checks always come first.
+ */
+const replyRefusal = async () => {
+  try {
+    const session = hostSession();
+    if (event !== "Stop" || !pluginCheckOn() || !session || input.stop_hook_active || mentionsApprovalPhrase(assistantMessage(input))) return null;
+    const { REPLY_STOP_AT } = await import("../src/jev/plugin-question.mjs");
+    const unread = checkReply(readNotes(session), assistantMessage(input), { cut: REPLY_STOP_AT });
+    return unread && unread.plugins.every((plugin) => note(session, { kind: "refused", plugin })) ? unread.reason : null;
+  } catch {
+    return null;
+  }
+};
 const planNotice = event === "PreToolUse" ? planWalkNotice() : "";
 
 // A missing task record is ordinary, and used to end the hook here. The route
@@ -3266,6 +3465,62 @@ const planNotice = event === "PreToolUse" ? planWalkNotice() : "";
 // stopped: without a record there is no scope an approval could be bound to,
 // so the way forward is to record that scope and ask. Everything else leaves
 // this branch exactly as before.
+// From 7.0.1. The step was approved in another repository than the session's
+// (`cd <repository> && super-outer task approve ...`). The reply that shows
+// the phrase and the owner's next message carry no folder, so both are bound
+// to the repository that `task approve` recorded the step in, and the command
+// that later runs there finds the approval under the same scope. Only one
+// user turn is recorded, so any other message still cancels every pending
+// approval in this session, wherever it was issued.
+const approvalElsewhere = (() => {
+  if (event !== "Stop" && event !== "UserPromptSubmit") return null;
+  if (event === "Stop" && !APPROVAL_PHRASE_LINE.test(assistantMessage(input))) return null;
+  const recalled = recalledApprovalRoot(identityOf(input));
+  if (!recalled || path.resolve(recalled) === path.resolve(root)) return null;
+  const otherTask = readTask(recalled);
+  if (!otherTask) return null;
+  try {
+    const otherEvidence = collectGitEvidence({
+      cwd: recalled,
+      baseRef: otherTask.base?.split("@")[0],
+      ...(otherTask.evidence_binding?.ci ? { ciEvidence: otherTask.evidence_binding.ci } : {})
+    });
+    return { root: recalled, task: otherTask, scope: resolveScope(input, otherTask, otherEvidence) };
+  } catch { return null; }
+})();
+if (approvalElsewhere && event === "UserPromptSubmit") {
+  if (approvalElsewhere.scope.session) {
+    try { recordUserTurn({ message: prompt(input), scope: approvalElsewhere.scope }); }
+    catch (error) { output(stop(ordinaryApprovalReason(error))); process.exit(0); }
+  }
+  output(await withRouteContext());
+  process.exit(0);
+}
+if (approvalElsewhere && event === "Stop" && taskIsExtremelyCritical(approvalElsewhere.task)) {
+  const [, token] = assistantMessage(input).match(APPROVAL_PHRASE_LINE);
+  if (!approvalElsewhere.scope.session) {
+    output(stop("This extremely critical approval cannot be bound safely because the host did not provide a session identifier.", { critical: true }));
+    process.exit(0);
+  }
+  try {
+    issueApproval({ scope: approvalElsewhere.scope, token });
+    output({ systemMessage: `Super-outer approval is bound to this extremely critical action in ${approvalElsewhere.root}, its repository state, and the next user turn.` });
+  } catch (error) { output(stop(error.message)); }
+  process.exit(0);
+}
+
+// A shell command that moves folder in a way Super-outer cannot follow
+// exactly is covered by no task record when it is extremely critical.
+if (event === "PreToolUse" && shellTarget?.ambiguous) {
+  const request = mutationRequest(input);
+  if (isExtremelyCritical(request)) {
+    const reason = `This action is extremely critical because it involves ${request.criticalReason || "production, destructive, privileged, or externally consequential work"}, and Super-outer cannot tell which repository it runs in: the command changes folder more than once, or in a way it cannot follow (started in ${shellTarget.start || sessionCwd}). No task record covers it. Run it as one plain \`cd <repository folder> && <command>\`, with the step recorded and approved in that repository.`;
+    if (process.env.SUPER_OUTER_ENFORCEMENT === "advisory") output(withWarning({}, cautionNotice(`${reason} Super-outer is advising, not gating, so the action was not stopped.`)));
+    else output(deny(reason, { critical: true }));
+    process.exit(0);
+  }
+}
+
 if (!task) {
   if (event === "PreToolUse") {
     const request = mutationRequest(input);
@@ -3278,7 +3533,7 @@ if (!task) {
     const shellCall = LOCAL_SHELL_TOOLS.has(String(toolName(input) || "").toLowerCase());
     const messageOnly = !shellCall && sendsOnlyAMessage(request);
     if (isExtremelyCritical(request) && !messageOnly) {
-      const reason = `This action is extremely critical because it involves ${request.criticalReason || "production, destructive, privileged, or externally consequential work"}, and no Super-outer task record covers it. Record the exact critical scope (action, paths, destinations and environment) in a task record, show the owner the plain confirmation, and ask for the approval phrase before running it: ${approveCommandHint(request)} records the scope and prints the phrase line.${request.scopeHint ? ` ${request.scopeHint}` : ""}`;
+      const reason = `This action is extremely critical because it involves ${request.criticalReason || "production, destructive, privileged, or externally consequential work"}, and no Super-outer task record covers it: Super-outer looked for one in ${root}, the repository this command runs in (${recordFile(root)}). Record the exact critical scope (action, paths, destinations and environment) in a task record in that repository, show the owner the plain confirmation, and ask for the approval phrase before running it: ${approveCommandHint(request)} records the scope and prints the phrase line.${request.scopeHint ? ` ${request.scopeHint}` : ""} A command meant for another repository names it with one \`cd <repository folder> && \` at its front.`;
       // Advisory mode is the owner's explicit choice to be advised, not gated.
       if (process.env.SUPER_OUTER_ENFORCEMENT === "advisory") output(withPlanContext(withWarning({}, cautionNotice(`${reason} Super-outer is advising, not gating, so the action was not stopped.`), planNotice), planNotice));
       else output(deny(reason, { critical: true }));
@@ -3287,7 +3542,10 @@ if (!task) {
     output(withPlanContext(withWarning({}, planNotice, await jevKeyNotice(sessionOnlyScope())), planNotice));
   } else if (event === "Stop" && mentionsApprovalPhrase(assistantMessage(input))) {
     output(withWarning({}, unboundPhraseNotice(assistantMessage(input), { recorded: false })));
-  } else output(await withRouteContext());
+  } else {
+    const unread = await replyRefusal();
+    output(unread ? stop(unread) : await withRouteContext());
+  }
   process.exit(0);
 }
 
@@ -3415,6 +3673,8 @@ if (event === "Stop") {
       process.exit(0);
     }
   }
+  const unread = await replyRefusal();
+  if (unread) { output(stop(unread)); process.exit(0); }
   output(withWarning({}, phraseNotice, branchWarning(), sharedCheckoutNudge(), independentReviewWarning(task),
     task.completion_contract || task.status === "PROVED" || !completion.obligations_pass ? completionGap : ""));
   process.exit(0);
@@ -3483,7 +3743,7 @@ if (event === "PreToolUse") {
   }
   const allowed = approvalAllows({ scope, ...request });
   if (!allowed.allowed) {
-    output(deny(`This extremely critical action does not match the recorded critical scope. ${ordinaryScopeReason(allowed.failures)}${recordScopeHint(request)}`, { critical: true }));
+    output(deny(`This extremely critical action does not match the critical scope recorded in ${root}. ${ordinaryScopeReason(allowed.failures)}${recordScopeHint(request)}`, { critical: true }));
     process.exit(0);
   }
   try { consumeApproval({ scope }); output(withWarning({}, branchWarning())); }

@@ -33,7 +33,7 @@ const installRoleProof = ({ home, staged }) => {
     };
   });
   const indexFile = path.join(home, ".codex/super-outer-agent-roles.json");
-  fs.writeFileSync(indexFile, `${JSON.stringify({ schema_version: "1.0.0", plugin: "super-outer", version: "7.0.0", roles }, null, 2)}\n`);
+  fs.writeFileSync(indexFile, `${JSON.stringify({ schema_version: "1.0.0", plugin: "super-outer", version: "7.1.0", roles }, null, 2)}\n`);
   return {
     config_root: ".codex",
     index_sha256: crypto.createHash("sha256").update(fs.readFileSync(indexFile)).digest("hex"),
@@ -53,7 +53,7 @@ const passingHostProof = ({ activationId, sourceDigest, home, staged }, override
   codex_hook_executed: true,
   hook_executed: true,
   probe_freshness: true,
-  probe_binding: { activation_id: activationId, source_digest: sourceDigest, version: "7.0.0", phase: "completed" },
+  probe_binding: { activation_id: activationId, source_digest: sourceDigest, version: "7.1.0", phase: "completed" },
   runtime_activation: "HOOK_COMPLETED",
   model_response_completed: true,
   model_visible_routing: { claude: true, codex: true },
@@ -63,8 +63,8 @@ const passingHostProof = ({ activationId, sourceDigest, home, staged }, override
   blocked_reason: null,
   commands: HOST_COMMAND_IDS.map((id) => ({ id, exit_code: 0, outcome: "completed" })),
   discovery: {
-    claude: { discovered: true, enabled: true, version: "7.0.0", source_reported: false, source_digest_verified: false },
-    codex: { discovered: true, enabled: true, version: "7.0.0", source_reported: false, source_digest_verified: false },
+    claude: { discovered: true, enabled: true, version: "7.1.0", source_reported: false, source_digest_verified: false },
+    codex: { discovered: true, enabled: true, version: "7.1.0", source_reported: false, source_digest_verified: false },
   },
   codex_agents: installRoleProof({ home, staged }),
   ...overrides,
@@ -74,7 +74,7 @@ const sourceFixture = () => {
   const root = tempDir("super-outer-install-source-");
   for (const relative of [".codex-plugin/plugin.json", ".claude-plugin/plugin.json"]) {
     fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
-    fs.writeFileSync(path.join(root, relative), `${JSON.stringify({ name: "super-outer", version: "7.0.0" })}\n`);
+    fs.writeFileSync(path.join(root, relative), `${JSON.stringify({ name: "super-outer", version: "7.1.0" })}\n`);
   }
   fs.mkdirSync(path.join(root, "hooks"), { recursive: true });
   fs.writeFileSync(path.join(root, "hooks/hooks.json"), "{}\n");
@@ -180,7 +180,7 @@ test("isolated install is idempotent, keeps v3 intact, and leaves v3 as sole enf
   assert.equal(first.hook_execution, false);
   assert.equal(first.runtime_review, false);
   assert.equal(first.v3Intact, true);
-  assert.equal(fs.existsSync(path.join(home, ".super-outer/versions/7.0.0/docs/plans/private.md")), false);
+  assert.equal(fs.existsSync(path.join(home, ".super-outer/versions/7.1.0/docs/plans/private.md")), false);
   assert.equal(first.migration_record.status, "ISOLATED");
   assert.equal(first.migration_record.active_enforcement_owner, "outer-v3");
   assert.equal(first.migration_record.v4_installed, false);
@@ -315,7 +315,7 @@ test("production promotion installs native Codex roles beside unrelated roles an
       const source = executable === "claude-fixture"
         ? path.join(home, ".super-outer/host-marketplaces/claude/plugins/super-outer")
         : path.join(home, "plugins/super-outer");
-      return { status: 0, stdout: JSON.stringify([{ name: "super-outer", version: "7.0.0", enabled: true, source }]), stderr: "" };
+      return { status: 0, stdout: JSON.stringify([{ name: "super-outer", version: "7.1.0", enabled: true, source }]), stderr: "" };
     }
     return { status: 0, stdout: env.SUPER_OUTER_ROUTE_RECEIPT ?? "ok", stderr: "" };
   };
@@ -385,7 +385,7 @@ test("a failed install rolls every touched target back and never changes v3", ()
     if (prior === undefined) delete process.env.SUPER_OUTER_FAIL_STEP;
     else process.env.SUPER_OUTER_FAIL_STEP = prior;
   }
-  assert.equal(fs.existsSync(path.join(home, ".super-outer/versions/7.0.0")), false);
+  assert.equal(fs.existsSync(path.join(home, ".super-outer/versions/7.1.0")), false);
   assert.equal(fs.existsSync(path.join(home, ".super-outer/staged/claude/super-outer")), false);
   assert.equal(fs.readFileSync(path.join(home, ".claude/settings.json"), "utf8"), settingsText);
   const after = inventoryV3({ home });
@@ -405,7 +405,7 @@ test("promotion without a verified host adapter fails before staging or v3 mutat
   const sourceRoot = sourceFixture();
   const { home, settingsText, aliasText } = homeWithV3();
   assert.throws(() => installSuperOuter({ home, sourceRoot, promote: true }), /verified Claude and Codex host adapter/);
-  assert.equal(fs.existsSync(path.join(home, ".super-outer/versions/7.0.0")), false);
+  assert.equal(fs.existsSync(path.join(home, ".super-outer/versions/7.1.0")), false);
   assert.equal(fs.readFileSync(path.join(home, ".claude/settings.json"), "utf8"), settingsText);
   assert.equal(fs.readFileSync(path.join(home, ".claude/commands/outer.md"), "utf8"), aliasText);
 });
@@ -439,7 +439,7 @@ test("an ACTIVE interrupted transaction blocks a new baseline until rollback", (
   const sourceRoot = sourceFixture();
   const home = tempDir("super-outer-active-transaction-");
   const transactionDirectory = path.join(home, ".super-outer/transactions/interrupted");
-  const partialTarget = path.join(home, ".super-outer/versions/7.0.0");
+  const partialTarget = path.join(home, ".super-outer/versions/7.1.0");
   fs.mkdirSync(path.join(transactionDirectory, "backups"), { recursive: true });
   fs.mkdirSync(partialTarget, { recursive: true });
   fs.writeFileSync(path.join(partialTarget, "partial.txt"), "interrupted\n");
@@ -448,7 +448,7 @@ test("an ACTIVE interrupted transaction blocks a new baseline until rollback", (
     id: "interrupted",
     status: "ACTIVE",
     directory: transactionDirectory,
-    targets: [{ relative: ".super-outer/versions/7.0.0", existed: false, backup: "0" }],
+    targets: [{ relative: ".super-outer/versions/7.1.0", existed: false, backup: "0" }],
   };
   fs.writeFileSync(path.join(transactionDirectory, "record.json"), `${JSON.stringify(record)}\n`);
   fs.writeFileSync(path.join(home, ".super-outer/active-transaction.json"), `${JSON.stringify(record)}\n`);
@@ -484,6 +484,6 @@ test("promotion rejects stale, failed, or source-unbound host evidence and rolls
       /Host activation BLOCKED/,
     );
     assert.equal(fs.existsSync(path.join(home, ".super-outer/install-manifest.json")), false);
-    assert.equal(fs.existsSync(path.join(home, ".super-outer/versions/7.0.0")), false);
+    assert.equal(fs.existsSync(path.join(home, ".super-outer/versions/7.1.0")), false);
   }
 });

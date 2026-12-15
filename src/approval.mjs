@@ -122,6 +122,38 @@ export const approvalStatePath = ({ scope, stateDir }) => {
   return { root, file: path.join(root, `${key}.json`), statusFile: path.join(root, `${key}.status`), bindings };
 };
 
+/**
+ * From 7.0.1. The repository whose task record the last `super-outer task
+ * approve` in a session wrote to. A session can run in one folder and approve
+ * a step in another (a `cd` at the front of the command), and the reply that
+ * shows the phrase and the owner's typed phrase carry no folder of their own.
+ * This pointer lets those two turns bind the phrase to the repository the step
+ * was recorded in. It holds a folder and a time only, it expires with the
+ * approval window, and it never widens what a record allows: the record in
+ * that folder still sets the scope, and the command must still run there.
+ */
+const approvalRootFile = ({ client, user, session, stateDir }) => path.join(
+  stateRoot(stateDir),
+  `.approval-root-${sha256([`client:${client}`, `user:${user}`, `session:${session}`].join(":"))}.pointer`
+);
+
+export const rememberApprovalRoot = ({ client, user, session, root, stateDir, now = Date.now() } = {}) => {
+  if (![client, user, session, root].every((value) => typeof value === "string" && value.trim())) return false;
+  if (!path.isAbsolute(root)) return false;
+  atomicWrite(approvalRootFile({ client, user, session, stateDir }), `${JSON.stringify({ root: path.resolve(root), at: Number(now) })}\n`);
+  return true;
+};
+
+export const recalledApprovalRoot = ({ client, user, session, stateDir, now = Date.now() } = {}) => {
+  if (![client, user, session].every((value) => typeof value === "string" && value.trim())) return "";
+  try {
+    const value = JSON.parse(fs.readFileSync(approvalRootFile({ client, user, session, stateDir }), "utf8"));
+    const age = Number(now) - Number(value.at);
+    if (typeof value.root !== "string" || !path.isAbsolute(value.root) || !(age >= 0 && age <= APPROVAL_TTL_MS)) return "";
+    return value.root;
+  } catch { return ""; }
+};
+
 const validateEnvelope = (envelope) => {
   const required = [
     "schema_version", "token_digest", "client_hash", "user_hash", "session_hash",

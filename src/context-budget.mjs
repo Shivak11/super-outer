@@ -46,6 +46,8 @@ export const PRIORITY = Object.freeze([
   // skill to use, and where its reference files are.
   "route",
   "skill",
+  "plugins",       // the plugins this message needs that are not open yet (7.1)
+  "outage",        // Jev has stopped answering (7.1)
   "folder",
   // Lines that permit or hold a build. Losing one changes what the assistant
   // may do, so they come before everything else.

@@ -1,5 +1,24 @@
 # Changelog
 
+## 7.1.0 - 2026-12-15
+
+The right plugin is opened without the owner asking for it, and Jev failing is no longer silent.
+
+- **What was wrong.** The prompt named the skill to use, and it was often ignored: on 46 of 76 larger pieces of work the main skill had not been opened. From 9 to 13 December OpenRouter refused 585 Jev calls in a row, and nothing said so.
+- **Chosen from the conversation.** Jev reads the request with up to four earlier ones from the same session and chooses among super-outer, super-writer, super-design and shva. On 83 real messages set aside beforehand it found 39 of the 43 plugins needed.
+- **Stopped once at delivery.** Work that arrives without its plugin having been opened is stopped once: a plan, the code or commit of larger work, a piece of writing, or teaching material, also when it is given as a long reply. Repeating the step goes ahead. Helper agents are never stopped. A small change is not stopped either, except that a short request soon after larger work can be stopped once at its commit; this will be fixed in the next update. Advisory mode does not turn this off; `SUPER_OUTER_PLUGIN_CHECK=off` does.
+- **Told when Jev stops.** After three failures in a row, the next session says so in one line, and `jev status` and the doctor show it.
+- **What Jev now receives.** With Jev switched on, up to four earlier typed requests go with the current one, each past the same secret checks. `SUPER_OUTER_JEV_EARLIER=off` sends only the current one.
+
+## 7.0.1 - 2026-12-13
+
+A fix to the safety check for steps approved in another folder.
+
+- **What was wrong.** The safety check looked for the approved step in the folder the session started in, not the folder the command runs in. On 13 December a session that started outside the project recorded a production deploy in the project, the owner typed the phrase back, and the deploy was still refused as covered by no record.
+- **What changed.** A command is now judged in the folder it runs in: the folder the tool names, or one plain `cd <folder>` at the front of the command (absolute, starting with `~/`, or relative, quoted or not). The approved step, the branch check and the phrase all come from that project. The reply that shows the phrase and the owner's typed phrase are tied to the project where `super-outer task approve` recorded the step.
+- **Still strict.** An approval never covers a command that runs in another project. A protected command that changes folder twice, or in a way the check cannot follow, is refused. Any other message from the owner still cancels the waiting approval.
+- **Clearer refusals.** A refusal now names the project it looked in, and when that is not the session's own folder, the command it suggests starts with `cd` into it.
+
 ## 7.0.0 public release - 2026-12-12
 
 This repository now holds Super-outer 7.0.0. It brings the 6.11.1, 6.11.2, 6.11.3 and 7.0.0 changes below to the public release.

@@ -18,6 +18,8 @@
  * start the host a second time.
  */
 import { runDoctor as runHookDoctor } from "./doctor.mjs";
+import { outageLine, readHealth } from "./jev/health.mjs";
+import { loadSettings, resolveConfigDir, resolveDataDir } from "./jev/settings.mjs";
 
 /** Codes the kit doctor reports itself from the same host files (DESIGN.md §3.5.1). */
 export const KIT_OWN_CODES = Object.freeze(new Set([
@@ -102,6 +104,9 @@ export async function doctorChecks(ctx = {}) {
         : `The \`super-outer\` command is not on your PATH, and no launcher was found at ${report.launcher.path}.`,
     });
   }
+  // A key that is set says nothing about whether Jev answers (7.1).
+  const outage = loadSettings({ env, configDir: resolveConfigDir(env, home) }).state === "on" ? outageLine(readHealth({ dataDir: resolveDataDir(env, home) })) : null;
+  if (outage) findings.push({ code: "jev-not-answering", severity: "warning", host: null, message: outage });
   details.expected = report.expected ?? null;
   return { findings, levels, details };
 }

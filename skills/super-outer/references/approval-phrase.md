@@ -22,6 +22,13 @@ action's scope: `allowed_actions` (what the command does, such as `deploy` or
 It prints the phrase, with a token of eight capital letters and digits, and
 what to say. Add `--id <task>` to widen an open task instead of starting one.
 
+Run it in the repository the action runs in. When the session started in
+another folder, put one plain `cd` at the front of both commands, for example
+`cd /path/to/repo && super-outer task approve ...` and later
+`cd /path/to/repo/worker && npx wrangler deploy`. The hook judges a command in
+the folder that `cd` names; a command that changes folder twice, or in a way it
+cannot follow, is refused.
+
 Without the command, write those fields into
 `.engineering/super-outer/current-task.json` yourself and choose a token of 6
 to 16 capital letters or digits.

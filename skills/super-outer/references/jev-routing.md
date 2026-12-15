@@ -29,6 +29,10 @@ fallback.
   wrongly flagged. The word lists found 9 and wrongly flagged one; they were
   changed the same day, partly in response to that one, and now find 10 and
   flag none, so their figure on this set is no longer a held-out result.
+- A line "This message needs ..." names plugins to open before starting. From
+  7.1 a second call beside the route reading chooses them from the request and
+  up to four earlier ones. Work delivered without one is stopped once; open the
+  plugin and follow it, or repeat the call when the choice was wrong.
 - When Jev is switched off, has no key, or gives no valid answer within 2.5
   seconds, the route comes from the word lists alone, as it did in 5.7.0.
 
@@ -53,8 +57,8 @@ without the hook, so it routes on the word lists.
   then comes from the word lists, with no notice.
 - Without either, Super-outer says once per session, with the first tool call,
   how to add the key and how to stop the notice.
-- `super-outer jev status` reports whether Jev is on, where the key was found
-  and whether the record is kept. It never prints the key.
+- `super-outer jev status` reports whether Jev is on, where the key was found,
+  whether the record is kept, when Jev last answered and the failures in a row. It never prints the key.
 - `SUPER_OUTER_JEV_MODEL=<model name>` in that file or the environment names a
   different decision model served on the same OpenRouter endpoint, such as a
   later Jev release. A value that does not read as a model name is ignored. The
@@ -77,6 +81,13 @@ requests get the word route. A misspelling or another language that the filter
 does not list, a value made only of letters with no credential word next to it,
 or a look-alike letter that the filter does not map can still be sent.
 Super-outer adds nothing about the repository, the files or the person.
+
+From 7.1 the call that chooses plugins also sends up to four earlier requests
+typed in the same session, at most 400 characters each, read from the host's
+transcript and not kept. Each passes the checks above on its own, and one that
+fails is left out. The assistant's replies are never sent.
+`SUPER_OUTER_JEV_EARLIER=off` in the environment sends the current request alone.
+`SUPER_OUTER_PLUGIN_CHECK=off` stops the choice and the check.
 
 OpenRouter says it stores no prompt text unless the account owner opts in, and
 keeps request metadata such as token counts. TypeSafe says it does not train on

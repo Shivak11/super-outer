@@ -4,7 +4,7 @@
 
 <p align="center">MIT licence · Claude Code and Codex</p>
 
-Version: `7.0.0`. Platform support is macOS and Linux. Windows is unsupported.
+Version: `7.1.0`. Platform support is macOS and Linux. Windows is unsupported.
 
 > **About this text.** This README follows the writing rules of ASD-STE100
 > Simplified Technical English. Sentences are short and use the active voice.
@@ -252,7 +252,7 @@ Views 1 and 2 show release 6.9.0. Views 3, 4 and 5 show release 6.6.0; the
 parts that they show did not change after that release, and view 5 lists what
 the 6.6.0 release proved. Each view has an SVG source and a PNG copy. The
 picture in [docs/diagrams/](docs/diagrams/super-outer-architecture.png) shows
-every part at release 7.0.0.
+every part at release 7.1.0.
 
 | View | Shows |
 |---|---|
@@ -275,7 +275,8 @@ registries such as npm and skills.sh.
 
 Jev is an optional routing model. It is off by default. It starts only when you
 put your own OpenRouter key in `~/.config/super-outer/jev.env`. Then it receives
-only the typed words of each request. [docs/installation.md](docs/installation.md)
+only the words that you type: each request, and up to four earlier requests
+from the same session. [docs/installation.md](docs/installation.md)
 gives the steps.
 
 A consultation is different. When one agent asks the other with

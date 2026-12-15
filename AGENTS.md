@@ -78,7 +78,9 @@ the owner asks for the technical detail.
   repository, the person or the session. From 6.0 it may also send one-line summaries of agent activity, such
   as "five timing queries in a row against the live service". A summary never
   contains code, file contents, keys, tokens or customer data, and it passes
-  the secret scan and length limit before it is sent.
+  the secret scan and length limit before it is sent. From 7.1 the call that
+  chooses the plugins also sends up to four earlier typed requests from the same
+  session, each past the same refusals.
 - Tests and scripts that start the hook use `tests/helpers/isolated-env.mjs`
   or set `SUPER_OUTER_JEV=off`, so no check sends a prompt to OpenRouter.
 

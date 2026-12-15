@@ -795,12 +795,19 @@ const jevCommand = async (action) => {
   const settings = settingsModule.loadSettings();
   const dataDir = settingsModule.resolveDataDir();
   if (action === "status") {
+    const { outageLine, readHealth } = await import(pathToFileURL(path.join(SOURCE_ROOT, "src", "jev", "health.mjs")));
+    const health = readHealth({ dataDir });
     return {
       jev: settings.state,
       key_source: settings.keySource,
       key_file: path.join(settingsModule.resolveConfigDir(), "jev.env"),
       record: settings.record,
       record_rows: recordModule.readRecord({ dataDir }).length,
+      // "on" says only that a key is set. These say whether Jev answers (7.1).
+      last_answer: health?.lastAnswer ?? null,
+      failures_in_a_row: health?.failures ?? 0,
+      last_failure: health?.reason ?? null,
+      ...(outageLine(health) ? { note: outageLine(health) } : {}),
     };
   }
   if (action === "domains") {

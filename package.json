@@ -1,6 +1,6 @@
 {
   "name": "super-outer",
-  "version": "7.0.0",
+  "version": "7.1.0",
   "private": true,
   "description": "Plain-English engineering planning and checks for Claude Code and Codex",
   "license": "MIT",

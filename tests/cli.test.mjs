@@ -514,7 +514,7 @@ test("package and isolated install commands expose staged proof without claiming
   const root = repository();
   for (const relative of [".codex-plugin/plugin.json", ".claude-plugin/plugin.json"]) {
     fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
-    fs.writeFileSync(path.join(root, relative), `${JSON.stringify({ name: "super-outer", version: "7.0.0" })}\n`);
+    fs.writeFileSync(path.join(root, relative), `${JSON.stringify({ name: "super-outer", version: "7.1.0" })}\n`);
   }
   fs.mkdirSync(path.join(root, "hooks")); fs.writeFileSync(path.join(root, "hooks/hooks.json"), "{}\n");
   fs.mkdirSync(path.join(root, "skills/super-outer"), { recursive: true });

@@ -53,6 +53,8 @@ export function isolatedEnv(extra = {}, { jev = "off" } = {}) {
   delete env.SUPER_OUTER_ENFORCEMENT;
   // A longer prompt-hook deadline is a per-test choice (src/hook-deadline.mjs).
   delete env.SUPER_OUTER_HOOK_DEADLINE_MS;
+  // The check at delivery (7.1) has its own tests; elsewhere it would refuse the edits other tests are about.
+  env.SUPER_OUTER_PLUGIN_CHECK = "off";
   if (jev === "off") env.SUPER_OUTER_JEV = "off";
   return { ...env, ...extra };
 }

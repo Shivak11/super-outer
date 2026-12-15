@@ -40,9 +40,9 @@ test("a later install replaces only the block, never the surrounding file", () =
   applyManagedGuidance(file, "5.4.0");
   fs.appendFileSync(file, "\n## My own section after the block\n\nalso keep me\n");
 
-  applyManagedGuidance(file, "7.0.0");
+  applyManagedGuidance(file, "7.1.0");
   const after = fs.readFileSync(file, "utf8");
-  assert.match(after, /installed guidance \(v7\.0\.0\)/);
+  assert.match(after, /installed guidance \(v7\.1\.0\)/);
   assert.doesNotMatch(after, /v5\.4\.0/);
   assert.match(after, /keep me/);
   assert.match(after, /My own section after the block/);
@@ -83,8 +83,8 @@ test("version skew is detectable from the file itself", () => {
   const file = tmpFile("# Mine\n");
   applyManagedGuidance(file, "5.4.0");
   assert.equal(managedGuidanceVersion(file), "5.4.0");
-  applyManagedGuidance(file, "7.0.0");
-  assert.equal(managedGuidanceVersion(file), "7.0.0");
+  applyManagedGuidance(file, "7.1.0");
+  assert.equal(managedGuidanceVersion(file), "7.1.0");
   assert.equal(managedGuidanceVersion(path.join(os.tmpdir(), "definitely-absent-so.md")), null);
 });
 

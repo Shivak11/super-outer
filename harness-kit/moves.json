@@ -1126,6 +1126,29 @@
       "notes": "Investigates whether a claim or a subject's picture of itself is real and returns a dated verdict."
     },
     {
+      "id": "shva.find-the-say-do-gap",
+      "skill": "find-the-say-do-gap",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/find-the-say-do-gap",
+        "skill_md": "shva/skills/find-the-say-do-gap/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "find-the-say-do-gap",
+        "path_in_target_repo": "shva/skills/find-the-say-do-gap",
+        "route_only": false
+      },
+      "not_for": "For one person's purpose, use shva's spot-hidden-agendas; for a reply to a rival, use shva's handle-office-politics.",
+      "uninstall_names": [
+        "find-the-say-do-gap"
+      ],
+      "shared_refs": [],
+      "settled_by": "Added to shva after the handover (15 December 2026); it stays in shva beside spot-hidden-agendas.",
+      "notes": "Explains why a group says one thing and does another, and turns the likely cause into a design choice."
+    },
+    {
       "id": "shva.choose-a-book",
       "skill": "choose-a-book",
       "action": "stay",

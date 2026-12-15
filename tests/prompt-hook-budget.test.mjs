@@ -42,9 +42,9 @@ test("the budget is 9,500 characters", () => {
 });
 
 test("the priority order puts the route header and the permission-or-hold lines first, then the dependency lines, then the rest", () => {
-  assert.deepEqual(PRIORITY.slice(0, 11), ["route", "skill", "folder", "ambiguity", "plan", "assumptions", "design", "scope", "approval", "investigation", "adoption"]);
+  assert.deepEqual(PRIORITY.slice(0, 13), ["route", "skill", "plugins", "outage", "folder", "ambiguity", "plan", "assumptions", "design", "scope", "approval", "investigation", "adoption"]);
   for (const kind of ["allowance", "specialists", "prototype", "walk-due", "libraries", "brief-offer", "scale", "approach", "correction", "jev", "ledger"]) {
-    assert.ok(PRIORITY.indexOf(kind) >= 11, `${kind} is not in the order after the dependency lines`);
+    assert.ok(PRIORITY.indexOf(kind) >= 13, `${kind} is not in the order after the dependency lines`);
   }
   assert.equal(new Set(PRIORITY).size, PRIORITY.length);
   assert.equal(PRIORITY.at(-1), "ledger");

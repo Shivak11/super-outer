@@ -79,6 +79,7 @@ const SHVA_OWNER = Object.freeze({
  */
 const SHVA_ADDED = Object.freeze({
   "bullshit-or-real-shit": "shva", // JaipuriaAILabs/shva-marketplace PR #2, 14 December 2026
+  "find-the-say-do-gap": "shva", // added 15 December 2026
 });
 
 /** §1 "retired" row: these skills, and only these, are retired. */

@@ -23,6 +23,7 @@ import path from "node:path";
 import { HOST_BLOCK_TAGS, TYPED_WRAPPER_TAGS } from "../host-blocks.mjs";
 import { askJev, resolveEndpoint, resolveTimeout } from "./client.mjs";
 import { combineRoute, decideV6, jevSeesNewWork, wordsDesign } from "./combine.mjs";
+import { noteHealth } from "./health.mjs";
 import { QUESTION_SET_VERSION, V6_KINDS, V6_QUESTION_SET_VERSION, buildQuestions, buildV6Questions } from "./questions.mjs";
 import { readAnswers, readV6Answer } from "./reading.mjs";
 import { appendRecord, pruneRecord } from "./record.mjs";
@@ -206,6 +207,8 @@ export async function judgeRoute({ typed, route, env = process.env, cwd = proces
       endpoint: resolveEndpoint(env),
       timeoutMs,
     });
+
+    noteHealth({ dataDir: resolveDataDir(env), answer, now });
 
     let combined;
     let status;
