@@ -71,8 +71,35 @@ const callHook = ({ root, stateDir }, event, input, extraEnv = {}) => {
 const shell = (command) => ({ tool_name: "Bash", tool_input: { command } });
 const nested = (command, levels) => `${"$(".repeat(levels)}${command}${")".repeat(levels)}`;
 
+const pageBody = JSON.stringify({ html: "<!doctype html><p>Release notes for production</p>", requestId: "test-request-00001" });
+const pagePost = "curl -sS -H 'Content-Type: application/json' -H 'X-Rehearsal-Client: codex' https://rehearsal.page/api/publish";
+const pageInline = `${pagePost} --data-raw '${pageBody}'`;
+const pageInput = `${pagePost} --data-binary @- <<'PAGE'\n${pageBody}\nPAGE`;
+
 // [label, command]. Stopped when enforcement is on, with or without a record.
 const DENIED = [
+  ["metadata before production header", "curl --json '" + pageBody.replace("test-request-00001", "release-request-001")
+    + "' -H 'X-Rehearsal-Client: production' https://rehearsal.page/api/publish"],
+  ["missing closing delimiter", pageInput.slice(0, -5)],
+  ["mixed quote fragments", pageInline.replace("notes", "no''tes")],
+  ["double-quoted expansion", pagePost + " --json " + JSON.stringify(pageBody.replace("notes", "$TITLE"))],
+  ["duplicate escaped key", pageInline.replace('{"html"', '{"h\\u0074ml":"x","html"')],
+  ["duplicate body", pageInline + " --json '{}'"],
+  ["duplicate method", pageInline + " -X POST --request POST"],
+  ["duplicate header", pageInline + " -H 'Content-Type: application/json'"],
+  ["edit", pageInline + " -X PATCH"],
+  ["wrapper", "env " + pageInline],
+  ["expanding text", pageInput.replace("'PAGE'", "PAGE")],
+  ["too many UTF-8 bytes", pageInline.replace("<p>", "界".repeat(175000))],
+  ["permission change in HTML", pageInline.replace("Release notes for production", "aws iam create-user")],
+  ["document followed by deployment", pageInline + " && vercel --prod"],
+  ["document on another endpoint", pageInline.replace("rehearsal.page", "example.invalid")],
+  ["document with another destination", pageInline + " https://example.invalid"],
+  ["ambiguous document options", pageInline + " --location"],
+  ["document with an action field", pageInline.replace('{"html"', '{"action":"deploy","html"')],
+  ["malformed document", pageInline.replace('{"html"', '{bad')],
+  ["expanding heredoc runs a command", pageInput.replace("'PAGE'", "PAGE").replace("Release notes for production", "$(npm publish)")],
+  ["production outside document text", pageInline.replace("test-request-00001", "release-to-production")],
   // Finding 3: an unquoted heredoc body is expanded, so what it holds runs.
   ["an unquoted heredoc holding $(vercel deploy --prod)", "cat <<EOF\n$(vercel deploy --prod)\nEOF"],
   ["an unquoted heredoc holding a backtick command", "cat <<EOF\n`npm publish`\nEOF"],
@@ -110,6 +137,9 @@ const DENIED = [
 
 // Continue in every mode.
 const ALLOWED = [
+  ["escaped attributes", pageInline.replace("<p>", '<p title=\\"here\\">')],
+  ["quoted HTML report in JSON body", pageInline],
+  ["quoted HTML report on stdin", pageInput],
   // Finding 3: a quoted delimiter keeps the body as written.
   ["a quoted heredoc holding $(vercel deploy --prod)", "cat <<'EOF'\n$(vercel deploy --prod)\nEOF"],
   ["a double-quoted delimiter", "cat <<\"EOF\"\n$(vercel deploy --prod)\nEOF"],
@@ -164,7 +194,7 @@ for (const mode of MODES) {
       const result = callHook(fx, "PreToolUse", shell(command), mode.env);
       const stopped = result.decision !== undefined
         || result.hookSpecificOutput?.permissionDecision === "deny"
-        || /Stopping here|APPROVE SUPER-OUTER/.test(result.systemMessage || "")
+        || /Stopping here|APPROVE SUPER-OUTER|a production publish/.test(result.systemMessage || "")
         // With no record the output is what it always was: nothing at all.
         || (!mode.record && JSON.stringify(result) !== "{}");
       if (stopped) failures.push(`${label}: ${JSON.stringify(result).slice(0, 200)}`);
@@ -172,6 +202,17 @@ for (const mode of MODES) {
     assert.deepEqual(failures, []);
   });
 }
+
+test("a following deployment alone determines the approval request", () => {
+  const fx = repository({ record: true });
+  const deploy = "vercel --prod";
+  const expected = callHook(fx, "PreToolUse", shell(deploy));
+  assert.match(expected.reason, /--action deploy --destination production --environment production/);
+  const mixed = pageInline.replace("Release notes", "npm publish test-private-marker");
+  const actual = callHook(fx, "PreToolUse", shell(mixed + " && " + deploy));
+  assert.equal(actual.reason, expected.reason);
+  assert.doesNotMatch(JSON.stringify(actual), /test-private-marker/);
+});
 
 test("the shell itself runs a command in an unquoted heredoc and leaves a quoted one as text", () => {
   // The fact the reader mirrors, shown with a sentinel that changes nothing.

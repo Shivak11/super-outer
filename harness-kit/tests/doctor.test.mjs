@@ -11,6 +11,7 @@ import path from "node:path";
 import { after, test } from "node:test";
 
 import { DOCTOR_MODES, LEVELS, STATES, codexReviewLine, doctorCommand, exitCodeFor, formatDoctorReport, runDoctor, settleLevel } from "../lib/doctor.mjs";
+import { registerAdapter } from "../lib/install.mjs";
 import { assertValid } from "../lib/schema.mjs";
 import { selfUpdate } from "../lib/self-update.mjs";
 import { fakeInventory, unavailableInventory } from "./helpers/fake-inventory.mjs";
@@ -123,6 +124,27 @@ test("D2: one changed byte in an installed SKILL.md fails with payload-digest-mi
     failsWith(report, "payload-digest-mismatch", host);
     assert.equal(hostOf(report, host).plugin.digest.matches, false);
   }
+});
+
+test("D2: after the plugin's own installer put a later commit in place, the kit receipt's older digest is not a fault; the same commit still is", async () => {
+  // 19 Dec 2026: `npm run install:github` installed Super-outer 7.1.1 and updated only Super-outer's own receipt, so the
+  // doctor compared the new files with the 7.1.0 digest in the kit receipt and reported payload-digest-mismatch.
+  const world = makeWorld().healthy();
+  world.writeReceipt({ digest: independentDigest(world.roots.demo.claude, { exclude: demoConfig().install.payload.exclude }) });
+  for (const host of BOTH) fs.appendFileSync(path.join(world.roots.demo[host], "skills", "alpha", "SKILL.md"), "\nA later build.\n");
+  const ownInstaller = (id, commit) => {
+    registerAdapter(id, { resolve: async () => null, fetch: async () => null, apply: async () => null, undo: async () => null, currentCommit: () => ({ commit, source: "receipt" }) });
+    return demoConfig((config) => { config.install.adapter = id; });
+  };
+  const later = await world.doctor({ config: ownInstaller("demo-own-installer-later", SHA_B) });
+  valid(later);
+  none(later, "payload-digest-mismatch");
+  for (const host of BOTH) {
+    assert.equal(hostOf(later, host).plugin.digest.matches, false);
+    assert.match(hostOf(later, host).plugin.digest.reason, /own installer later installed commit bbbbbbbbbbbb/);
+  }
+  const same = await world.doctor({ config: ownInstaller("demo-own-installer-same", SHA_A) });
+  for (const host of BOTH) failsWith(same, "payload-digest-mismatch", host);
 });
 
 test("D2: a receipt with Super-outer's own digest kind is left to the plugin's check", async () => {
@@ -948,7 +970,8 @@ test("default start probe: the recorded Claude Code init and Codex plugin list p
   assert.equal(claudeCall.env.HOME, world.home);
   assert.equal(claudeCall.env.SUPER_OUTER_JEV, "off");
   const codexCall = calls.find((entry) => entry.argv?.[0] === "plugin");
-  assert.deepEqual(codexCall.argv, ["plugin", "list", "--json"]);
+  // Only the plugin's own marketplace is listed, so a slow refresh of Codex's remote stores cannot stop the check (19 Dec 2026).
+  assert.deepEqual(codexCall.argv, ["plugin", "list", "--marketplace", "demo-market", "--json"]);
   assert.equal(codexCall.env.CODEX_HOME, world.codexHome);
   assert.ok(calls.filter((entry) => "stdin" in entry).every((entry) => entry.stdin === ""), "stdin is closed and empty");
 

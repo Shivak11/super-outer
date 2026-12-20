@@ -14,6 +14,8 @@ Contents:
 - [What the package must show](#what-the-package-must-show)
 - [The first rendered slice](#the-first-rendered-slice)
 - [Who makes it](#who-makes-it)
+- [Research travels with the package](#research-travels-with-the-package)
+- [Recording the owner's answers](#recording-the-owners-answers)
 - [The owner's own rules for product screens](#the-owners-own-rules-for-product-screens)
 - [Render real frames](#render-real-frames)
 - [Versions and staleness](#versions-and-staleness)
@@ -50,8 +52,10 @@ check runs at closure.
 ## Folder
 
 A package lives at `.engineering/super-outer/design/<surface>/v<N>/`. It holds
-`manifest.json`, the rendered `frames/`, `states.md` with the state and
-interaction specification, and the standalone prototype when there is one. The
+`research.md` from the [design research](design-research.md), written before
+anything is drawn, `manifest.json`, the rendered `frames/`, `states.md` with
+the state and interaction specification, and the standalone prototype when
+there is one. The
 orchestrator keeps builder briefs in `briefs/` inside the same version folder.
 A version that a brief cites is never edited; changes go into `v<N+1>`.
 
@@ -127,6 +131,33 @@ human designer are accepted as the package when their provenance is recorded:
 their decisions carry `designer` provenance with the designer as decider, and
 the manifest names the source files.
 
+## Research travels with the package
+
+`research.md` is part of the package. Every brief to the `design-prototyper`
+names its path, and the prototyper draws only from the sources it lists: the
+benchmarks, the component library, the owner's references, the last approved
+version and the looks that fit the kind of surface. A part that differs from
+the familiar pattern needs its row in the research's familiar-first table. A
+part from a source the research ruled out for this kind of surface, such as a
+StyleRef layout on a surface whose host sets the look, is redrawn before the
+owner sees it. The reviewer who checks the frames before the owner sees them
+asks whether someone who used the benchmark apps could get through each
+critical journey without being taught, and whether every part comes from an
+allowed source.
+
+## Recording the owner's answers
+
+Record each answer the owner gives on the intake card and on drawn options as
+an owner decision in `decisions`, with its date, the option the owner chose,
+the recommendation shown and its reason. When the owner was asked to keep or
+switch ([plain-English questions](plain-english-questions.md#reveal-the-pick-and-let-the-owner-switch)),
+record the final answer and say in the statement whether the owner switched to
+the recommendation or kept their own answer. `provenance` stays `owner` for
+the final answer. After each showing, record the owner's reply with that
+showing as soon as the owner gives it, and add a dated line to the intent
+record's owner decisions and to the product's `decisions.md` when it keeps
+one.
+
 ## The owner's own rules for product screens
 
 An owner may have a design plugin that holds their own rules for drawing
@@ -180,7 +211,7 @@ the hierarchy or the interaction model, the intent changes first, as
 ## External references
 
 Use an external product only to inform a specific hierarchy or interaction
-decision, and record which decision it informed. It never overrides the
+decision, and record which decision it informed in `research.md`. It never overrides the
 product's own character. A colourful reference is not a reason to give every
 action equal prominence.
 

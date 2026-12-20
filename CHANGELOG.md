@@ -1,5 +1,22 @@
 # Changelog
 
+## 7.2.0 - 2026-12-19
+
+Design work now starts from research and shows its reasons, and the route always asks Jev.
+
+- **Research before any design option.** A new reference, `design-research.md`, has the agent work out the people and three to five critical journeys, name the kind of surface and its host, and pick research sources from that (StyleRef only where the look is free). It writes `research.md` with benchmarks per journey, the component library, the owner's own references (Raindrop, past rulings, the last approved version) and a recommendation as a chain of reasons. Designs start from familiar patterns, and each difference is listed with its reason.
+- **The intake card.** Before anything is drawn, one card states the stage, how far the change goes, the starting point, the people and journeys, and the kind of surface with the recommendation. It sits outside the question allowance. After a rejected round, the card comes back asking which line was wrong.
+- **Reasons and a chance to switch.** Every recommended option carries its reason. In Claude Code, Blind Pick shows the pick and its reason after the answer and tells Claude when the owner disagreed, so Claude asks once whether to keep the answer or switch (`/blind-pick-switch off` stops the question). The same rule is in the installed guidance, so Codex and every plugin follow it.
+- **Routing.** `super-outer route --stdin` asks Jev, as the hook does. A request to create a new product, harness, site, portal, dashboard or main screen takes the design path at FOCUSED or above, and Jev's no cannot remove it.
+- **Installs.** The kit's Codex check lists only the installed plugin, so a slow refresh of Codex's plugin stores no longer undoes an install (kit 1.0.10). The doctor no longer reports a good `install:github` install as changed. Showings are recorded with the kit's full path, which the old bare `kit taste record` never reached.
+
+## 7.1.1 - 2026-12-17
+
+Publishing a static HTML report to Rehearsal can mention production releases
+without requesting deployment approval. A deployment in the same shell command
+still needs approval. The prompt names the deployment even when the report
+describes a different operation.
+
 ## 7.1.0 - 2026-12-15
 
 The right plugin is opened without the owner asking for it, and Jev failing is no longer silent.

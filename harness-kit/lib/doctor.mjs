@@ -164,7 +164,7 @@ const parseStream = (text) => String(text ?? "").split(/\r?\n/).flatMap((line) =
  */
 export const START_TIMEOUT_MS = Object.freeze({ claude: 120_000, codex: 60_000 });
 
-async function nativeStartDefault({ host, executable, profile, project, env = process.env, pluginName, expectedRoots = [], requiredSkills = [], home, timeoutMs }) {
+async function nativeStartDefault({ host, executable, profile, project, env = process.env, pluginName, marketplace = null, expectedRoots = [], requiredSkills = [], home, timeoutMs }) {
   if (!executable) return { attempted: false, passed: false, reason: `the ${HOST_NAMES[host]} command was not found`, evidence: null };
   const expected = expectedRoots.map(realOr);
   const limit = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : START_TIMEOUT_MS[host];
@@ -209,7 +209,8 @@ async function nativeStartDefault({ host, executable, profile, project, env = pr
     if (listed && missing.length) problems.push(`Claude Code did not list ${missing.map((skill) => `${pluginName}:${skill}`).join(", ")}`);
     return { attempted: true, passed: problems.length === 0, reason: problems.join("; ") || null, evidence };
   }
-  const listing = listHostPlugins({ host, executable, env: hostEnv({ host, home, profile, env }), timeoutMs: limit });
+  // Only the plugin's own marketplace is listed: a full listing can wait minutes on Codex's remote stores (hosts.mjs).
+  const listing = listHostPlugins({ host, executable, env: hostEnv({ host, home, profile, env }), timeoutMs: limit, marketplace });
   if (!listing.ran) return listing.notFound ? spawnFailure(listing, listing.reason) : { attempted: true, passed: false, reason: `codex plugin list failed (${listing.reason})`, evidence: listing.errorCode ? { error_code: listing.errorCode } : null };
   const record = listing.records.find((entry) => entry.name === pluginName);
   const fromExpected = Boolean(record?.root) && (expected.length === 0 || expected.includes(realOr(record.root)));
@@ -377,7 +378,7 @@ const hasSkill = (root, skill) => Boolean(root) && isFile(path.join(root, "skill
 // Host inspection: installed -> enabled -> trusted.
 
 async function inspectHost({ ctx, host, info, inventory, report }) {
-  const { config, display, pluginId, skills, env, probes, receipt, projectDir } = ctx;
+  const { config, display, pluginId, skills, env, probes, receipt, supersededReceipt, projectDir } = ctx;
   const name = HOST_NAMES[host];
   const findings = report.findings;
   const levels = report.levels;
@@ -440,7 +441,9 @@ async function inspectHost({ ctx, host, info, inventory, report }) {
     } else if (typeof expected === "string" && /^[a-f0-9]{64}$/.test(expected)) {
       const actual = payloadDigestOfDir({ dir: root, include: config.install?.payload?.include ?? ["**"], exclude: config.install?.payload?.exclude ?? [] });
       Object.assign(digest, { checked: true, expected, actual: actual.digest, matches: actual.digest === expected, reason: null });
-      if (!digest.matches) {
+      if (!digest.matches && supersededReceipt) {
+        digest.reason = `the kit install receipt describes commit ${supersededReceipt.receipt.slice(0, 12)}, and ${display}'s own installer later installed commit ${supersededReceipt.current.slice(0, 12)}, so its digest no longer applies`;
+      } else if (!digest.matches) {
         add("installed", { code: "payload-digest-mismatch", severity: "fault", path: root, message: `${name}: the installed files at ${root} differ from the build the installer recorded (expected ${expected.slice(0, 12)}, found ${actual.digest.slice(0, 12)}). Something changed them after the install. Install ${display} again.` });
       }
     } else {
@@ -975,6 +978,16 @@ export async function runDoctor({
   }
   const receiptFile = path.join(stateDir ?? pluginDataDir(pluginId, env), "install", "receipt.json");
   const receipt = readJson(receiptFile, null);
+  // A plugin's own installer can install without the kit (Super-outer's `npm run install:github`), and then the kit
+  // receipt still describes the install before. The adapter's own record names the commit in charge (installedState
+  // reads it the same way). When the two name different commits, the kit receipt's digest is not compared (19 Dec 2026).
+  let adapterCommit = null;
+  if (receipt) {
+    const install = await lazyModule("install.mjs");
+    try { adapterCommit = install?.adapterFor?.(config)?.currentCommit?.({ config, home: homeDir, env })?.commit ?? null; } catch { adapterCommit = null; }
+  }
+  const isCommit = (value) => /^[a-f0-9]{40}$/.test(String(value ?? ""));
+  const supersededReceipt = isCommit(adapterCommit) && isCommit(receipt?.commit) && adapterCommit !== receipt.commit ? { receipt: receipt.commit, current: adapterCommit } : null;
 
   const hostReports = {};
   for (const host of HOSTS) {
@@ -986,7 +999,7 @@ export async function runDoctor({
     };
   }
   const ctx = {
-    config, machine, display, pluginId, skills, env, probes, receipt, projectDir, home: homeDir, discovered, inUse, inUsePresent,
+    config, machine, display, pluginId, skills, env, probes, receipt, supersededReceipt, projectDir, home: homeDir, discovered, inUse, inUsePresent,
     hostReports, inventories: {}, chosen: {}, moves: null, pluginFindings: report.plugin_checks, notChecked,
     levelFaults: { claude: new Set(), codex: new Set() },
   };
@@ -1088,6 +1101,7 @@ export async function runDoctor({
         try {
           started = await probes.nativeStart({
             host, executable: info.executable, profile: info.profile, project: projectDir, env, home: homeDir, pluginName: pluginId,
+            marketplace: chosenPlugin.marketplace ?? config.install?.marketplace?.name ?? null,
             expectedRoots: (hostReport.plugin?.roots ?? []).map((entry) => entry.path), requiredSkills: skills.required,
             timeoutMs: startTimeoutMs,
           });

@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { runCli } from "../src/cli.mjs";
+import { isolatedEnv } from "./helpers/isolated-env.mjs";
 import { tempDir } from "./helpers/temp-dir.mjs";
 
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
@@ -18,9 +19,11 @@ const capture = () => {
     get err() { return err; },
   };
 };
+// Every command runs with Jev off and empty key and record folders, so the
+// route command cannot send a test request to OpenRouter under a real key.
 const invoke = async (argv, cwd) => {
   const io = capture();
-  const code = await runCli(argv, { cwd, stdout: io.stdout, stderr: io.stderr });
+  const code = await runCli(argv, { cwd, env: isolatedEnv(), stdout: io.stdout, stderr: io.stderr });
   return { code, json: io.out ? JSON.parse(io.out) : null, error: io.err };
 };
 

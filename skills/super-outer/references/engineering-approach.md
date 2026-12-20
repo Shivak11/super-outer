@@ -41,7 +41,8 @@ this stage is smaller than the work it describes.
 
 1. **Read the route.** If the prompt carried Super-outer's route line ("Super-outer routed this request as ..."),
    take the depth from it. If no route line arrived, take the depth from
-   `super-outer route --stdin` when the command is available, and otherwise
+   `super-outer route --stdin` when the command is available, passing the
+   owner's own words unchanged as `typed` so Jev reads them, and otherwise
    judge it on the depth scale in [SKILL.md](../SKILL.md): `SMALL_SAFE`,
    `QUICK`, `FOCUSED`, `FULL`, `CRITICAL`. Say which you did.
 2. **Run the inventory** on the repository the task concerns:

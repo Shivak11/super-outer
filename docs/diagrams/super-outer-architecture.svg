@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1460" width="1440" height="1460" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" role="img" aria-labelledby="title desc">
 <title id="title">Super-outer: how the parts connect</title>
 <desc id="desc">The owner types to Claude Code or Codex. Super-outer's prompt hook routes the typed words, the router skill reads the project's rules, loads only the specialists the route names and turns their findings into plain decisions, and the command layer keeps records in the owner's project and runs the tool check against public registries. Jev, an optional routing model reached through OpenRouter, is off until the owner adds a key.</desc>
-<metadata id="diagram-facts">{"version":"7.1.0","hosts":["Claude Code","Codex"],"hookEvents":["UserPromptSubmit","SessionStart","PreToolUse","Stop"],"moduleCount":12,"reviewAgentCount":6,"shippedSkills":["draw-system-diagram","jev-opportunities","caveman-opportunities","agent-tool-review","edge-cases","gearbox","eval-design","break-the-service","test-with-a-user-cabinet","build-even-glasses-app","clean-up-mac","manage-jira-work","harness-fit","taste-fit"],"optionalParts":[],"jevHost":"openrouter.ai","jevCharacters":1500,"jevWithoutKey":"no_key","registries":["npm","PyPI","skills.sh","the MCP Registry","GitHub","unpkg"],"records":[".engineering/super-outer/current-task.json",".engineering/super-outer/ledger.json",".engineering/super-outer/tool-check.json",".engineering/super-outer/proof-obligations.json"],"installCommands":["npm run setup"],"ciCommand":"node \"$KIT\" ci-plan --config \"$KIT_CONFIG\" --run release","example":{"request":"Add Google sign-in to my app","depth":"CRITICAL","questions":7,"specialists":["backend-api","delivery-release","frontend-client","security-privacy-abuse"]},"otherPath":{"request":"Fix the typo on the pricing page","depth":"SMALL_SAFE"}}</metadata>
+<metadata id="diagram-facts">{"version":"7.2.0","hosts":["Claude Code","Codex"],"hookEvents":["UserPromptSubmit","SessionStart","PreToolUse","Stop"],"moduleCount":12,"reviewAgentCount":6,"shippedSkills":["draw-system-diagram","jev-opportunities","caveman-opportunities","agent-tool-review","edge-cases","gearbox","eval-design","break-the-service","test-with-a-user-cabinet","build-even-glasses-app","clean-up-mac","manage-jira-work","harness-fit","taste-fit"],"optionalParts":["shva-status"],"jevHost":"openrouter.ai","jevCharacters":1500,"jevWithoutKey":"no_key","registries":["npm","PyPI","skills.sh","the MCP Registry","GitHub","unpkg"],"records":[".engineering/super-outer/current-task.json",".engineering/super-outer/ledger.json",".engineering/super-outer/tool-check.json",".engineering/super-outer/proof-obligations.json"],"installCommands":["npm run setup"],"ciCommand":"node \"$KIT\" ci-plan --config \"$KIT_CONFIG\" --run release","example":{"request":"Add Google sign-in to my app","depth":"CRITICAL","questions":7,"specialists":["backend-api","delivery-release","frontend-client","security-privacy-abuse"]},"otherPath":{"request":"Fix the typo on the pricing page","depth":"SMALL_SAFE"}}</metadata>
 <defs>
 <marker id="a-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1971C2"/></marker>
 <marker id="a-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#E8590C"/></marker>
@@ -13,7 +13,7 @@
 </defs>
 <rect width="1440" height="1460" fill="#FFFFFF"/>
 <text x="40" y="62" font-size="42" font-weight="800" fill="#13294B">Super-outer</text>
-<text x="40" y="100" font-size="20" fill="#344054">How the parts connect in version 7.1.0, as built on 15 December 2026</text>
+<text x="40" y="100" font-size="20" fill="#344054">How the parts connect in version 7.2.0, as built on 19 December 2026</text>
 <rect x="1060" y="26" width="350" height="78" rx="12" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
 <rect x="1078" y="40" width="42" height="20" rx="5" fill="#FFFFFF" stroke="#334155" stroke-width="2"/>
 <text x="1132" y="56" font-size="17" fill="#1F2937">Live</text>
@@ -85,21 +85,21 @@
 <text x="1204" y="730" font-size="16" fill="#344054">GitHub and unpkg.</text>
 <rect x="30" y="900" width="420" height="240" rx="16" fill="#E3FAFC" stroke="#0C8599" stroke-width="2.5"/>
 <text x="50" y="934" font-size="25" font-weight="800" fill="#0B7285">Install and checks</text>
-<text x="50" y="966" font-size="17" font-weight="700" fill="#1F2937">npm run install:github</text>
-<text x="50" y="988" font-size="16" fill="#344054">Installs a GitHub branch whose checks passed.</text>
+<text x="50" y="966" font-size="17" font-weight="700" fill="#1F2937">super-outer install --ref main</text>
+<text x="50" y="988" font-size="16" fill="#344054">Installs what CI passed, then keeps it updated.</text>
 <text x="50" y="1022" font-size="17" font-weight="700" fill="#1F2937">super-outer doctor</text>
 <text x="50" y="1044" font-size="16" fill="#344054">Says whether the hooks run in each tool.</text>
 <text x="50" y="1078" font-size="17" font-weight="700" fill="#1F2937">CI installs into Claude Code and Codex</text>
 <text x="50" y="1100" font-size="16" fill="#344054">and runs every hook, before any install.</text>
 <rect x="510" y="900" width="280" height="240" rx="16" fill="#FFF4E6" stroke="#E8590C" stroke-width="2.5"/>
 <text x="530" y="934" font-size="25" font-weight="800" fill="#D9480F">Optional part</text>
-<text x="530" y="966" font-size="17" font-weight="700" fill="#1F2937">None in this release</text>
-<text x="530" y="988" font-size="16" fill="#344054">The learning skills</text>
-<text x="530" y="1010" font-size="16" fill="#344054">retired in 7.0. An</text>
-<text x="530" y="1032" font-size="16" fill="#344054">install removes the</text>
-<text x="530" y="1054" font-size="16" fill="#344054">copy an earlier</text>
-<text x="530" y="1076" font-size="16" fill="#344054">release put there.</text>
-<text x="530" y="1122" font-size="16" fill="#1F2937">Rollback puts it back.</text>
+<text x="530" y="966" font-size="17" font-weight="700" fill="#1F2937">Status mod</text>
+<text x="530" y="988" font-size="16" fill="#344054">A strip above the Claude</text>
+<text x="530" y="1010" font-size="16" fill="#344054">Code prompt. It offers</text>
+<text x="530" y="1032" font-size="16" fill="#344054">shva's and super-writer's</text>
+<text x="530" y="1054" font-size="16" fill="#344054">skills when they are</text>
+<text x="530" y="1076" font-size="16" fill="#344054">installed.</text>
+<text x="530" y="1122" font-size="16" fill="#1F2937">Chosen at install.</text>
 <rect x="830" y="900" width="580" height="240" rx="16" fill="#F3F0FF" stroke="#6741D9" stroke-width="2.5"/>
 <text x="850" y="934" font-size="25" font-weight="800" fill="#5F3DC4">Records in the owner's project</text>
 <text x="850" y="958" font-size="16" fill="#344054">Kept in .engineering/super-outer/</text>

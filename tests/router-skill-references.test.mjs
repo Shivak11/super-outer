@@ -68,7 +68,7 @@ test("the router skill places the 7.0 pointer lines", () => {
     /`super-outer review grade`[^]*?\(references\/review-grade\.md\)/,
     /`harness-fit`/,
     /`taste-fit`/,
-    /`kit taste record`/,
+    /`node <plugin root>\/harness-kit\/bin\/kit\.mjs taste record --plugin super-outer /,
     /A matched archetype adds failure modes, not questions/,
   ]) {
     assert.match(skill, pointer);

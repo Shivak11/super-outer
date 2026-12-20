@@ -8,6 +8,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { runCli, validateTaskRecord } from "../src/cli.mjs";
 import { tempDir } from "./helpers/temp-dir.mjs";
+import { isolatedEnv } from "./helpers/isolated-env.mjs";
 
 // Files a test writes (evidence, packages) go in one folder that is removed at exit.
 const FILES = tempDir("super-outer-cli-files-");
@@ -411,7 +412,8 @@ test("route accepts file or explicit stdin input and emits the versioned decisio
   const input = { title: "Add an authenticated high-volume API", description: "Backend endpoint with authorization and strict throughput", material: true };
   const filename = path.join(root, "route-input.json");
   fs.writeFileSync(filename, `${JSON.stringify(input)}\n`);
-  const fromFile = await invoke(["route", "--input", filename], root);
+  // From 7.2 the route command can ask Jev; these checks run with Jev off and an empty key folder.
+  const fromFile = await invoke(["route", "--input", filename], root, { env: isolatedEnv() });
   assert.equal(fromFile.code, 0, fromFile.err);
   assert.equal(fromFile.json.schema_version, "1.0.0");
   assert.equal(fromFile.json.mode, "CRITICAL");
@@ -420,20 +422,21 @@ test("route accepts file or explicit stdin input and emits the versioned decisio
   let out = ""; let err = "";
   const code = await runCli(["route", "--stdin"], {
     cwd: root,
+    env: isolatedEnv(),
     stdin: (async function* () { yield JSON.stringify({ title: "Fix a typo", changedFiles: ["README.md"] }); })(),
     stdout: { write: (value) => { out += value; } },
     stderr: { write: (value) => { err += value; } }
   });
   assert.equal(code, 0, err);
   assert.equal(JSON.parse(out).mode, "SMALL_SAFE");
-  const unsafeArgv = await invoke(["route", JSON.stringify(input)], root);
+  const unsafeArgv = await invoke(["route", JSON.stringify(input)], root, { env: isolatedEnv() });
   assert.equal(unsafeArgv.code, 1);
   assert.match(unsafeArgv.err, /requires --input/);
 });
 
 const executable = fileURLToPath(new URL("../bin/super-outer.mjs", import.meta.url));
 const runRoute = (input, args = ["--stdin"]) => spawnSync(process.execPath, [executable, "route", ...args], {
-  input: JSON.stringify(input), encoding: "utf8",
+  input: JSON.stringify(input), encoding: "utf8", env: isolatedEnv(),
 });
 
 test("route CLI maps natural request fields to the documented description", (t) => {
@@ -514,7 +517,7 @@ test("package and isolated install commands expose staged proof without claiming
   const root = repository();
   for (const relative of [".codex-plugin/plugin.json", ".claude-plugin/plugin.json"]) {
     fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
-    fs.writeFileSync(path.join(root, relative), `${JSON.stringify({ name: "super-outer", version: "7.1.0" })}\n`);
+    fs.writeFileSync(path.join(root, relative), `${JSON.stringify({ name: "super-outer", version: "7.2.0" })}\n`);
   }
   fs.mkdirSync(path.join(root, "hooks")); fs.writeFileSync(path.join(root, "hooks/hooks.json"), "{}\n");
   fs.mkdirSync(path.join(root, "skills/super-outer"), { recursive: true });

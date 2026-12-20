@@ -398,6 +398,60 @@ test("listHostPlugins passes its timeout on and reports why the command could no
   assert.deepEqual({ ran: missing.ran, errorCode: missing.errorCode, notFound: missing.notFound }, { ran: false, errorCode: "ENOENT", notFound: true });
 });
 
+test("listHostPlugins lists one Codex marketplace when it is named, every marketplace otherwise, and never passes an odd name", () => {
+  const calls = [];
+  listHostPlugins({ host: "codex", executable: "/x/codex", marketplace: "super-outer-developer-update", run: fakeRun({ stdout: "{}" }, calls) });
+  assert.deepEqual(calls[0].args, ["plugin", "list", "--marketplace", "super-outer-developer-update", "--json"]);
+  listHostPlugins({ host: "codex", executable: "/x/codex", run: fakeRun({ stdout: "{}" }, calls) });
+  assert.deepEqual(calls[1].args, ["plugin", "list", "--json"], "a caller that needs every plugin gets the full list");
+  for (const odd of ["--available", "-m", "a b", "", "../x"]) {
+    listHostPlugins({ host: "codex", executable: "/x/codex", marketplace: odd, run: fakeRun({ stdout: "{}" }, calls) });
+    assert.deepEqual(calls.at(-1).args, ["plugin", "list", "--json"], JSON.stringify(odd));
+  }
+  listHostPlugins({ host: "claude", executable: "/x/claude", marketplace: "demo-market", run: fakeRun({ stdout: "[]" }, calls) });
+  assert.deepEqual(calls.at(-1).args, ["plugin", "list", "--json"], "Claude Code's list has no marketplace filter");
+
+  // A Codex older than the flag refuses it; the full listing follows, so the check still runs.
+  const older = [];
+  const olderCodex = (command, args, options) => {
+    older.push({ command, args, options });
+    return args.includes("--marketplace")
+      ? { status: 2, stdout: "", stderr: "error: unexpected argument '--marketplace' found\n" }
+      : { status: 0, stdout: JSON.stringify({ installed: [{ pluginId: "demo@demo-market", name: "demo", marketplaceName: "demo-market", version: "1.0.0", installed: true, enabled: true }] }), stderr: "" };
+  };
+  const listing = listHostPlugins({ host: "codex", executable: "/x/codex", marketplace: "demo-market", env: {}, run: olderCodex });
+  assert.deepEqual(older.map((call) => call.args), [["plugin", "list", "--marketplace", "demo-market", "--json"], ["plugin", "list", "--json"]]);
+  assert.equal(listing.ran, true);
+  assert.equal(listing.records[0].name, "demo");
+  // Any other failure is reported as it was, with no second run.
+  const failing = [];
+  const broken = listHostPlugins({ host: "codex", executable: "/x/codex", marketplace: "demo-market", run: fakeRun({ status: 1, stderr: "error: could not read config.toml" }, failing) });
+  assert.equal(failing.length, 1);
+  assert.equal(broken.ran, false);
+});
+
+test("listHostPlugins retries with the full Codex listing when the named marketplace's listing does not hold it", () => {
+  const demo = { pluginId: "demo@demo-market", name: "demo", marketplaceName: "demo-market", version: "1.0.0", installed: true, enabled: true };
+  // `codex plugin list --marketplace <name> --json` exits 0 when the name is wrong, with nothing from it.
+  const calls = [];
+  const wrongName = (command, args, options) => {
+    calls.push({ command, args, options });
+    return args.includes("--marketplace")
+      ? { status: 0, stdout: JSON.stringify({ installed: [], available: [] }), stderr: "" }
+      : { status: 0, stdout: JSON.stringify({ installed: [demo], available: [] }), stderr: "" };
+  };
+  const listing = listHostPlugins({ host: "codex", executable: "/x/codex", marketplace: "old-market-name", env: {}, run: wrongName });
+  assert.deepEqual(calls.map((call) => call.args), [["plugin", "list", "--marketplace", "old-market-name", "--json"], ["plugin", "list", "--json"]]);
+  assert.equal(listing.ran, true);
+  assert.deepEqual(listing.records.map((record) => record.name), ["demo"]);
+
+  // A named listing that holds the marketplace is used as it is, with one run.
+  const fast = [];
+  const right = listHostPlugins({ host: "codex", executable: "/x/codex", marketplace: "demo-market", env: {}, run: fakeRun({ stdout: JSON.stringify({ installed: [demo], available: [] }) }, fast) });
+  assert.equal(fast.length, 1);
+  assert.deepEqual(right.records.map((record) => record.name), ["demo"]);
+});
+
 test("listHostPlugins reads the recorded `claude plugin list --json`: the directory-marketplace plugin runs from readFromFolder", () => {
   const stdout = fixtureText("claude-plugin-list.fixture.json", { "<HOME>": "/h", "<MARKET>": "/m" });
   const calls = [];

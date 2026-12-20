@@ -185,10 +185,6 @@ export async function judgeRoute({ typed, route, env = process.env, cwd = proces
     latencyMs,
   });
 
-  // Old record files go on every judged prompt, also after the record is
-  // switched off, so no row outlives 30 days.
-  pruneRecord({ dataDir: resolveDataDir(env), now });
-
   try {
     const skip = (reason) => result(fromWords(), "skipped", reason);
     if (!route || typeof route !== "object") return skip("no_route");
@@ -196,6 +192,12 @@ export async function judgeRoute({ typed, route, env = process.env, cwd = proces
     if (settings.state !== "on") return skip(settings.state);
     const refused = typedRefusal(text);
     if (refused) return skip(refused);
+
+    // Old record files go on every prompt about to be sent, also after the
+    // record is switched off. An off or skipped reading never touches the
+    // record folder, so while Jev is off old files stay until the next prompt
+    // that is sent.
+    pruneRecord({ dataDir: resolveDataDir(env), now });
 
     // The test guard inside askJev reads the process's own environment, so a
     // test that builds its own env cannot switch the guard off.

@@ -52,7 +52,7 @@
         [
           {
             "file": "src/cli.mjs",
-            "find": "  const alias = [input.prompt, input.request, input.text].find((value) => typeof value === \"string\" && value.trim());\n  if (alias) return { ...input, description: alias };\n  const keys = Object.keys(input);\n  if (keys.length && !keys.some((key) => routeFields.has(key))) throw new Error(routeInputHint);\n",
+            "find": "  const alias = [input.prompt, input.request, input.text, input.typed].find((value) => typeof value === \"string\" && value.trim());\n  if (alias) return { ...input, description: alias };\n  const keys = Object.keys(input);\n  if (keys.length && !keys.some((key) => routeFields.has(key))) throw new Error(routeInputHint);\n",
             "replace": ""
           }
         ]

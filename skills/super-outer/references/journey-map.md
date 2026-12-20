@@ -31,7 +31,8 @@ are written and before the story walk. It is saved in the brief.
 |---|---|
 | New product, new kind of system, overhaul | The whole map, for every person |
 | New feature in an existing product | Only the phases the feature touches are asked about. See [an existing product](#an-existing-product) |
-| Fix, regression or maintenance | Never drawn and never asked about. Read it if it exists |
+| Design job on an existing screen, even when the request reads as a fix ("make it look better", "this screen is ugly") | The phases the work touches, with the people and the three to five critical journeys that [design research](design-research.md) names. Drafted from the code when no map exists, marked `assumed`, and shown on the intake card |
+| Fix, regression or maintenance that changes no screen's look, layout or flow | Never drawn and never asked about. Read it if it exists |
 
 ## The people
 

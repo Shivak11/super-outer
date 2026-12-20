@@ -300,6 +300,7 @@ const routeFields = new Set([
   "title", "description", "intent", "tags", "changedFiles", "signals", "modules", "moduleSignals",
   "protectedDomains", "destructive", "privileged", "smallSafe", "material", "facts", "profileStatus",
   "profileStale", "task_id", "taskId", "impact", "uncertainty", "novelty", "irreversibility", "boundaries", "evidenceGaps",
+  "typed",
 ]);
 
 const parseRouteInput = (raw) => {
@@ -311,14 +312,22 @@ const parseRouteInput = (raw) => {
   }
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error(routeInputHint);
   if (typeof input.description === "string" && input.description.trim()) return input;
-  const alias = [input.prompt, input.request, input.text].find((value) => typeof value === "string" && value.trim());
+  const alias = [input.prompt, input.request, input.text, input.typed].find((value) => typeof value === "string" && value.trim());
   if (alias) return { ...input, description: alias };
   const keys = Object.keys(input);
   if (keys.length && !keys.some((key) => routeFields.has(key))) throw new Error(routeInputHint);
   return input;
 };
 
-const routeCommand = async (parsed, cwd, stdin) => {
+// From 7.2 the route adds Jev's reading of whether the design path applies,
+// as the prompt hook does, whenever Jev is on (same key, off switches, refusals
+// and 2.5-second limit; src/jev/route-reading.mjs). Only the `typed` field is
+// ever sent: the owner's request, word for word. The description is the
+// agent's own summary and can name files or products, so it is never sent.
+// Without `typed` the route is the word router's own and carries the signal
+// `jev:not-asked`. When Jev is off, refuses the text or fails, the route is
+// the word router's own.
+const routeCommand = async (parsed, cwd, stdin, env = process.env) => {
   if (parsed.has("help")) return { usage: "super-outer route --stdin or --input <file>", input: routeInputHint };
   let input;
   const inputFile = parsed.get("input");
@@ -326,7 +335,12 @@ const routeCommand = async (parsed, cwd, stdin) => {
   else if (parsed.has("stdin")) input = await readStreamJson(stdin, parseRouteInput);
   else throw new Error("route requires --input <JSON file> or --stdin; task content is not accepted in argv");
   const { routeTask } = await import(pathToFileURL(path.join(SOURCE_ROOT, "src", "router.mjs")));
-  return routeTask(input);
+  const route = routeTask(input);
+  const { routeWithJev } = await import(pathToFileURL(path.join(SOURCE_ROOT, "src", "jev", "route-reading.mjs")));
+  if (typeof input.typed !== "string" || !input.typed.trim()) {
+    return { ...route, signals: [...new Set([...(route.signals ?? []), "jev:not-asked"])].sort() };
+  }
+  return routeWithJev({ typed: input.typed, route, env, cwd });
 };
 
 const repoCommand = async (action, parsed, cwd, ciEvidenceResolver) => {
@@ -1065,7 +1079,7 @@ export const runCli = async (argv = [], { cwd = process.cwd(), stdin = process.s
   try {
     let result;
     if (["install", "upgrade", "verify", "rollback"].includes(command)) result = await installCommand(command, parsed);
-    else if (command === "route") result = await routeCommand(parsed, cwd, stdin);
+    else if (command === "route") result = await routeCommand(parsed, cwd, stdin, env);
     else if (command === "ladder") result = await (await import("./review-ladder-command.mjs")).ladderCommand(parsed, cwd);
     else if (command === "profile") result = await profileCommand(action, parsed, cwd);
     else if (command === "repo") result = await repoCommand(action, parsed, cwd, ciEvidenceResolver);

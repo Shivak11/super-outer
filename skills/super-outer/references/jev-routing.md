@@ -4,8 +4,22 @@ Jev is TypeSafe's decision model, `typesafe/jev-1.13`, reached through
 OpenRouter. It answers typed questions about a text with a probability for each
 answer and writes nothing. From 5.8.0, when a person has switched it on,
 Super-outer's prompt hook asks Jev about each typed request, and Jev's reading
-decides whether the route names the design path. The word lists stay the
-fallback.
+decides whether the route names the design path. From 7.2 the skill's own
+`super-outer route --stdin` command asks Jev the same question with the same
+settings, so a session without hooks gets the same route. The command sends
+only its `typed` field. Pass the owner's own words there, unchanged, and
+nothing else; the `description` is never sent, and a route made without
+`typed` carries `jev:not-asked`. The word lists stay
+the fallback when Jev is off or does not answer. A request that plainly asks
+for a new product with screens ("create a learning harness") keeps the design
+path even when Jev reads it as no design, because the owner asked the kits to
+lean toward more research.
+
+In the command's output, Jev's reading travels in `signals`: `jev:used` (Jev
+decided), `jev:design` or `jev:no-design`, `jev:new-work` (Jev reads it as new
+work), `jev:line:<name>` for each care line (`library_false_match`,
+`protected_missed`, `depth_higher`) and `jev:not-asked` (no `typed` field, so
+Jev was not asked).
 
 ## What reaches you
 
@@ -42,9 +56,10 @@ path's floor, approval phrases, the safety check before tool calls, closure, or
 
 ## Where it runs
 
-Only in the prompt hook, which runs in Claude Code and Codex.
-`super-outer route` always uses the word lists, and Hermes carries this skill
-without the hook, so it routes on the word lists.
+In the prompt hook, which runs in Claude Code and Codex, and in
+`super-outer route --stdin` when its input has a `typed` field. Hermes carries
+this skill without the hook, so it routes on the word lists unless the command
+is run.
 
 ## Switching it on and off
 
@@ -97,8 +112,9 @@ input and names no retention period.
 computer at `~/.local/share/super-outer/jev-record/`: Jev's readings, the
 decision taken, the first 120 typed characters of each request that was sent,
 the name of the repository folder and a SHA-256 of the whole request. Only the
-owner can read it. Files are deleted once they are 30 days old, on every
-prompt the hook judges, also after the record is switched off.
+owner can read it. Files that are 30 days old are deleted each time a request
+is sent to Jev, also after the record is switched off. While Jev is off,
+nothing touches the folder.
 `super-outer jev domains` counts how often each candidate domain came up.
 
 ## When the person asks

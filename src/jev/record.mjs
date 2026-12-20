@@ -8,7 +8,8 @@
  * readable by their owner only, because a row holds the first 120 typed
  * characters of a prompt, the name of the repository folder and a SHA-256 of
  * the whole prompt. No row is older than 30 days: old files are deleted on
- * every prompt the hook judges, also after the record is switched off. A
+ * every prompt Jev reads, also after the record is switched off. While Jev is
+ * off or a prompt is skipped, the record folder is not touched. A
  * count of the candidate domains comes from these rows.
  */
 

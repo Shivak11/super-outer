@@ -14,12 +14,16 @@ Contents:
 - [Start from what already exists](#start-from-what-already-exists)
 - [What the record holds](#what-the-record-holds)
 - [Intent is not a feature inventory](#intent-is-not-a-feature-inventory)
+- [The intake card](#the-intake-card)
 - [Ask the design questions that follow from intent](#ask-the-design-questions-that-follow-from-intent)
 - [When the owner rejects the hierarchy or interaction model](#when-the-owner-rejects-the-hierarchy-or-interaction-model)
+- [When the owner rejects a round](#when-the-owner-rejects-a-round)
 - [Confirm assumptions before building what a customer sees](#confirm-assumptions-before-building-what-a-customer-sees)
 - [No approval phrase for design work](#no-approval-phrase-for-design-work)
 
-The order of work is fixed: record the intent, ask only the design questions
+The order of work is fixed: record the intent, run the
+[design research](design-research.md), show the
+[intake card](#the-intake-card), ask only the design questions
 that change the outcome, produce the [design package](design-package.md), give
 each builder a [brief](builder-brief.md), build, run the
 [experience review](experience-review.md), then record the owner's acceptance.
@@ -95,13 +99,14 @@ Before writing anything:
 4. Render the current interface, when it exists, at the size the user sees it.
 5. List every surface the owner named in the request and check that the record
    covers each one.
-6. For a new product or a new main surface, give the
-   benchmark researcher agent (`super-outer:benchmark-researcher`) one generic
-   question: how do two or three of the best products built for the same
-   recurring interaction handle it? For a writing extension, that means the
-   best writing tools. Its privacy rules apply, so the question names the kind
-   of product and never this product. Keep its findings with their sources for
-   the design questions.
+6. Run the [design research](design-research.md) for every design job,
+   including a feature inside an existing product and a fix to a screen: the
+   people and their critical journeys, the kind of surface and its host, the
+   benchmarks for each journey, the component library, the owner's own
+   references and the last version the owner approved. It writes
+   `research.md`, which the intake card and the design questions read. The
+   benchmark researcher's privacy rules apply, so an outside query names the
+   kind of product and never this product.
 
 Write fresh only where nothing exists, and cite the source of everything you
 carried over.
@@ -144,15 +149,74 @@ design decision and every builder assignment states how it supports the
 recurring interaction. A combined experience that frustrates that interaction
 fails review even when every control works.
 
+## The intake card
+
+The look, the reference app and the critical journeys are the owner's
+decisions. The router asks about them through this card and through drawn
+options, after the [design research](design-research.md) is written. The
+first reply about a design states what the research found, on five lines the
+owner can correct one by one:
+
+1. **Stage:** talk it through, see directions, see a mock, or polish what
+   exists.
+2. **How far the change goes:** words only, the look, the layout, or the
+   whole flow. The work stops at that line unless the owner widens it; a
+   change of words keeps the design exactly as it is.
+3. **Starting point:** the last version the owner approved, linked, or
+   "nothing approved yet".
+4. **People and critical journeys,** from the research.
+5. **Kind of surface, host, and the apps it should feel like,** shown as
+   captured screens, with the recommendation and its chain of reasons from
+   `research.md`.
+
+Add one line for each source that could not be reached. When the kind of
+surface is unclear, it opens the card as a question with your recommended
+kind. For example:
+
+```text
+Stage: see directions.
+How far: the layout of the lesson screen; words and colours stay.
+Starting point: nothing approved yet.
+People and journeys: a working professional learning in short sessions;
+start a lesson, get unstuck mid-lesson, come back next day and continue.
+Kind: a harness inside Claude Code; it should feel like Claude and Cursor,
+with a progress rail like Duolingo's (screens attached). Recommended: a
+progress panel beside the host's chat, because the host already supplies the
+chat and the benchmarks share a progress rail with one next action
+(research.md, parts 4, 8 and 9).
+Not reached: the saved-links collection (signed out).
+
+Reply 'ok' or correct any line.
+```
+
+- The card sits outside the question allowance, as the brief and journey
+  interviews do. The [assumption block](#confirm-assumptions-before-building-what-a-customer-sees)
+  goes under it in the same reply for the customer-visible choices the card
+  does not cover, such as an empty list or the sort order, and still counts
+  as one question.
+- When the owner's request already authorised the build, show the card and
+  continue in the same turn; the research still runs first. Otherwise wait
+  for the reply before drawing. The stage line decides what comes next: "talk
+  it through" means no drawing until the owner asks for it.
+- A correction to a person or a journey runs the research again before any
+  option is drawn. A correction to another line changes that line only.
+- The card applies to every design job in the research's table, including a
+  fix to a screen, whether or not an intent record is required. A change of
+  words only, a typo or one misaligned control gets no card.
+- Record each corrected line as an owner decision, in the intent record when
+  one exists and in the package's decisions otherwise.
+
 ## Ask the design questions that follow from intent
 
 Follow [plain-English questions](plain-english-questions.md) and its audit.
-Design questions count toward the route's question allowance. In addition:
+Design questions count toward the route's question allowance; the intake card
+and sheets of drawn options do not. In addition:
 
 - Ask first about the recurring interaction itself, in the words of the
   product's main job. For a writing extension, that is how writing in it should
   feel and flow; for a recording app, how recording should feel. Show what the
-  best products found in step 6 do for it, and recommend one direction.
+  benchmarks in `research.md` do for it, and recommend one direction with its
+  chain of reasons.
 - Ask only questions whose answers change what the user sees or does.
 - Ask in dependency order. Hold back a question until every answer it depends
   on is settled. Ask the questions that are ready together, a small number at
@@ -167,7 +231,10 @@ Design questions count toward the route's question allowance. In addition:
 When a choice is hard to judge in words, show it. Render two or three
 structurally different alternatives inside the real page, as described in
 [mockup stacks](mockup-stacks.md), let the owner try them, and record which one
-won and why as an owner decision.
+won and why as an owner decision. A choice of look or layout is always drawn
+and never offered as words alone: round one is a sheet of drawn options on the
+real main screen, built from the sources in `research.md`, each carrying a
+recommendation that names what it rests on.
 
 ## When the owner rejects the hierarchy or interaction model
 
@@ -175,6 +242,14 @@ Treat the rejection as a change to intent. Revisit the intent, the design
 package and the journey together, raise the intent version, and mark every
 brief built on the earlier version as stale. Never answer this feedback by
 adding another button, panel or setting to the existing screen.
+
+## When the owner rejects a round
+
+When the owner rejects a round of design ("ugly", "junk", "slop", "lame",
+"maja nahin aaya"), the next reply shows the intake card again and asks which
+line was wrong, with drawn alternatives for that line. Never send another round
+with small changes to the rejected one. Record the rejection and its reason in
+the rejected directions.
 
 ## Confirm assumptions before building what a customer sees
 

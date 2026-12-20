@@ -22,6 +22,16 @@ content language, or interaction grammar. Inspect explicit and observed local
 evidence first. Propose a question only when that evidence cannot resolve the
 choice, and never import another company's taste.
 
+Three interpretive choices on a design job always go to the owner: the look,
+the reference app it should feel like, and the critical journeys. Inside an
+existing product, its own design system sets the look, so the owner's question
+is the layout. The router asks them after the
+[design research](design-research.md), through the
+[intake card](product-intent.md#the-intake-card) and drawn options, each with
+a recommendation and its chain of reasons. Local evidence shapes that
+recommendation, and the question is still asked. Benchmarks and references
+inform the recommendation and never override the product's own character.
+
 A module may return all three kinds in one review. No kind changes a module's
 rank, because the twelve modules are peers.
 

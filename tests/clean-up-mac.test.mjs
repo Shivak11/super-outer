@@ -89,6 +89,11 @@ function buildHome() {
   touch(join(home, '.codex/visualizations/2026/08/01/thread-a/report/plan.docx'), 70, 'doc');
   touch(join(home, '.codex/visualizations/2026/08/02/thread-b/mock/index.html'), 70, '<html></html>');
 
+  // The scanner includes the thread directory's own modification time.
+  // Give it the same fixture clock as the files it holds.
+  age(join(home, '.codex/visualizations/2026/08/01/thread-a'), 70);
+  age(join(home, '.codex/visualizations/2026/08/02/thread-b'), 70);
+
   // Codex marketplace roots live under .tmp but are not temporary
   touch(join(home, '.codex/.tmp/marketplaces/shva/.agents/plugins/marketplace.json'), 30, '{}');
 

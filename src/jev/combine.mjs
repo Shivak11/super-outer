@@ -191,7 +191,15 @@ export function combineRoute({ route, reading = null, text = "", careLines: enab
 
   const guard = isRoutineRebuildOnly(text);
   const jev = jevDesign(reading);
-  const shown = jev && !guard;
+  // From 7.2, a request that plainly asks for a new product with screens keeps
+  // the design path even when Jev reads it as no design: the owner asked the
+  // kits to err toward more research (19 December 2026). Jev can still set the
+  // floor aside when it reads the request as a developer artefact or as code
+  // only, which the word lists can miss.
+  const asksForProduct = (route.change_shape?.reasons ?? []).includes("screen_product_phrase");
+  const developerThing =
+    (reading.design?.developer_artefact ?? 0) >= LIMITS.designAtLeast || (reading.design?.code_only ?? 0) >= LIMITS.designAtLeast;
+  const shown = (jev || (asksForProduct && !developerThing)) && !guard;
   const combined = shown ? withDesign(route) : structuredClone(route);
   return {
     route: combined,

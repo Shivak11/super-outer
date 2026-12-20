@@ -7,32 +7,35 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const VERSION = "7.1.0";
+export const VERSION = "7.2.0";
 export const MARKETPLACE = "super-outer-developer-update";
 /** This runtime's rollback can undo one named install, including one that was cut off before it finished. */
 export const RECOVERS_NAMED_TRANSACTION = true;
-export const PAYLOAD_DIGEST = "7976d127f017e93550175f67913ac081505220f10c8ca3495a5327cdd4686aea";
+export const PAYLOAD_DIGEST = "fa86990e758d72ffadb9e037b6823e6c2c23112498b2d78385d6b1568a3fad2e";
 const MINIMUM_NODE_MAJOR = 22;
 /**
  * The optional plugins that ship beside the core, keyed by plugin name. The
  * person installing chooses components; a component names the plugins it
- * brings and the hosts each one runs on. From 7.0 the public package ships
- * none, and the machinery stays for a later optional part.
+ * brings and the hosts each one runs on. Codex has no mods, so the status mod
+ * is Claude Code only.
  */
-export const OPTIONAL_PLUGINS = Object.freeze({});
+export const OPTIONAL_PLUGINS = Object.freeze({
+  "shva-status": Object.freeze({ component: "mod", hosts: Object.freeze(["claude"]) }),
+});
 /**
  * Optional plugins this package used to ship and no longer does. The learning
- * plugin (Brief me and Meditate) retired in 7.0. An install removes this
- * package's own copy from every host, as it removes an optional plugin nobody
- * chose; a copy from another marketplace is left alone.
+ * plugin retired in 7.0: shva now holds meditate, and brief-me as
+ * learn-the-vocabulary. An install removes this package's own copy from every
+ * host, as it removes an optional plugin nobody chose; a copy from another
+ * marketplace is left alone.
  */
 export const RETIRED_PLUGINS = Object.freeze(["super-outer-learning"]);
-export const COMPONENTS = Object.freeze([]);
+export const COMPONENTS = Object.freeze(["mod"]);
 export const DEFAULT_COMPONENTS = COMPONENTS;
 /**
  * Words an earlier installer saved or offered for a part that is retired.
- * They are still accepted, so `--components skills` and a saved choice keep
- * working, and they bring nothing.
+ * They are still accepted, so `--components skills,mod` and a saved choice
+ * keep working, and they bring nothing.
  */
 const RETIRED_COMPONENTS = Object.freeze(["skills"]);
 const COMPONENTS_FILE = ".super-outer/components.json";
@@ -101,7 +104,7 @@ const sha256 = (value) => crypto.createHash("sha256").update(value).digest("hex"
 const sha256File = (filename) => sha256(fs.readFileSync(filename));
 
 /**
- * Accepts "none", "both" or an array, and returns the chosen components
+ * Accepts "mod", "none", "both" or an array, and returns the chosen components
  * sorted, so a saved choice compares exactly. "skills", the retired learning
  * skills, is accepted and dropped.
  */
@@ -111,14 +114,14 @@ export const normalizeComponents = (value) => {
     ? value.map(String)
     : String(value).split(",").map((part) => part.trim().toLowerCase()).filter(Boolean);
   // A saved choice of none is an empty list; typed text must name something.
-  if (!Array.isArray(value) && parts.length === 0) throw new Error("Give --components a value: none. This release has no optional part.");
+  if (!Array.isArray(value) && parts.length === 0) throw new Error("Give --components a value: mod or none.");
   const chosen = new Set();
   for (const part of parts) {
     if (part === "none") continue;
     if (part === "both" || part === "all") COMPONENTS.forEach((component) => chosen.add(component));
     else if (COMPONENTS.includes(part)) chosen.add(part);
     else if (RETIRED_COMPONENTS.includes(part)) continue;
-    else throw new Error(`Unknown component: ${part}. This release has no optional part, so use none.`);
+    else throw new Error(`Unknown component: ${part}. Use mod or none.`);
   }
   return [...chosen].sort();
 };
@@ -131,7 +134,7 @@ const parseArguments = (values) => {
     else if (value === "--json") args.json = true;
     else if (value === "--components") {
       const choice = values[++index];
-      if (choice === undefined || choice.trim() === "" || choice.startsWith("--")) throw new Error("Give --components a value: none. This release has no optional part.");
+      if (choice === undefined || choice.trim() === "" || choice.startsWith("--")) throw new Error("Give --components a value: mod or none.");
       args.components = normalizeComponents(choice);
     }
     else if (["--home", "--bundle"].includes(value)) args[value.slice(2)] = values[++index];
@@ -401,7 +404,7 @@ const wantedOptional = ({ host, components }) => Object.entries(OPTIONAL_PLUGINS
  * this package, and no unchosen or retired optional plugin from this package
  * is active.
  * A same-named plugin from another marketplace counts against a chosen one,
- * because two active copies of one plugin would both run.
+ * because two copies of the status mod would draw two strips.
  */
 const inspectHost = ({ host, home, bundle, components = [] }) => {
   const listing = listHostPlugins({ host, home });
@@ -521,7 +524,7 @@ export const readComponents = (home) => {
     if (!Array.isArray(saved)) throw new Error("components is not a list");
     return normalizeComponents(saved);
   } catch {
-    throw new Error(`The saved choice in ~/${COMPONENTS_FILE} cannot be read. Choose again with --components none.`);
+    throw new Error(`The saved choice in ~/${COMPONENTS_FILE} cannot be read. Choose again with --components mod or none.`);
   }
 };
 
@@ -1021,10 +1024,17 @@ export const rollbackDeveloperUpgrade = async ({ home: requestedHome, bundleRoot
 };
 
 /**
- * The chosen components in words a person reads in the receipt. The public
- * package ships no optional part, so a choice always reads as none.
+ * The chosen components in words a person reads in the receipt. The status mod
+ * runs only in Claude Code, so on a computer without it the receipt says so
+ * instead of naming a part that was not installed.
  */
-export const describeComponents = (components = []) => (components.length > 0 ? components.join(", ") : "none");
+export const describeComponents = (components = [], { claudePresent = true } = {}) => {
+  const installed = components.filter((component) => component !== "mod" || claudePresent);
+  const words = installed.includes("mod") ? "the status mod" : "none";
+  return components.includes("mod") && !claudePresent
+    ? `${words} (the status mod needs Claude Code, which was not found)`
+    : words;
+};
 
 const plainResult = (command, result) => {
   if (command === "install") {

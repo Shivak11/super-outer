@@ -105,6 +105,12 @@ const REVIEWED_CHANGES = {
   // it keeps its 5.7.0 route.
   "upgrade expo to sdk 54": { mode: "FOCUSED", archetypes: [] },
   "/ship command for claude code - run tests, bump version, tag the release, push": { mode: "FOCUSED", archetypes: [] },
+  // From 7.2 (plan step 1) a request that opens by asking for a new product
+  // or main screen people use takes the design path with a floor of FOCUSED.
+  // Both rows are labelled design: true; before 7.2 neither got the design
+  // path, and the tool for teachers routed QUICK. No library changes.
+  "Build a portal where clients can download their invoices": { mode: "CRITICAL", archetypes: [] },
+  "Make a tool for teachers to grade answers faster": { mode: "FOCUSED", archetypes: [] },
 };
 
 // From 7.0 a matched library no longer raises the question allowance to

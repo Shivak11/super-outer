@@ -19,6 +19,11 @@ roadmap moved without anyone saying so.
 When unsure, treat the change as scope and say so. Asking once costs one
 reply; a missed scope change can cost rework of built parts.
 
+A rejection of a whole round of design ("ugly", "lame", "maja nahin aaya") is
+not a detail to patch. Show the intake card again and ask which line was
+wrong, with drawn alternatives, as
+[product intent](product-intent.md#when-the-owner-rejects-a-round) describes.
+
 ## A detail
 
 1. Update the record that holds the decision (the intent record or the

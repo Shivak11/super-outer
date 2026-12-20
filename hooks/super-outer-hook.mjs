@@ -12,6 +12,7 @@ import { stagingWorkerRequest } from "../src/wrangler-staging.mjs";
 import { typedText } from "../src/host-blocks.mjs";
 import { namesNewKindOfSystem, readsAsFixOrTask, routeTask, startsNewWork } from "../src/router.mjs";
 import { namesNewProduct } from "../src/change-shape.mjs";
+import { GLASSES_SKILL, followsOwnSkill } from "../src/jev/route-reading.mjs";
 import { ownerPointerLine } from "../src/request-owner.mjs";
 import { namedRouteLine, tierRouteLine } from "../src/review-ladder.mjs";
 import { checkDelivery, checkReply, choiceLine, choosePlugins, earlierRequests, isOn as pluginCheckOn, note, openablePlugins, openedBy, openedByCommand, openedByMention, readNotes } from "../src/plugin-choice.mjs";
@@ -560,7 +561,9 @@ const parseShell = (source) => {
         if (char === "'") {
           const close = src.indexOf("'", index + 1);
           if (close < 0) { fail(); break; }
+          const wholeLiteral = !word && (close + 1 === src.length || /[ \t\n;&|]/.test(src[close + 1]));
           const current = touch();
+          if (wholeLiteral) current.singleQuotedLiteral = true;
           current.value += src.slice(index + 1, close);
           current.quoted = true;
           if (/[*?[{]/.test(src.slice(index + 1, close))) current.patternQuoted = true;
@@ -662,17 +665,21 @@ const parseShell = (source) => {
           while (heredocs.length && !state.failed) {
             const { owner, delimiter, strip, expands } = heredocs.shift();
             const lines = [];
+            let terminated = false;
             while (index < src.length) {
               const end = src.indexOf("\n", index);
               const line = src.slice(index, end < 0 ? src.length : end);
               index = end < 0 ? src.length : end + 1;
-              if ((strip ? line.replace(/^\t+/, "") : line) === delimiter) break;
+              if ((strip ? line.replace(/^\t+/, "") : line) === delimiter) {
+                terminated = true;
+                break;
+              }
               lines.push(line);
             }
             const body = lines.join("\n");
             // `expands` is false for a quoted delimiter: the body is text and
             // runs nothing. Otherwise the commands it runs are kept with it.
-            owner.heredocs.push({ text: body, expands, nested: expands ? expansionsIn(body, depth) : [] });
+            owner.heredocs.push({ text: body, expands, terminated, nested: expands ? expansionsIn(body, depth) : [] });
           }
           continue;
         }
@@ -1114,7 +1121,65 @@ const remoteDatabaseScope = (database) => {
   };
 };
 
-const productionDelivery = (words, scan) => {
+// A static HTML document is data. Keep the destination, flags and metadata
+// in the delivery check. All other checks still receive the original input.
+// Leave scripts, other endpoints, edits and ambiguous curl syntax untouched.
+const documentDeliveryText = (invocation, scan) => {
+  const { words, heredocs, nested } = invocation;
+  if (words[0]?.value !== "curl" || nested.length ||
+      words.some((w) => w.dynamic || w.redirect)) return scan;
+  const args = [];
+  let body;
+  let inlineAt;
+  let destination = false;
+  const seen = new Set();
+  for (let i = 1; i < words.length; i += 1) {
+    const arg = words[i].value;
+    if (arg === "https://rehearsal.page/api/publish" && !destination) {
+      destination = true;
+    } else if (["-d", "--data", "--data-raw", "--data-binary", "--json"].includes(arg) && body === undefined) {
+      const value = words[++i];
+      if (!value) return scan;
+      if (value.value === "@-" && arg !== "--data-raw") {
+        if (heredocs.length !== 1 || heredocs[0].expands || !heredocs[0].terminated) return scan;
+        body = heredocs[0].text;
+      } else {
+        if (!value.singleQuotedLiteral || heredocs.length) return scan;
+        inlineAt = args.length + 1;
+        body = value.value;
+      }
+    } else if (["-H", "--header"].includes(arg)) {
+      const header = words[++i]?.value;
+      if (!header || !/^(?:content-type:\s*application\/json|x-rehearsal-client:\s*[\w.-]+)$/i.test(header)) return scan;
+      const key = header.split(":")[0].toLowerCase();
+      if (seen.has(key)) return scan;
+      seen.add(key);
+      args.push(header);
+    } else if (["-X", "--request"].includes(arg)) {
+      if (seen.has("POST") || words[++i]?.value !== "POST") return scan;
+      seen.add("POST");
+    } else if (!/^(?:-[fsS]+|--silent|--show-error|--fail|--fail-with-body)$/.test(arg)) return scan;
+    args.push(arg);
+  }
+  if (!destination || !body || Buffer.byteLength(body) > 512 * 1024) return scan;
+  try {
+    const page = JSON.parse(body);
+    // Only a flat object of strings qualifies. Count keys in the original
+    // JSON because parsing collapses duplicates, including escaped spellings.
+    let count = 0;
+    for (const token of body.matchAll(/"(?:[^"\\]|\\.)*"\s*(:)?/g)) {
+      if (token[1] && ++count > 3) return scan;
+    }
+    if (typeof page?.html !== "string" || typeof page.requestId !== "string" ||
+        page.requestId.length < 16 || !/^\s*(?:<!doctype html>|<html\b)/i.test(page.html) ||
+        count !== Object.keys(page).length ||
+        Object.keys(page).some((key) => !["html", "requestId", "password"].includes(key) || typeof page[key] !== "string")) return scan;
+    args.splice(inlineAt ?? args.length, 0, JSON.stringify({ ...page, html: "" }));
+    return args.join(" ");
+  } catch { return scan; }
+};
+
+const productionDelivery = (words, scan, invocation) => {
   const name = commandName(words);
   const rest = words.slice(1);
   const [first, second] = positionalValues(rest);
@@ -1125,7 +1190,8 @@ const productionDelivery = (words, scan) => {
   // `vercel ... --help` (or -h) prints the help for that command and deploys
   // nothing. Only vercel's own invocation is exempted, by its own bare flag.
   if (name === "vercel" && exemptingFlag(rest, "--help", "-h")) return false;
-  return vercelProductionDeploy(words) || productionDeliveryText(scan);
+  if (vercelProductionDeploy(words)) return true;
+  return productionDeliveryText(documentDeliveryText(invocation, scan));
 };
 
 // One parsed invocation. `line` is the whole command line it came from.
@@ -1146,7 +1212,7 @@ const earlierShellReason = (invocation, { directory, line, textOnly }) => {
   if (protectedInfrastructureOperation(scan, line)) return finding(INFRASTRUCTURE_REASON);
   const database = supabaseDatabaseCommand(words, directory);
   if (database?.remote) return finding(REMOTE_DATABASE_REASON, remoteDatabaseScope(database));
-  if (productionDelivery(words, scan)) return finding(DELIVERY_REASON);
+  if (productionDelivery(words, scan, invocation)) return finding(DELIVERY_REASON);
   if (authorityChangeText(scan)) return finding(AUTHORITY_REASON);
   return null;
 };
@@ -2189,7 +2255,7 @@ const approveCommandHint = (request, taskId = "") => {
     ? `cd ${/^[A-Za-z0-9_./~+-]+$/.test(root) ? root : `'${root.replaceAll("'", "'\\''")}'`} && ` : "";
   const approve = `${elsewhere}super-outer task approve${taskId ? ` --id ${taskId}` : ""}`;
   if (command && request.criticalReason === DELIVERY_REASON) {
-    const operation = criticalShellOperation(command, DELIVERY_REASON);
+    const operation = request.deliveryOperation ?? criticalShellOperation(command, DELIVERY_REASON);
     if (operation.length) return `\`${approve} --action ${operation.join("-")} --destination production --environment production\``;
   }
   return `\`${approve} --action <what it does> --destination <where> --environment <which>\``;
@@ -2318,6 +2384,9 @@ const buildMutationRequest = (input) => {
       // One approval covers one critical operation, so a line holding two is never exact.
       const exactCriticalAnnotation = findings.length === 1 && criticalShellAnnotationCompatible(annotated, findings[0]);
       const hint = scopeHint ? { scopeHint } : {};
+      if (findings.length === 1 && criticalReason === DELIVERY_REASON) {
+        hint.deliveryOperation = criticalShellOperation(findings[0].text, DELIVERY_REASON);
+      }
       return exactCriticalAnnotation
         ? { ...annotated, criticalReason, ...hint }
         : { ...(annotated || { mutating: true, action: "shell-write", paths: [], destinations: [], environment: "unknown" }), unknown: true, criticalReason, ...hint };
@@ -2530,7 +2599,7 @@ const GRANTED_DESIGN_PATH_LINE = `This may be a user-facing new feature or redes
 // The skills that moved into Super-outer (plan §1, src/request-owner.mjs). A
 // glasses build keeps the whole route, with the glasses skill named; the
 // other four hold their own steps, so the route only names the skill.
-const GLASSES_SKILL = "super-outer:build-even-glasses-app";
+// GLASSES_SKILL and followsOwnSkill live in src/jev/route-reading.mjs, shared with `super-outer route`.
 // A route that also names something that is not software (plan §1) says
 // which part Super-outer covers, so the plugin that owns the rest can lead it.
 const ALSO_NOT_SOFTWARE = Object.freeze({
@@ -3164,8 +3233,7 @@ const routeContext = async () => {
     // there, unless a protected action or other T2 or T3 work asked beside it
     // (a backfill, a release, a deploy to production) keeps the whole route
     // (SO-R2).
-    const skillAndMore = wordRoute.signals.some((signal) => signal.startsWith("skill-and-more:"));
-    if (wordRoute.skill && wordRoute.skill !== GLASSES_SKILL && wordRoute.mode !== "CRITICAL" && !skillAndMore) {
+    if (followsOwnSkill(wordRoute)) {
       recordProbe("routed", { route_reader: "words", mode: wordRoute.mode, skill: wordRoute.skill });
       return await withinBudget([...ownStepsLines(wordRoute.skill, wordRoute.mode), ...approvalLines]);
     }

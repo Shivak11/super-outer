@@ -630,9 +630,38 @@ export function runHostCli({ host, executable, args = [], env = process.env, cwd
  * <CODEX_HOME>/plugins/cache/<market>/<name>/<version>, from `env.CODEX_HOME`.
  * When the command could not be run, the result also carries runHostCli's
  * `errorCode` and `notFound`.
+ *
+ * `marketplace` (Codex only) lists one marketplace's plugins with
+ * `codex plugin list --marketplace <name>` (codex-cli 0.177.3, `-m`). Without
+ * it Codex lists every marketplace and may first refresh its remote plugin
+ * stores: on 19 Dec 2026 that took about two minutes, the 60-second limit
+ * stopped it, and the install it was checking was rolled back. With the
+ * marketplace named it took 0.1 s. A caller that checks one plugin passes its
+ * marketplace; a caller that needs every plugin leaves it out. A name that is
+ * not a plain marketplace name is not passed.
  */
-export function listHostPlugins({ host, executable, env = process.env, run = spawnSync, timeoutMs = 60_000 } = {}) {
-  const result = runHostCli({ host, executable, args: ["plugin", "list", "--json"], env, run, timeoutMs });
+export const MARKETPLACE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const UNKNOWN_FLAG = /unexpected argument|unrecognized (?:option|argument)|unknown (?:option|argument|flag)|wasn't expected/i;
+
+/** True when a Codex listing prints valid JSON whose installed plugins include one from `marketplace`; an unreadable listing counts as true, so its own error is reported. */
+function listsMarketplace(stdout, marketplace) {
+  let data;
+  try { data = JSON.parse(stdout); } catch { return true; }
+  if (!Array.isArray(data?.installed)) return true;
+  return data.installed.some((entry) => entry && typeof entry.pluginId === "string" && (entry.marketplaceName ?? splitId(entry.pluginId).marketplace) === marketplace);
+}
+
+export function listHostPlugins({ host, executable, env = process.env, run = spawnSync, timeoutMs = 60_000, marketplace = null } = {}) {
+  const only = host === "codex" && typeof marketplace === "string" && MARKETPLACE_NAME.test(marketplace) ? ["--marketplace", marketplace] : [];
+  let result = runHostCli({ host, executable, args: ["plugin", "list", ...only, "--json"], env, run, timeoutMs });
+  // A Codex older than the flag refuses it as an unknown argument; it then gets the full listing, as before.
+  if (only.length && !result.error && result.status !== 0 && UNKNOWN_FLAG.test(`${result.stderr ?? ""}\n${result.stdout ?? ""}`)) {
+    result = runHostCli({ host, executable, args: ["plugin", "list", "--json"], env, run, timeoutMs });
+  } else if (only.length && !result.error && result.status === 0 && !listsMarketplace(result.stdout, marketplace)) {
+    // Codex exits 0 for a marketplace name it does not know and lists nothing from it, so a
+    // named listing with no plugin from that marketplace is followed by the full listing.
+    result = runHostCli({ host, executable, args: ["plugin", "list", "--json"], env, run, timeoutMs });
+  }
   if (result.error) return { ran: false, reason: result.error, records: [], errorCode: result.errorCode, notFound: result.notFound };
   if (result.status !== 0) return { ran: false, reason: firstLine(result.stderr || result.stdout) || `exit ${result.status}`, records: [] };
   let data;

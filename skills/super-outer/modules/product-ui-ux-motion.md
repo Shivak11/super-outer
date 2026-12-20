@@ -2,8 +2,8 @@
 
 Module ID: `product-ui-ux-motion`
 
-Peer status: first-class, never default. Review product behavior and interaction;
-do not act as a generic visual-taste layer.
+Peer status: first-class, never default. Review product behavior and interaction,
+and never import another company's taste.
 
 ## Triggers
 
@@ -53,8 +53,13 @@ intent counts as required verification, separate from the owner's own taste.
   as invariants.
 - Treat responsiveness, density, and performance-sensitive interaction as
   evidence-led trade-offs when thresholds differ.
-- Treat product voice, hierarchy, motion character, and interaction emphasis as
+- Treat product voice, motion character, and interaction emphasis as
   interpretive only after local evidence is exhausted.
+- The look and hierarchy (inside an existing product, the layout), the
+  reference app and the critical journeys of a design job are always owner
+  questions, asked through the
+  [intake card](../references/product-intent.md#the-intake-card) after the
+  [design research](../references/design-research.md).
 
 ## Source hierarchy
 

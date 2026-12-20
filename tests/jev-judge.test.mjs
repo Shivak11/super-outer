@@ -539,20 +539,14 @@ test("a request that only mentions a password or a key is not sent, and gets the
   assert.equal(server.requests.length, 0);
 });
 
-test("old record files are deleted on every judged prompt, also one that is not sent and also with the record off", async (t) => {
+test("old record files are deleted on every prompt about to be sent, also with the record off", async (t) => {
   const { dataDir, judge } = await setup(t);
   const folder = recordDir(dataDir);
-  const plant = () => {
-    fs.mkdirSync(folder, { recursive: true });
-    fs.writeFileSync(path.join(folder, "2026-09-07.jsonl"), "{}\n");
-    fs.writeFileSync(path.join(folder, "2026-09-08.jsonl"), "{}\n");
-  };
-  plant();
-  assert.equal((await judge("add ui")).status, "skipped");
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, "2026-09-07.jsonl"), "{}\n");
+  fs.writeFileSync(path.join(folder, "2026-09-08.jsonl"), "{}\n");
+  assert.equal((await judge(ORDINARY)).status, "used");
   assert.deepEqual(fs.readdirSync(folder), ["2026-09-08.jsonl"], "30 days old is deleted, 29 days old stays");
-  plant();
-  await judge("fix the typo in the readme");
-  assert.deepEqual(fs.readdirSync(folder), ["2026-09-08.jsonl"], "a SMALL_SAFE prompt also prunes");
 });
 
 test("with the record on, a call that could not connect or was refused writes no row", async (t) => {
@@ -655,4 +649,29 @@ test("a card number seen only after collapsing, 1,560 collapsed characters in, i
   assert.equal(looksSecret(typed.slice(0, 1700)), false, "the check as typed does not see it");
   assert.equal((await judge(typed)).reason, "secret_pattern");
   assert.equal(server.requests.length, 0);
+});
+
+// An off or skipped reading must not touch the record folder at all: with Jev
+// off, the folder named by the environment may be the owner's real one.
+test("an off or skipped reading leaves the record folder alone, and a sent prompt prunes it", async (t) => {
+  const { dataDir, judge, server } = await setup(t);
+  const folder = recordDir(dataDir);
+  fs.mkdirSync(folder, { recursive: true });
+  const old = path.join(folder, "2026-09-01.jsonl");
+  const seed = () => fs.writeFileSync(old, "{}\n");
+  seed();
+
+  await judge(ORDINARY, { env: { SUPER_OUTER_JEV: "off" } });
+  assert.equal(fs.existsSync(old), true, "Jev off");
+  await judge(ORDINARY, { env: { SUPER_OUTER_OPENROUTER_KEY: undefined } });
+  assert.equal(fs.existsSync(old), true, "no key");
+  await judge("Fix a typo in the README", { route: { ...routeTask({ description: "Fix a typo in the README" }), mode: "SMALL_SAFE" } });
+  assert.equal(fs.existsSync(old), true, "a small safe route");
+  await judge("/help me");
+  assert.equal(fs.existsSync(old), true, "a refused text");
+  assert.equal(server.requests.length, 0, "nothing was sent");
+
+  await judge(ORDINARY);
+  assert.equal(server.requests.length, 1);
+  assert.equal(fs.existsSync(old), false, "a sent prompt prunes old files");
 });

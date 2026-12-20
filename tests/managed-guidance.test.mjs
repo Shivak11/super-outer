@@ -40,9 +40,9 @@ test("a later install replaces only the block, never the surrounding file", () =
   applyManagedGuidance(file, "5.4.0");
   fs.appendFileSync(file, "\n## My own section after the block\n\nalso keep me\n");
 
-  applyManagedGuidance(file, "7.1.0");
+  applyManagedGuidance(file, "7.2.0");
   const after = fs.readFileSync(file, "utf8");
-  assert.match(after, /installed guidance \(v7\.1\.0\)/);
+  assert.match(after, /installed guidance \(v7\.2\.0\)/);
   assert.doesNotMatch(after, /v5\.4\.0/);
   assert.match(after, /keep me/);
   assert.match(after, /My own section after the block/);
@@ -83,8 +83,8 @@ test("version skew is detectable from the file itself", () => {
   const file = tmpFile("# Mine\n");
   applyManagedGuidance(file, "5.4.0");
   assert.equal(managedGuidanceVersion(file), "5.4.0");
-  applyManagedGuidance(file, "7.1.0");
-  assert.equal(managedGuidanceVersion(file), "7.1.0");
+  applyManagedGuidance(file, "7.2.0");
+  assert.equal(managedGuidanceVersion(file), "7.2.0");
   assert.equal(managedGuidanceVersion(path.join(os.tmpdir(), "definitely-absent-so.md")), null);
 });
 
@@ -132,9 +132,29 @@ test("the block stays a short list inside its markers, with the doctor line as o
   assert.ok(block.startsWith(BEGIN_MARKER) && block.endsWith(END_MARKER));
   // Each point is one list item; its wrapped lines are joined before counting.
   const points = oneLine(block).split("\n").filter((line) => line.startsWith("- "));
-  assert.equal(points.length, 5, "four standing rules and the doctor line");
+  assert.equal(points.length, 7, "four standing rules, the doctor line, and the two rules for every plugin from 7.2");
   assert.equal(points.filter((line) => line.includes("doctor")).length, 1);
   assert.ok(block.split("\n").length <= 30, "every session of every project loads this block, so it stays short");
+});
+
+// From 7.2 the block carries two rules for every plugin, because every session
+// reads it whichever plugin is running, with or without hooks.
+test("the installed guidance tells every plugin to run a research stage when unsure, and to name its sources", () => {
+  const block = oneLine(renderManagedGuidance());
+  assert.match(block, /- In any plugin, when unsure whether a research stage applies, run it, and name the sources used\./);
+});
+
+test("the installed guidance carries the reason-and-switch rule that reads the Blind Pick line", () => {
+  const block = oneLine(renderManagedGuidance());
+  const rule = block.split("\n").find((line) => line.includes("Blind Pick:"));
+  assert.ok(rule, "one point names the Blind Pick line");
+  assert.match(rule, /follow any `Blind Pick:` line in the answer/);
+  // Without the strip (Codex, or no mod): the agent reveals its pick itself, once.
+  assert.match(rule, /if the owner chose another option or typed their own, give your pick and its reason in one line and ask once: keep or switch\./);
+  assert.match(rule, /Ask before drawing or building on it\./);
+  assert.match(rule, /Record the final answer and whether the owner switched\./);
+  // The strip's three note strings live in the skill's reference, not in a block every session loads.
+  assert.doesNotMatch(block, /your hidden pick was/);
 });
 
 test("an update replaces an older block with one that has the doctor line", () => {

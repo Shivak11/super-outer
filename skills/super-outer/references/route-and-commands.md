@@ -51,9 +51,17 @@ internal:
   For example:
   ```sh
   super-outer route --stdin <<'JSON'
-  {"description":"Review our Android gallery"}
+  {"description":"Review our Android gallery","typed":"review our android gallery"}
   JSON
   ```
+  Put the owner's own request in `typed`, word for word, and nothing else: no
+  summary, file path, product name or host text. Only `typed` is sent to Jev.
+  The `description` may be your own description of the task and is never sent.
+  Leave `typed` out when the owner typed no request, as for a turn of host
+  text; the route then comes from the word lists alone and carries the signal
+  `jev:not-asked`. When Jev is on and `typed` is given, this command adds Jev's
+  reading to the route as `jev:*` signals, as the hook does
+  ([Jev in the route](jev-routing.md)).
 - create, refresh, and validate the repository profile before relying on it;
 - create and validate the durable task record for material work;
 - enable repository enforcement before FULL or CRITICAL delivery;

@@ -33,6 +33,7 @@ export const ACTIVATION_SHAPES = Object.freeze({
   replacement: "FULL",
   coordinated_cross_system_change: "FULL",
 });
+const DESIGN_PATH_SHAPES = new Set(Object.keys(ACTIVATION_SHAPES));
 
 /**
  * Maintenance phrases describe work *about* code rather than a change in what
@@ -278,7 +279,9 @@ const NOT_A_PRODUCT_NOUN = "part";
  * "then", "but", "also" and "plus". The separators are kept, so the text can
  * be put back together unchanged after a clause is reworded.
  */
-const CLAUSE_SEPARATOR = /((?:[.;!?\n]+|,)\s*|\s+(?:and|then|but|also|plus)\s+)/i;
+// A dot ends a clause only when a space or the end of the text follows it, so a
+// file name such as "product.json" or "site.config.js" stays in one clause.
+const CLAUSE_SEPARATOR = /((?:(?:[;!?\n]|\.(?=\s|$))+|,)\s*|\s+(?:and|then|but|also|plus)\s+)/i;
 const clausesOf = (text) =>
   text.split(CLAUSE_SEPARATOR).filter((_, index) => index % 2 === 0).map((clause) => clause.trim()).filter(Boolean);
 const eachClause = (text, change) =>
@@ -318,11 +321,57 @@ const REPLACEMENT_LEAD = /^(?:swap(?:ping)?|migrat(?:e|ing)|switch(?:ing)?|mov(?
 
 const anyMatch = (patterns, text) => patterns.some((pattern) => pattern.test(text));
 
+/**
+ * From 7.2 a request that opens by asking for a new product or main screen
+ * that people use ("create a learning harness", "build me a tutoring
+ * platform", "I want to make a portal for parents") is new work on something
+ * people look at, whatever the noun. Before 7.2 "i want to create a learning
+ * harness" routed QUICK with no design path, because "harness" was in no noun
+ * list. The clause has to open with the verb, after the lead-in words above,
+ * so "the page where users create a learning harness crashes" is not read as
+ * a request for one. Developer things with no screens are left out: a test,
+ * eval or load harness, a CLI or build tool, a docs site, a script. A tool
+ * counts only when it names the people it is for ("a tool for teachers"), so
+ * "a tool to migrate the database" does not. The noun has to end the name of
+ * the thing, so "a product roadmap" and "a tool call" do not count.
+ */
+const PEOPLE =
+  "(?:people|users?|students?|teachers?|parents?|customers?|clients?|staff|teams?|learners?|employees?|members?|patients?|kids|children|readers?|writers?|coaches?|managers?|founders?|everyone|volunteers?|tutors?|candidates?)";
+const FOR_PEOPLE = `(?=\\s+(?:for|where|so\\s+that)\\s+(?:[\\w-]+\\s+){0,2}?${PEOPLE}\\b)`;
+const TOOL_FOR_PEOPLE = `tools?${FOR_PEOPLE}`;
+// An app or a bot counts in the same way: "an app for students" names the
+// people it is for, "an app icon" does not.
+const APP_FOR_PEOPLE = `(?:apps?|applications?|bots?|chatbots?)${FOR_PEOPLE}`;
+const SCREEN_PRODUCT_NOUN = `(?:harness(?:es)?|${TOOL_FOR_PEOPLE}|${APP_FOR_PEOPLE}|products?|sites?|platforms?|portals?|dashboards?|(?:main|home|start)\\s+screens?)`;
+const NO_SCREEN_QUALIFIER =
+  "(?:to|for|of|about|in|on|the|our|my|this|that|fix|fixes|test|tests|testing|eval|evals|evaluation|benchmark|benchmarking|load|stress|fuzz|fuzzing|mock|stub|cli|command-line|terminal|shell|build|ci|lint|linting|deploy|deployment|release|migration|backup|cron|script|scripts|staging|preview|debug|debugging|docs?|documentation)";
+const SCREEN_PRODUCT_GAP = `(?:(?!${NO_SCREEN_QUALIFIER}(?![\\w-]))[\\w-]+\\s+){0,3}?`;
+// A dot is left out of this list, and the clause separator keeps a file name
+// whole, so "make a product.json file" does not end the noun.
+const SCREEN_PRODUCT_END =
+  "(?=\\s*(?:$|[,;:!?)])|\\s+(?:for|that|which|where|with|so|like|to|in|on|who|people|students|users|using|from|inside|similar|of|i|we|my|our)\\b)";
+// Developer words in the next few words after the noun mark a developer thing
+// with no screens: "a harness for the integration tests", "a product in Stripe
+// for the pro plan", "a site in Netlify for this repo".
+const AFTER_NOUN_DEVELOPER =
+  "(?:test(?!\\s+(?:prep|takers?))|tests|testing|evals?|evaluations?|benchmarks?|hooks?|installers?|webhooks?|callbacks?|ci|pipelines?|replay(?:s|ing)?|fixtures?|mocks?|stubs?|stripe|netlify|vercel|heroku|cloudflare|repos?|repository|repositories|scripts?|config(?:s|uration)?|nightly|cron|cli|sdk|parser|linter|lint|json|yaml|yml|toml|e2e)";
+const NO_DEVELOPER_AFTER = `(?!(?:\\s+[\\w'-]+){0,5}?\\s+${AFTER_NOUN_DEVELOPER}(?![\\w-]))`;
+// "The" counts only before a main, home or start screen: "make the main screen
+// for the reading app" asks for one, "make the product faster" does not.
+const SCREEN_PRODUCT_REQUEST = new RegExp(
+  `^(?:create|make|build|develop|design)\\s+(?:me\\s+|us\\s+)?(?:an?\\s+${SCREEN_PRODUCT_GAP}${SCREEN_PRODUCT_NOUN}|the\\s+(?:new\\s+)?(?:main|home|start)\\s+screens?)${SCREEN_PRODUCT_END}${NO_DEVELOPER_AFTER}`,
+  "i",
+);
+const opensWithScreenProduct = (clause) => SCREEN_PRODUCT_REQUEST.test(clause.replace(LEAD_IN, ""));
+
+/** True when some clause of the request opens by asking for a new product or main screen people use (7.2). */
+export const asksForScreenProduct = (text) => clausesOf(productMeaning(String(text ?? ""))).some(opensWithScreenProduct);
+
 /** A clause free of maintenance phrases that asks, with its own verb, for a feature, an overhaul or a replacement. */
 function requestsChange(clause) {
   if (anyMatch(MAINTENANCE_PATTERNS, clause)) return false;
   const lead = clause.replace(LEAD_IN, "");
-  if (BUILD_LEAD.test(lead)) return anyMatch(NEW_FEATURE_PATTERNS, clause);
+  if (BUILD_LEAD.test(lead)) return anyMatch(NEW_FEATURE_PATTERNS, clause) || opensWithScreenProduct(clause);
   if (OVERHAUL_LEAD.test(lead)) return true;
   if (REPLACEMENT_LEAD.test(lead)) return anyMatch(EXPLICIT_REPLACEMENT_PATTERNS, clause);
   return false;
@@ -396,9 +445,11 @@ export function classifyChangeShape(text, { protectedDomains = [] } = {}) {
 
   const reasons = [];
   let shape = null;
+  const screenProduct = clausesOf(haystack).some(opensWithScreenProduct);
   if (anyMatch(REPLACEMENT_PATTERNS, haystack)) { shape = "replacement"; reasons.push("replacement_phrase"); }
   else if (anyMatch(OVERHAUL_PATTERNS, haystack)) { shape = "major_overhaul"; reasons.push("overhaul_phrase"); }
   else if (anyMatch(NEW_FEATURE_PATTERNS, haystack)) { shape = "new_feature"; reasons.push("new_feature_phrase"); }
+  else if (screenProduct) { shape = "new_feature"; reasons.push("screen_product_phrase"); }
 
   // Coordinated work outranks a bounded new feature: it cannot be switched on
   // one side at a time, so it earns the higher floor. An explicit
@@ -420,7 +471,8 @@ export function classifyChangeShape(text, { protectedDomains = [] } = {}) {
     return { shape: null, activation: false, depthFloor: null, reasons: [] };
   }
 
-  if (anyMatch(VISIBLE_SURFACE_PATTERNS, haystack)) reasons.push("visible_surface");
+  // A new product or main screen people use is a visible surface (7.2).
+  if (anyMatch(VISIBLE_SURFACE_PATTERNS, haystack) || (screenProduct && DESIGN_PATH_SHAPES.has(shape))) reasons.push("visible_surface");
   if (AUDIENCE_PATTERN.test(haystack)) reasons.push("named_audience");
   if (protectedDomains.length > 0) reasons.push(`protected:${protectedDomains.join(",")}`);
 

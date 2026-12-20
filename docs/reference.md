@@ -4,11 +4,28 @@ The [README](../README.md) says what Super-outer sets out to do. This page holds
 
 ## Optional part
 
-The public package has no optional part. The learning skills, Brief me and
-Meditate, were the one optional part until 7.0. They retired in 7.0, and an
-install removes the copy an earlier Super-outer package installed; rollback
-puts it back. `--components none` is the only choice, and the old word `skills`
-is still accepted and brings nothing.
+Super-outer can install one optional part beside it: the status mod, for Claude
+Code only. It draws a strip above the prompt with your context and usage
+limits, offers a vocabulary brief (shva's `learn-the-vocabulary`), Meditate
+(shva's `meditate`) and a Substack article draft (super-writer's
+`turn-session-into-article` route) at the moments they help, hides Claude's
+recommended option until you have chosen, and lists the decisions no check has
+proven yet. A row whose skill or account is not installed never appears.
+
+The developer package asks whether you want it. With a clone, say so:
+
+```sh
+npm run install:github -- --ref <branch-or-tag> --components mod
+```
+
+Use `mod` or `none`. A first install with no choice brings the mod, and a later
+update keeps the saved choice. If another copy of the status mod is installed,
+choosing the mod replaces it so only one strip draws, and rollback puts the old
+copy back.
+
+The learning skills, Brief me and Meditate, were a second optional part until
+7.0. They now live in shva, and an install removes the copy an earlier
+Super-outer package installed.
 
 ## Think first; keep ordinary work moving
 
@@ -99,6 +116,13 @@ each set frozen before the run that tested it, it chose correctly 118 times and
 the word lists 84 times. The word lists still decide everything else, and they decide
 alone whenever Jev is switched off, has no key, or does not answer within 2.5
 seconds.
+From 7.2 the skill's fallback command, `super-outer route --stdin`, asks Jev
+the same way, with the same key, switches and limits, so a session that
+received no route from the hook (Codex before its hooks are reviewed, or the
+skill on its own) gets the same reading. The route it prints carries the
+reading in `signals`: `jev:used`, then `jev:design` or `jev:no-design`, and
+`jev:new-work` or `jev:line:<name>` when Jev adds them. Only the request's
+`description` is sent.
 
 Jev is off until you switch it on with your own OpenRouter key. Create the key
 file and make it readable only by you:
@@ -158,9 +182,8 @@ that plugin having been opened:
   in the chat;
 - for what people look at: super-design's own check does this.
 
-Repeating the same step goes ahead, so a wrong choice costs one step. A helper
-agent is never stopped. A small change is not stopped either, except that a short
-request soon after larger work can be stopped once at its commit. Without Jev, the word lists choose
+Repeating the same step goes ahead, so a wrong choice costs one step. A small
+change and a helper agent are never stopped. Without Jev, the word lists choose
 only what they are sure of. `SUPER_OUTER_PLUGIN_CHECK=off` in the environment
 switches the whole check off; `SUPER_OUTER_ENFORCEMENT=advisory` does not.
 
@@ -265,7 +288,6 @@ use each.
 
 - Claude Code: `/super-outer:super-outer <task>`
 - Codex: `$super-outer <task>`
-- Cursor: no longer supported from 7.0 ([installation](installation.md#cursor-no-longer-supported))
 - System diagrams: `/super-outer:draw-system-diagram` in Claude Code and
   `$draw-system-diagram` in Codex draw a light, colourful SVG of how a product's
   parts connect, of how its pipeline turns inputs into results, or of how one
@@ -395,6 +417,11 @@ use each.
   from `~/.local/share/super-outer/private/manage-jira-work.md`, and the
   delivery-date planner from `jira-delivery-profile.json` beside it. Without
   the profile the planner refuses every packet.
+- Plugin fit: `harness-fit` checks whether a plugin's prompts and hooks still
+  fit the current models and plans how to measure each proposed cut before
+  anything is removed. `taste-fit` runs the taste upgrade cycle for any of the
+  owner's plugins from the owner's real verdicts (see [Taste-fit](#taste-fit)).
+  Both work on any plugin that carries the harness kit.
 - Compatibility: `/outer <task>` continues to route to Super-outer after
   promotion.
 
@@ -403,7 +430,7 @@ installation, verification, migration, and rollback operations. Its structured
 output is for the agent's evidence layer; it is not the language the agent
 should show the owner.
 
-Other plugins can ask Jev one closed question through
+Other plugins, such as shva, ask Jev one closed question through
 `~/.super-outer/bin/super-outer jev ask --kind <slug> --options <a,b,c>`, with
 the typed request on stdin. Setup writes that launcher and points it at the
 installed version. The command prints one JSON line and always exits 0:
@@ -421,29 +448,57 @@ instructions are deactivated, not deleted.
 
 ## Installing
 
-Super-outer installs only from a GitHub branch whose checks passed:
+Super-outer installs only from a GitHub branch or tag whose checks passed:
 
 ```sh
-npm run install:github -- --ref <branch-or-tag>
+~/.super-outer/bin/super-outer install --ref <branch-or-tag>   # or, from a clone: node bin/super-outer.mjs install --ref <branch-or-tag>
 ```
 
-or `super-outer install --ref <branch-or-tag>`. The installer resolves the
-branch to one commit, requires the required checks on that commit (the
-quick Required checks, the full suite on macOS and Ubuntu, and the hosts
-proof on both; a branch other than the default starts the full ones with
-`gh workflow run CI --ref <branch> -f lane=release`),
+The installer resolves the branch to one commit, requires the required
+checks on that commit (the quick Required checks, the full suite on macOS and
+Ubuntu, and the hosts proof on both; a branch other than the default starts
+the full ones with `gh workflow run CI --ref <branch> -f lane=release`),
 downloads the bundle that run built, checks it against its manifest before
-running any of it, installs into Claude Code and Codex where present,
-runs doctor, and saves a receipt at `~/.super-outer/install-receipt.json`.
+running any of it, installs into Claude Code and Codex where present, runs
+doctor, saves a receipt at `~/.super-outer/install-receipt.json` and adds
+Super-outer to the daily [self-update](#self-update).
+`npm run install:github -- --ref <branch-or-tag>` installs the same bundle the
+same way but does not add it to the self-update; keep it for choosing the
+optional status mod (`--components mod` or `none`) and for installing from a
+downloaded bundle (`--from-bundle`).
 `npm run setup` refuses when run by hand unless given `--from-local-dev` or a
 throwaway `--home`; those are for development and are recorded as such.
-[Installation and recovery](installation.md) has every step, the exit codes
-and rollback.
+[Installation and recovery](installation.md) has every step, the exit codes,
+rollback and removal.
 
 After an update that changes hook scripts, Codex skips them until you review
 them once: open Codex, type `/hooks`, review and trust the Super-outer
 entries, then start a new session. Until then the installer and doctor report
-"installed, pending your review".
+"installed, waiting for your review".
+
+## Self-update
+
+The shared harness kit keeps every plugin installed through it up to date
+from GitHub `main`, installing only a commit whose required checks passed,
+through the same verified install. It is report-only for the first 7 days
+after the first scheduled or manual run on a computer, then live; the day it
+switches leaves one notice. It never makes a first install, and it changes
+nothing when the installed copy is ahead, has moved apart from GitHub or
+cannot be compared.
+
+```sh
+super-outer self-update                    # check now (--report-only or --live for this run)
+super-outer self-update schedule --write ~/Library/LaunchAgents/local.harness-kit.self-update.plist
+super-outer self-update notices            # what it has told you (--ack <id> or --ack-all)
+```
+
+`schedule --write` writes the macOS launchd job and prints the one
+`launchctl bootstrap` line to start it; the kit never runs `launchctl`
+itself. The job runs at 07:30 unless `~/.config/harness-kit/machine.json` says
+otherwise, and `self_update.mode` there can fix the mode (`report-only`,
+`live` or `off`). Its state, log and notices live under
+`~/.local/share/harness-kit/self-update/`. [Installation and
+recovery](installation.md#updates) has the full decision table.
 
 ## Doctor
 
@@ -454,39 +509,109 @@ super-outer doctor --live     # also send one small real prompt per host
 super-outer doctor --json     # the detail
 ```
 
-Doctor says, in plain English, whether the hooks would run on this machine.
-Its first line is the one-line result. For each host present (Claude Code,
-Codex) it reads the profile in use and the project, which plugin is
-registered and whether it is switched on, the exact command each hook event
-runs and its event argument, whether that command's runtime and hook file
-exist, and whether anything is registered twice. It runs the installed hook
-from its installed path with a recorded request and checks the answer and the
-time it took. When the install receipt names the payload digest, it checks
-that the installed files are that build. For Codex it asks Codex which hooks
-it trusts.
+From 7.0 the doctor is the shared harness kit's, with Super-outer's own hook
+checks added. Its first line is the one-line result:
+
+| First line begins | Meaning | Exit code |
+|---|---|---|
+| `Super-outer doctor: no fault found.` | Nothing required is broken or missing. The line names the level reached in each host and, when the installed copy is the newest commit that passed its checks on GitHub, says so | 0 |
+| `Super-outer doctor: installed, waiting for your review in Codex.` | Codex marked the hooks "modified" or "untrusted": open Codex, type `/hooks`, review and trust the Super-outer entries, start a new session | 3 |
+| `Super-outer doctor: N problems, so Super-outer would not work fully. First: ...` | A fault: the first is named, each other has its own line | 1 |
+| `Super-outer doctor: neither Claude Code nor Codex was found ...` | No supported host for this home | 4 |
+
+A usage mistake ends with 2. "Ready" never appears in output whose exit code
+is not 0.
+
+For each host present (Claude Code, Codex) it reads the profile in use and
+the project, which plugin is registered and whether it is switched on, the
+exact command each hook event runs and its event argument, whether that
+command's runtime and hook file exist, and whether anything is registered
+twice. It runs the installed hook from its installed path with a recorded
+request and checks the answer and the time it took. When the install receipt
+names the payload digest, it checks that the installed files are that build.
+For Codex it asks Codex which hooks it trusts. It also checks the required
+skills, the companion plugin (super-design, optional), the outside commands
+(`node` 22 or newer, `git` and `gh` required; `python3`, `agent-browser`,
+`adb` and `codex` optional), old copies of skills that moved in 7.0 and the
+retired `super-outer-learning` plugin, which are faults, and how the installed
+copy relates to GitHub `main`, which is a note.
 
 It names the proof it has and never calls a weaker proof by a stronger name:
 
 | Level | What was shown |
 |---|---|
-| configured | The files are right and the installed hook answered a replayed request in time |
+| installed | The files are in place |
+| enabled | Installed and switched on in that host |
 | trusted | Codex reports every Super-outer hook as trusted |
-| starts | The host itself started, with no key, and ran the installed hooks (`--starts`) |
-| running | A fresh, ordinary material prompt came back with the route receipt in that host's own context, and a typo stayed quiet (`--live`) |
+| starts | The host itself started, with no key, and loaded the installed plugin (`--starts`) |
+| running | A fresh, ordinary material prompt reached Super-outer in that host (`--live`) |
 
 `--starts` skips a signed-in Codex profile, because starting it
-would send a real prompt; `--live` covers that.
-
-Exit codes: 0 when nothing failed and every host is at the strongest level the
-mode can prove; 3 for "installed, pending your review" (Codex marked the hooks
-"modified" or "untrusted"; open Codex, type `/hooks`, review and trust the
-Super-outer entries, start a new session); 1 for a real fault, each with its
-own plain line; 4 when no supported host is found.
+would send a real prompt; `--live` covers that. Once the daily self-update has
+started on this computer, the doctor runs it first unless it ran in the last
+six hours or `--no-self-update` is given; `--offline` skips GitHub and the
+self-update.
 
 The guidance block the installer writes into `~/.claude/CLAUDE.md` and
 `~/.codex/AGENTS.md` tells the host to run doctor once, and report its
 one-line result, when material work arrives with no Super-outer route line.
 Hosts read that block even when they skip the hooks.
+
+## Moved skills
+
+7.0 cut the owner's four plugins by what the work is about: software to
+Super-outer, anything people look at to super-design, prose to super-writer,
+and thinking, teaching and learning to shva. The [README](../README.md#skills-that-moved-in-70)
+has the table; `harness-kit/moves.json` is the source, with each move's
+reason, its uninstall names and the rule for removing old copies. Every moved
+skill's description ends with what it is not for and the skill that does it.
+
+## Taste-fit
+
+`taste-fit` learns how a plugin's work lands from the owner's real verdicts.
+The kit command behind it is `node <plugin root>/harness-kit/bin/kit.mjs taste`
+(`record`, `harvest`, `report`, `status`, `import`, `cycle`).
+
+- **What is recorded.** A plugin's note of what it showed the owner holds file
+  paths and hashes, never the content. A harvest reads Claude Code and Codex
+  session history for a window, finds the owner's verdict turns (approve,
+  reject, correct, or redirect to another plugin), pairs each with what was
+  shown, and writes a case with its situation: plugin, skill, product,
+  audience, purpose, surface and stage. One case in five is kept back as a
+  holdout that is never read while rules are written.
+- **Where.** One store per plugin, local by default:
+  `~/.local/share/<plugin>/taste/`. `taste.store` in
+  `~/.config/harness-kit/machine.json` can name a folder instead
+  (`{"kind": "folder", "path": "..."}`), such as a synced notes folder; each
+  computer writes only its own files there (`events.<machine>.jsonl`,
+  `cases.<machine>.jsonl`, `cycles.<machine>.jsonl`), so a sync tool never
+  sees two writers on one file.
+- **Backup.** An encrypted backup to a Cloudflare R2 bucket is off by default.
+  It runs only when `taste.backup.enabled` is true in `machine.json` and the
+  person who set it up has put the encryption key and bucket credentials in
+  the macOS Keychain. Every file is encrypted on the computer (AES-256-GCM)
+  before it leaves; there is no default bucket, account or key.
+- **Cadence.** An upgrade cycle is due after 15 days, twice, then every 30
+  days. Nothing in a plugin changes until the owner reads the cycle's one-page
+  summary and says go; the change then ships through GitHub, CI and an install.
+
+## Trigger test
+
+`super-outer trigger-test` proves the cut between the plugins routes. Each
+case of a corpus runs once per host in a clean, throwaway session with the
+plugins under test loaded, and the first skill the model loads is scored
+against the case's label. A near-miss that lands on a plugin it must never go
+to is a takeover.
+
+The gate, per host: at least 90% of cases pass, no takeover, and errors at or
+below 2 cases or 5% of cases, whichever is larger. The corpus needs at least
+40 cases with confirmed labels. A run with the owner's own instructions loaded
+is report-only; the clean run is the gate. The real corpus stays at
+`~/.local/share/harness-kit/trigger/corpus.jsonl`, results go to
+`~/.local/share/harness-kit/trigger/runs/`, and result files name cases by id,
+never by prompt text. It calls real models, so it runs by hand before a
+release; CI does not run it. `super-outer trigger-test validate-corpus` checks
+a corpus without running it.
 
 ## Verification
 
@@ -546,8 +671,10 @@ artifact limitation is never hidden behind the word “proved.”
 See [architecture](architecture.md), [installation and recovery](installation.md),
 and [proof boundaries](evidence-boundaries.md).
 
-The v4 design and its amendments (warn-first, flow-first and single owner)
-are internal plans. Their rules are in the skill text and the tests.
+Implementation follows the committed [v4 plan](plans/super-outer-v4.0.0.md),
+its [warn-first amendment](plans/super-outer-v4.0.1-warn-first.md), and the
+[flow-first amendment](plans/super-outer-v4.0.2-flow-first.md), followed by
+the [single-owner amendment](plans/super-outer-v4.0.3-enforcement-owner.md).
 OUTER 2.1 and v3 remain recoverable after complete cross-host verification, but
 only the installed Super-outer release remains active.
 
@@ -555,6 +682,30 @@ only the installed Super-outer release remains active.
 
 These pages live in the repository and do not ship with the installed plugin.
 
-Start with the [C5 views](architecture/index.md), the [operating constraints](architecture/decisions/0002-operating-constraints.md) and the [C5 convention](architecture/CONVENTION.md). Read the constraints before you change ownership, retries, authentication or service boundaries.
+Start with the [C4 views](architecture/index.md), [operating constraints](architecture/decisions/0002-operating-constraints.md), and [C5 convention](architecture/CONVENTION.md). Read the constraints before changing ownership, retries, authentication, or service boundaries.
 
-Update a view in the same change that makes it untrue. Render the SVG to PNG and look at it before you commit.
+```mermaid
+flowchart TB
+  goal["Human goal and constraints"] --> coding["Coding agent changes source"]
+  coding --> handoff["Record intent, decisions and actual checks"]
+  coding --> main["Merge to main"]
+  handoff --> prepare["Actions captures source evidence"]
+  main --> prepare
+  prepare --> agent["Codex documentation agent reads the diff"]
+  agent --> c4["Update C4 and Mermaid diagrams"]
+  agent --> c5["Reconcile C5 and recorded constraints"]
+  c4 --> check["Validate docs and diagrams in a fresh checkout"]
+  c5 --> check
+  check --> candidate["Check committed source and package candidate"]
+  candidate --> draft["Draft documentation PR"]
+  draft --> human["Human review and merge"]
+```
+
+The [push workflow](architecture/automation.md) launches a Codex agent
+to update C4 views, Mermaid diagrams and C5 after relevant main changes, then
+opens a validated draft PR that mentions the maintainers listed in
+`scripts/c5-documentation/config.json`.
+Activation requires the GitHub Actions secret CODEX_DOCS_API_KEY and PR
+permission. No application keys are needed. Human review remains pending.
+
+See the [isolated documentation check commands](architecture/automation.md#local-checks).

@@ -1149,6 +1149,29 @@
       "notes": "Explains why a group says one thing and does another, and turns the likely cause into a design choice."
     },
     {
+      "id": "shva.disarm-resistance",
+      "skill": "disarm-resistance",
+      "action": "stay",
+      "source": {
+        "plugin": "shva",
+        "path": "shva/skills/disarm-resistance",
+        "skill_md": "shva/skills/disarm-resistance/SKILL.md"
+      },
+      "target": {
+        "plugin": "shva",
+        "name": "disarm-resistance",
+        "path_in_target_repo": "shva/skills/disarm-resistance",
+        "route_only": false
+      },
+      "not_for": "For a rival or a reply to write, use shva's handle-office-politics; for why a group says one thing and does another, use shva's find-the-say-do-gap.",
+      "uninstall_names": [
+        "disarm-resistance"
+      ],
+      "shared_refs": [],
+      "settled_by": "Added to shva after the handover, in Shivak11/shva-marketplace PR #21 (15 December 2026); it stays in shva beside handle-office-politics.",
+      "notes": "Finds what people are protecting and who pays for it, then plans a fair move past the resistance or says not to."
+    },
+    {
       "id": "shva.choose-a-book",
       "skill": "choose-a-book",
       "action": "stay",

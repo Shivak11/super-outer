@@ -17,8 +17,10 @@ const addedFromFiveSeven = ["design-prototyper", "experience-reviewer", "dimensi
 // it follows the same rule.
 const rewrittenFromFiveTen = ["benchmark-researcher"];
 // Every role starts at contract 1.0.0. A role listed here changed its contract.
-// The experience reviewer gained the finished-product walk in 6.6.0.
-const contractVersions = { "benchmark-researcher": "1.2.0", "experience-reviewer": "1.1.0" };
+// The experience reviewer gained the finished-product walk in 6.6.0. In 7.2.0
+// the design prototyper began drawing only from the package's research.md, and
+// the experience reviewer gained the familiarity and sources checks.
+const contractVersions = { "benchmark-researcher": "1.2.0", "design-prototyper": "1.1.0", "experience-reviewer": "1.2.0" };
 const contractVersion = (role) => contractVersions[role] ?? "1.0.0";
 
 const read = (relative) => readFile(path.join(root, relative), "utf8");
@@ -86,7 +88,7 @@ for (const role of roles) {
     assert.match(claude.instructions, /interview the\s+user/i);
     assert.match(claude.instructions, /## Output contract/);
     if ([...addedFromFiveSeven, ...rewrittenFromFiveTen].includes(role)) {
-      assert.equal(/[—–]/.test(claude.instructions), false, `${role} uses a dash character`);
+      assert.equal(/[\u2014\u2013]/.test(claude.instructions), false, `${role} uses a dash character`);
     }
   });
 }
@@ -132,4 +134,7 @@ test("role-specific gates remain distinct", async () => {
   assert.match(experience, /builders?'? notes/i);
   assert.match(prototyper, /provenance/i);
   assert.match(prototyper, /simulated/i);
+  assert.match(prototyper, /Draw\s+only from the sources it lists/);
+  assert.match(experience, /without being taught/);
+  assert.match(experience, /a source the research ruled out/);
 });

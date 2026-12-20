@@ -27,7 +27,7 @@ export function renderManagedGuidance(version = SUPER_OUTER_VERSION) {
     "",
     `## Super-outer — installed guidance (v${version})`,
     "",
-    // From 5.19 the block is four points; 6.8 adds a fifth, the doctor line. Claude Code and Codex load it into
+    // From 5.19 the block is four points; 6.8 adds a fifth, the doctor line; 7.2 adds two. Claude Code and Codex load it into
     // every session of every project, and the skill already holds the
     // procedure, so the block says only when to use the skill and the rules
     // that must hold even before the skill loads, including the two the OUTER
@@ -51,6 +51,18 @@ export function renderManagedGuidance(version = SUPER_OUTER_VERSION) {
     "- For material work, if no Super-outer route line came with the request, run",
     "  `~/.super-outer/bin/super-outer doctor` once and tell the owner its one-line",
     "  result.",
+    // From 7.2, two rules for every plugin, not only Super-outer, decided by the
+    // owner on 19 December 2026: more research rather than less, and a
+    // recommendation the owner can see the reason for and switch to after
+    // answering. The shva-status strip writes the `Blind Pick:` line in Claude
+    // Code; the rest of the rule covers Codex and sessions without the strip.
+    "- In any plugin, when unsure whether a research stage applies, run it, and",
+    "  name the sources used.",
+    "- After a question with a recommended option, follow any `Blind Pick:` line in",
+    "  the answer. Without one, if the owner chose another option or typed their",
+    "  own, give your pick and its reason in one line and ask once: keep or switch.",
+    "  Ask before drawing or building on it. Record the final answer and whether",
+    "  the owner switched.",
     "",
     END_MARKER,
   ].join("\n");

@@ -55,7 +55,8 @@ test("walk: both agent copies name the journey map rows and the three states", (
   const claude = claudeBody();
   assert.equal(codexBody(), claude, "the Codex copy carries the same instructions");
   for (const [host, body] of [["Claude Code", claude], ["Codex", codexBody()]]) {
-    assert.match(body, /Role contract version: `1\.1\.0`/, host);
+    // 1.1.0 added the walk; 1.2.0 (7.2) added the familiarity and sources checks.
+    assert.match(body, /Role contract version: `1\.2\.0`/, host);
     assert.match(body, /journey map/, host);
     assert.match(body, /finished-product walk/, host);
     assert.match(body, /each table's header row starts `\| Phase for`/, host);
