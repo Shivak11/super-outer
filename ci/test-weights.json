@@ -163,7 +163,6 @@
     "tests/sequencing.test.mjs": 0.2,
     "tests/session-start.test.mjs": 0.7,
     "tests/shipped-skills.test.mjs": 0.4,
-    "tests/shva-status-engine-rules.test.mjs": 0.2,
     "tests/skill-picker.test.mjs": 0.2,
     "tests/stack-facts.test.mjs": 0.2,
     "tests/suggestions.test.mjs": 0.2,
