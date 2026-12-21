@@ -13,7 +13,7 @@ const questions = {
   surface_made: { type: "noul", instructions: "The request asks for a screen to be created.", criteria: { true: "yes", false: "no" } },
 };
 const cannedAnswers = { surface_made: { type: "noul", noul: 0.97 } };
-const cannedBody = { model: "jev-1.13.0", answers: cannedAnswers, usage: { input_tokens: 712, output_tokens: 0 } };
+const cannedBody = { model: "typesafe/jev-1.16-20261216", answers: cannedAnswers, usage: { input_tokens: 712, output_tokens: 0 } };
 
 test("one POST carries the bearer key, the model name, the state and the questions, and the answers come back", async () => {
   const server = await startServer((_, response) => json(response, 200, cannedBody));
@@ -25,10 +25,10 @@ test("one POST carries the bearer key, the model name, the state and the questio
     assert.equal(sent.path, "/v1/systemone");
     assert.equal(sent.headers.authorization, `Bearer ${KEY}`);
     assert.equal(sent.headers["content-type"], "application/json");
-    assert.deepEqual(sent.body, { state: "lets plan first", model: "typesafe/jev-1.13", questions });
+    assert.deepEqual(sent.body, { state: "lets plan first", model: "typesafe/jev-1.16", questions });
     assert.equal(result.ok, true);
     assert.deepEqual(result.answers, cannedAnswers);
-    assert.equal(result.model, "jev-1.13.0");
+    assert.equal(result.model, "typesafe/jev-1.16-20261216");
     assert.equal(result.inputTokens, 712);
     assert.equal(typeof result.latencyMs, "number");
   } finally {
@@ -36,9 +36,9 @@ test("one POST carries the bearer key, the model name, the state and the questio
   }
 });
 
-test("the endpoint, the model and the time limit are OpenRouter's System One address, typesafe/jev-1.13 and 2.5 seconds", () => {
+test("the endpoint, the model and the time limit are OpenRouter's System One address, typesafe/jev-1.16 and 2.5 seconds", () => {
   assert.equal(client.ENDPOINT, "https://openrouter.ai/api/v1/systemone");
-  assert.equal(client.MODEL, "typesafe/jev-1.13");
+  assert.equal(client.MODEL, "typesafe/jev-1.16");
   assert.equal(client.TIMEOUT_MS, 2500);
 });
 

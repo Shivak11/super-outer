@@ -42,7 +42,7 @@ const parseOne = (stdout) => {
 };
 
 const answers = (readings) => Object.fromEntries(Object.entries(readings).map(([option, p]) => [askKey(option), { type: "noul", noul: p }]));
-const answering = (readings) => (_request, response) => json(response, 200, { model: "typesafe/jev-1.13-20260917", answers: answers(readings) });
+const answering = (readings) => (_request, response) => json(response, 200, { model: "typesafe/jev-1.16-20261216", answers: answers(readings) });
 
 const onEnv = (t, server, extra = {}) => isolatedEnv({
   SUPER_OUTER_OPENROUTER_KEY: FAKE_KEY,
@@ -117,6 +117,7 @@ test("a confident single answer from Jev is returned and recorded", async (t) =>
   assert.equal(result.code, 0);
   assert.deepEqual(parseOne(result.stdout), { answer: "essay", source: "jev", confident: true });
   assert.equal(server.requests.length, 1);
+  assert.equal(server.requests[0].body.model, "typesafe/jev-1.16");
   assert.equal(server.requests[0].body.state, text);
   assert.deepEqual(Object.keys(server.requests[0].body.questions), OPTIONS.map(askKey));
 

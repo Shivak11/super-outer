@@ -1,6 +1,6 @@
 # Jev in the route
 
-Jev is TypeSafe's decision model, `typesafe/jev-1.13`, reached through
+Super-outer uses TypeSafe's `typesafe/jev-1.16` by default through
 OpenRouter. It answers typed questions about a text with a probability for each
 answer and writes nothing. From 5.8.0, when a person has switched it on,
 Super-outer's prompt hook asks Jev about each typed request, and Jev's reading

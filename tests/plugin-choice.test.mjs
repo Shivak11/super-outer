@@ -39,7 +39,7 @@ const session = async (t, { readings = {}, plugins = ["super-writer", "super-des
     if (fail) return json(response, 403, { error: "refused" });
     const answers = Object.fromEntries(Object.keys(request.body.questions).map((key) => [key, { type: "noul", noul: readings[key.replace("_", "-")] ?? 0.05 }]));
     if (!isPluginCall(request)) return json(response, 200, { answers: {} });
-    return json(response, 200, { model: "typesafe/jev-1.13", answers, usage: { input_tokens: 500 } });
+    return json(response, 200, { model: "typesafe/jev-1.16-20261216", answers, usage: { input_tokens: 500 } });
   });
   t.after(() => server.close());
   const root = folder(t, "so-plugin-repo-");
@@ -197,6 +197,7 @@ test("Jev reads earlier typed requests, and nothing else from the conversation",
   ]);
   await s.types("please fix this the same way in the web app");
   const [call] = s.pluginCalls();
+  assert.equal(call.body.model, "typesafe/jev-1.16");
   assert.deepEqual(call.body.state, {
     earlier_requests: ["plan the upload retry for the mobile app", "why does it still lose the recording"],
     latest_request: "please fix this the same way in the web app",

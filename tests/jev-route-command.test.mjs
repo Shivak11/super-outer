@@ -44,7 +44,7 @@ const jevServer = async (t, respond) => {
   t.after(() => server.close());
   return server;
 };
-const answering = (answers) => (_request, response) => json(response, 200, { model: "typesafe/jev-1.13-20260917", answers, usage: { input_tokens: 2600 } });
+const answering = (answers) => (_request, response) => json(response, 200, { model: "typesafe/jev-1.16-20261216", answers, usage: { input_tokens: 2600 } });
 
 const jevOn = (t, server) => isolatedEnv({
   SUPER_OUTER_OPENROUTER_KEY: FAKE_KEY,
@@ -80,6 +80,7 @@ test("the route command gives Jev's design path to a request the word lists miss
   const decision = await route(t, { description, typed: description }, jevOn(t, server));
 
   assert.equal(server.requests.length, 1);
+  assert.equal(server.requests[0].body.model, "typesafe/jev-1.16");
   assert.equal(server.requests[0].body.state, description);
   assert.equal(server.requests[0].headers.authorization, `Bearer ${FAKE_KEY}`);
   assert.ok(designPath(decision), JSON.stringify(decision));

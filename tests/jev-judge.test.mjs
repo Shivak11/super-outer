@@ -127,7 +127,7 @@ test("an ordinary request is sent once, with the key, the model, the typed words
   assert.equal(server.requests.length, 1);
   const [sent] = server.requests;
   assert.equal(sent.headers.authorization, `Bearer ${KEY}`);
-  assert.equal(sent.body.model, "typesafe/jev-1.13");
+  assert.equal(sent.body.model, "typesafe/jev-1.16");
   assert.equal(sent.body.state, ORDINARY);
   assert.equal(Object.keys(sent.body.questions).length, 24);
   assert.deepEqual([result.status, result.reason, result.settingsState, result.model], ["used", null, "on", "typesafe/jev-1.13-20260917"]);

@@ -73,7 +73,7 @@ const jevServer = async (t, respond) => {
   t.after(() => server.close());
   return server;
 };
-const answering = (answers) => (_request, response) => json(response, 200, { model: "typesafe/jev-1.13-20260917", answers, usage: { input_tokens: 2600 } });
+const answering = (answers) => (_request, response) => json(response, 200, { model: "typesafe/jev-1.16-20261216", answers, usage: { input_tokens: 2600 } });
 
 const jevEnv = (t, server, extra = {}) => {
   const state = temporary(t, "so-jev-hook-state-");
@@ -112,7 +112,7 @@ test("Jev's reading gives the design path to a request the word lists miss", asy
   assert.equal(server.requests.length, 1);
   const [sent] = server.requests;
   assert.equal(sent.body.state, text);
-  assert.equal(sent.body.model, "typesafe/jev-1.13");
+  assert.equal(sent.body.model, "typesafe/jev-1.16");
   assert.equal(sent.headers.authorization, `Bearer ${FAKE_KEY}`);
 });
 

@@ -11,7 +11,7 @@
  */
 
 export const ENDPOINT = "https://openrouter.ai/api/v1/systemone";
-export const MODEL = "typesafe/jev-1.13";
+export const MODEL = "typesafe/jev-1.16";
 export const TIMEOUT_MS = 2500;
 
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
@@ -41,7 +41,7 @@ export function resolveTimeout(env = process.env) {
 }
 
 // OpenRouter names the model with its author and a release date, as in
-// typesafe/jev-1.13-20260917; an alias may start with a tilde and a variant
+// typesafe/jev-1.16-20261216; an alias may start with a tilde and a variant
 // may follow a colon. A path, a URL, punctuation alone or a long random
 // string is not a model name.
 export const MODEL_NAME = /^~?(?:[a-z0-9][a-z0-9._-]{0,40}\/)?[a-z0-9][a-z0-9._-]{0,60}(?::[a-z0-9-]{1,20})?$/i;

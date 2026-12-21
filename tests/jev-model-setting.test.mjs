@@ -20,7 +20,7 @@ const configWith = (lines) => {
 test("with no model named, the default model is used", () => {
   const settings = loadSettings({ env: {}, configDir: configWith(["SUPER_OUTER_OPENROUTER_KEY=sk-test"]) });
   assert.equal(settings.model, undefined);
-  assert.equal(MODEL, "typesafe/jev-1.13");
+  assert.equal(MODEL, "typesafe/jev-1.16");
 });
 
 test("a model named in the key file or the environment is used", () => {
