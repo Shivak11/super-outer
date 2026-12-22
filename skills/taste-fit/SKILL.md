@@ -91,3 +91,47 @@ or `{ "skill", "situation", "artifacts": [paths], "thread", "round" }` on
 stdin. The situation is a few short labels (product, audience, purpose,
 surface, stage, and others such as focus); paths and hashes only, never the
 content. The kit refuses a label that holds draft text.
+
+Record the artifact every time. A verdict whose showing has no artifact path
+can teach a rule, but it can never be replayed to grade the plugin's reviewer
+([review grade](../super-outer/references/review-grade.md#keys-for-writing-and-design)).
+
+## Every machine harvests its own sessions
+
+The harvest reads the session history of the machine it runs on. A machine
+where the owner works but where the daily job never runs keeps his verdicts
+out of every store, while its showings still arrive. At each cycle, run
+`kit taste status --all` on every machine the owner uses. "Last harvest: never"
+on a machine with recorded showings means its daily job is missing: run
+`kit taste harvest --all` there once and tell the owner the job is not set up
+on that machine. Setting it up is his decision, because the same job also
+installs plugin updates there.
+
+## Past verdicts in front of new work
+
+A plugin that shows work reads its own store before it shows the next piece:
+`kit taste report --plugin <id> --json`, then the `lessons` and
+`rejection_reasons` whose situation matches the new job (same product first,
+then the same surface or form, then the same skill).
+
+Read each reason for the premise behind it, never as a literal rule. A
+correction names one instance: "make the header lighter" or "too many
+cards". The premise is what the owner was protecting, stated as one
+sentence about the person who will use or read the work: "the screen should
+look made for this product and this person, not like a default template", or
+"each screen should ask for one decision". Several reasons often share one
+premise; merge them and cite the cases each rests on. Check the premise
+against the owner's recorded principles in his wiki before using it, and
+prefer his own stated principle when one covers the case. When a premise
+cannot be stated without guessing, keep the reason as a note for its own
+product only. Never carry the literal fix into another situation: a heavier header
+may be right for the next product.
+
+Then apply each premise to the new job's own decisions (layout, palette, the
+opening of a piece, the order of a flow) and name, in the plan or card the
+owner already reads, at most three premises with the concrete choice each one
+changed in this job. Hand the same premises to the reviewer, who reports for
+each whether the new work honours it, naming the screen or passage; avoiding
+the old literal fault does not count as honouring it. This adds no question
+for the owner and changes no rule: rules still change only through the cycle
+above.

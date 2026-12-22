@@ -14,7 +14,7 @@
 | Field | Meaning | Default |
 |---|---|---|
 | `to` | `codex` or `claude` | the other agent |
-| `purpose` | `diagnose` (an independent root cause), `review` (a fresh check of a finished change), `alternatives` (genuinely different designs, with mockups if useful) | required |
+| `purpose` | `diagnose` (an independent root cause), `review` (a fresh check of a finished change), `alternatives` (genuinely different designs, with mockups if useful), `plan` (a plan the question asks for, such as the user cabinet's test plan; no review and no code changes) | required |
 | `question` | what the other agent should find out, in plain words | required |
 | `acceptance` | list of what must be true when it is right | none |
 | `files` | where to start reading | none |

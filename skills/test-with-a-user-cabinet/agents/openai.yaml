@@ -1,6 +1,6 @@
 interface:
   display_name: "Test with a user cabinet"
-  short_description: "Have a cabinet of realistic users try your app, then fix and re-run"
+  short_description: "Find the people a product is for, hear their first contact, and have them test your app"
   default_prompt: "Use $test-with-a-user-cabinet to have a cabinet of realistic users try this app on a safe copy and report what confused them."
 policy:
   allow_implicit_invocation: true

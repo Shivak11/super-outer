@@ -11,7 +11,7 @@ const staged = (home, host) => {
   const root = path.join(home, "staged", host);
   for (const manifest of [".claude-plugin", ".codex-plugin"]) {
     fs.mkdirSync(path.join(root, manifest), { recursive: true });
-    fs.writeFileSync(path.join(root, manifest, "plugin.json"), `${JSON.stringify({ name: "super-outer", version: "7.2.0" })}\n`);
+    fs.writeFileSync(path.join(root, manifest, "plugin.json"), `${JSON.stringify({ name: "super-outer", version: "7.4.0" })}\n`);
   }
   fs.mkdirSync(path.join(root, "hooks"), { recursive: true }); fs.writeFileSync(path.join(root, "hooks/hooks.json"), "{}\n");
   fs.mkdirSync(path.join(root, ".codex/agents"), { recursive: true });
@@ -46,7 +46,7 @@ const listOutput = (home, executable, args) => {
   const source = executable.includes("claude")
     ? path.join(home, ".super-outer/host-marketplaces/claude/plugins/super-outer")
     : path.join(home, "plugins/super-outer");
-  return `${JSON.stringify([{ name: "super-outer", version: "7.2.0", enabled: true, source }])}\n`;
+  return `${JSON.stringify([{ name: "super-outer", version: "7.4.0", enabled: true, source }])}\n`;
 };
 
 test("production adapter records official command evidence and requires both discovery and host hook probes", () => {
@@ -227,9 +227,9 @@ test("a hook start record without a nonce-bound completion cannot prove runtime 
 
 test("discovery rejects disabled, stale-version, and source-mismatched plugin listings", () => {
   const variants = [
-    { name: "super-outer", version: "7.2.0", enabled: false },
+    { name: "super-outer", version: "7.4.0", enabled: false },
     { name: "super-outer", version: "3.0.0", enabled: true },
-    { name: "super-outer", version: "7.2.0", enabled: true, source: "/tmp/not-the-installed-source" },
+    { name: "super-outer", version: "7.4.0", enabled: true, source: "/tmp/not-the-installed-source" },
   ];
   for (const listed of variants) {
     const home = tempDir("super-outer-host-bad-discovery-");
@@ -246,13 +246,13 @@ test("discovery rejects disabled, stale-version, and source-mismatched plugin li
   }
 });
 
-test("plain-text host discovery recognises the current 7.2.0 version", () => {
+test("plain-text host discovery recognises the current 7.4.0 version", () => {
   const home = tempDir("super-outer-host-text-discovery-");
   const proof = createProductionHostAdapter({
     home,
     commandRunner: ({ args, env }) => {
       if (env.SUPER_OUTER_HOOK_PROBE_FILE) writeCompletedProbe(env.SUPER_OUTER_HOOK_PROBE_FILE, env);
-      return { status: 0, stdout: args.includes("list") ? "super-outer 7.2.0 enabled\n" : (env.SUPER_OUTER_ROUTE_RECEIPT ?? "ok\n"), stderr: "" };
+      return { status: 0, stdout: args.includes("list") ? "super-outer 7.4.0 enabled\n" : (env.SUPER_OUTER_ROUTE_RECEIPT ?? "ok\n"), stderr: "" };
     },
   }).activate(activation(home, "activation-text-discovery"));
   assert.equal(proof.status, "PASS");

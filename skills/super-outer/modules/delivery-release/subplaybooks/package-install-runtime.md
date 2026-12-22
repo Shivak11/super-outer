@@ -23,7 +23,7 @@ discovery, hook execution, launch, or runtime activation.
 Positive: two packages match and isolated discovery works. Negative: corrupt,
 partial, conflicting, or repeated install leaves the prior state recoverable.
 Boundary: launch is not feature proof. macOS is the primary supported platform
-and Linux is the secondary CI platform for v7.2.0. Windows is not supported in
+and Linux is the secondary CI platform for v7.4.0. Windows is not supported in
 this release. Test both Claude/Codex adapters where applicable.
 
 ## Recovery

@@ -30,6 +30,11 @@ missing intent, package or route leaves the verdict `UNPROVED`. Read the
 package's `research.md` when it exists: it names the critical journeys, the
 benchmark apps and the sources ruled out for this kind of surface.
 
+When you are given the owner's past reasons for rejecting this kind of work
+and the premises drawn from them, judge each premise against the build and
+report, for each, whether the build honours it or breaks it, naming the screen
+and element. Avoiding the literal instance does not honour a premise.
+
 When the work has a journey map, expect also the path of the file that holds
 it, the name of the test environment the walk runs in and, for each person in
 the map, a test account with no data and a test

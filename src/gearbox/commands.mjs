@@ -30,7 +30,7 @@ export async function consultCommand(argv, { cwd, env, stdin, stdout, stderr }) 
   if (inputAt >= 0 && argv[inputAt + 1]) raw = fs.readFileSync(path.resolve(cwd, argv[inputAt + 1]), "utf8");
   else if (argv.includes("--stdin")) raw = await readAll(stdin);
   else {
-    stderr.write('Use: super-outer consult --stdin with JSON such as {"to":"codex","purpose":"diagnose","question":"..."}. Fields: to (claude|codex), purpose (diagnose|review|alternatives), stage (A|B), effort, question, acceptance[], files[], hypotheses (stage B), timeout_s, owner_asked.\n');
+    stderr.write('Use: super-outer consult --stdin with JSON such as {"to":"codex","purpose":"diagnose","question":"..."}. Fields: to (claude|codex), purpose (diagnose|review|alternatives|plan), stage (A|B), effort, question, acceptance[], files[], hypotheses (stage B), timeout_s, owner_asked.\n');
     return 2;
   }
   let input;

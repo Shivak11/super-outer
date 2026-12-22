@@ -66,7 +66,7 @@ test("new work without a brief is pointed at the story walk and the brief interv
     assert.match(context, /story-walk\.md/, prompt);
     assert.match(context, /outside this task's question allowance/, prompt);
     // 6.6: the journey map sits between the brief interview and the story walk.
-    assert.match(context, /Super-outer runs the brief interview, writes the journey map with the owner phase by phase, walks one customer's story through the simplest design and looks up how this kind of system is built \([^)]+product-brief\.md, [^)]+journey-map\.md and [^)]+story-walk\.md\)\./, prompt);
+    assert.match(context, /Super-outer first builds the people record, then runs the brief interview, writes the journey map with the owner phase by phase, walks one customer's story through the simplest design and looks up how this kind of system is built \([^)]+product-brief\.md, [^)]+journey-map\.md and [^)]+story-walk\.md\)\./, prompt);
     // Waiting branch: the owner sees the plan first, defaults or not.
     assert.match(context, /The owner sees that plan, and nothing is built until the owner replies, including when the owner asked for defaults\./, prompt);
     assert.doesNotMatch(context, /The owner authorised this build/, prompt);
@@ -82,7 +82,7 @@ test("new work without a brief that the owner authorised is told to prepare the 
   ]) {
     const context = contextFor(repo(), `${prompt}.${DELEGATES}`);
     // Granted branch: the same brief, journey map and walk, then the build.
-    assert.match(context, /The owner authorised this build within the limits in this request\. Prepare the brief, journey map and customer story walk \([^)]+product-brief\.md, [^)]+journey-map\.md, [^)]+story-walk\.md\)\. If the request leaves open who will use it, or in which app or on which device, and the build depends on that, ask that one question first\. Otherwise show the plan and assumptions, then build the authorised parts this turn\./, prompt);
+    assert.match(context, /The owner authorised this build within the limits in this request\. Build the people record, then prepare the brief, journey map and customer story walk \([^)]+product-brief\.md, [^)]+journey-map\.md, [^)]+story-walk\.md\)\. If the request leaves open who will use it, or in which app or on which device, and the build depends on that, ask that one question first\. Otherwise show the plan and assumptions, then build the authorised parts this turn\./, prompt);
     assert.match(context, /The brief interview sits outside the question allowance\./, prompt);
     assert.doesNotMatch(context, /No product brief/, prompt);
     assert.doesNotMatch(context, WAITS, prompt);
@@ -186,4 +186,42 @@ test("with a brief, a new kind of system the owner authorised reuses the brief a
   // A small feature in a product that has a brief still gets no walk line.
   // From 7.0 it gets the short walk, never the full one with the journey map.
   assert.doesNotMatch(contextFor(root, `Add a filter to the orders page.${DELEGATES}`), /journey-map\.md|walk the changed customer story/);
+});
+
+// 7.3 review: the hook names the people record only for a new product, a new
+// kind of system or an overhaul of what people see. A replacement or a rewrite
+// behind the screens still waits for the brief or the walk, without it.
+const WITH_BRIEF = () => repo({ brief: header("kind: tutoring web app\ndaily_users: 3000") });
+const GO_AHEAD = " You may choose the libraries you need. Go ahead and build it.";
+const HOLDS = { waiting: /No product brief yet, and this request reads as new work|A product brief exists/, granted: /The owner authorised this build within|reuse its answers/ };
+
+test("a replacement or a rewrite behind the screens never names the people record", () => {
+  for (const prompt of [
+    "Replace our Postgres database with Cloudflare D1",
+    "Replace the payment provider with Razorpay",
+    "Rewrite the sync engine",
+  ]) {
+    for (const root of [repo(), WITH_BRIEF()]) {
+      for (const [kind, tail] of [["waiting", ""], ["granted", GO_AHEAD]]) {
+        const context = contextFor(root, `${prompt}.${tail}`);
+        assert.match(context, HOLDS[kind], `${prompt} (${kind}) still gets its brief or walk line`);
+        assert.doesNotMatch(context, /people record/, `${prompt} (${kind})`);
+      }
+    }
+  }
+});
+
+test("with a brief, an overhaul of what people see or a new product names the people record", () => {
+  for (const prompt of [
+    "Overhaul the whole dashboard experience for teachers",
+    "Build a new booking app for my salon",
+  ]) {
+    for (const [kind, tail] of [["waiting", ""], ["granted", GO_AHEAD]]) {
+      const context = contextFor(WITH_BRIEF(), `${prompt}.${tail}`);
+      assert.match(context, kind === "waiting" ? /A product brief exists/ : /reuse its answers/, `${prompt} (${kind})`);
+      assert.match(context, /people record, or reuses? it when it is under 90 days old/, `${prompt} (${kind})`);
+    }
+    // Without a brief, the brief line names it as before.
+    assert.match(contextFor(repo(), `${prompt}.`), /Super-outer first builds the people record, then runs the brief interview/, prompt);
+  }
 });

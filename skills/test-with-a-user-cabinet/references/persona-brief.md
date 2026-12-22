@@ -21,6 +21,40 @@ Afterwards, answer as [name]: what confused you, what you wanted and could not d
 Return only notes in the format below.
 ```
 
+When the person comes from a card in the people record, add one line after the first two: `Today you use [the tools on the card], and you call the problem [their words for it].` Never add their first-contact expectations; the report checks those afterwards.
+
+## The brief for a first-contact narration
+
+First contact runs before anything is designed, so this person opens nothing. The brief has two parts, so the person says which app the product reminds them of before they are shown the tools on their card. Fill every bracket from their card in `.engineering/super-outer/people/people.md`. Describe the product by the kind of thing it is and what it is for, never with the brief's feature list.
+
+Part one is the agent's whole task when it starts:
+
+```text
+You are [first name], [the card's situation in one sentence, without naming the tools on the card].
+You are trying to [what they are trying to get done].
+
+You have just come across [the kind of thing it is and what it is for, without the brief's feature list] through [the channel on the card, such as a link in a class group, a search result or a friend's message]. You have not opened it yet. You know only what that message or page would tell you.
+
+Say, as [first name] and in your own words, what you expect to see in the first few seconds after you open it, and which app it reminds you of. Answer in two or three sentences.
+```
+
+For a new tab or surface inside an existing product, the channel is "you already use [the product], and you meet this inside it".
+
+Part two follows once the person has answered:
+
+```text
+Today you use [the tools on the card], and you call the problem [their words for it]. Tools you tried annoyed you because [what annoyed them].
+
+Say, as [first name] and in your own words:
+1. The one thing you would try first.
+2. What would make you close it in the first minute.
+3. What would bring you back tomorrow.
+
+Answer each in two or three sentences. Name real apps you already use. Do not design the product or suggest features beyond what [first name] would say.
+```
+
+Send part two as a follow-up message to the same agent once it has answered part one. Where the host cannot send a message to a running agent, start a fresh agent with part one, the first answer and part two together. The four answers go into `first-contact.md` under the card's name, grouped by question with the other people's answers.
+
 ## The note format
 
 Notes are read by Claude, never by the owner, so they are terse. Drop filler words, articles and hedging. Keep exact on-screen text in quotation marks, numbers, times, URLs, file names and error messages unchanged. Never drop a "not", "no" or "never". Write a full sentence when shortening would make a line ambiguous. These are the rules of Super-outer's [internal register](../../super-outer/references/internal-register.md).

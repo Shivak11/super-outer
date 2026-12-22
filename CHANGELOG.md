@@ -1,5 +1,21 @@
 # Changelog
 
+## 7.4.0 - 2026-12-20
+
+Reviewers can now be graded against the owner's own verdicts on writing and design, and past corrections reach new work as premises.
+
+- **Grading writing and design reviewers.** An answer key can now name the draft or screens the owner judged instead of a commit. `review grade` scores super-writer's reviewer (`writer-review`), super-design's sweep (`design-sweep`) and shva's reviewers (`learner-review`) the same way it scores code checks, with approvals as controls for over-flagging.
+- **Premises, not literal rules.** Before a plan, screens, a journey map or a person card goes to the owner, Super-outer reads his past reasons for that kind of work for the premise behind each one, applies the premise to the new job's own decisions, and hands the same premises to the reviewers. A correction becomes a lesson about what the owner was protecting, checked across every screen, phase, card or section, and never a literal rule carried into another product.
+- **Every machine harvests.** taste-fit now says to check each machine the owner works on: a machine where the daily job never runs keeps his verdicts out of every store.
+
+## 7.3.0 - 2026-12-19
+
+One set of people, built from real voices, now serves product discovery, first contact, design and testing.
+
+- **The people record.** A new reference, `people.md`, builds four to seven composite person cards for a product from the owner's own data and from public voices found with Parallel and pulled with ScrapeCreators, each card with the number of voices and platforms behind it. The record lives in `.engineering/super-outer/people/` with discovery (ranked problems, launch channels), first contact, gaps and a private evidence ledger kept outside any public repository. It runs by default for a new product, overhaul or new main surface, with the spend reported in one line.
+- **The cabinet's new modes.** "Gather" builds the record and "first contact" has each person arrive through their real channel and say what they expect, what they try first and what would make them leave. Testing uses the same cards and checks each tester against what that person expected.
+- **Wired through.** The brief, journey map, design research and intake card draw on the record, and the new-work notices name it first.
+
 ## 7.2.0 - 2026-12-19
 
 Design work now starts from research and shows its reasons, and the route always asks Jev.

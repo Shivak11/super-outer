@@ -2691,14 +2691,23 @@ const BRIEF_OFFER_LINE = `No product brief yet. For a plain new feature, Super-o
 // about an MCP app the owner had authorised in three of four runs. The hook
 // chooses the wording; the assistant decides what falls inside the grant. A
 // grant never accepts a rendered design and never approves a protected action.
-const BRIEF_LINE = `No product brief yet, and this request reads as new work. For new work, Super-outer runs the brief interview, writes the journey map with the owner phase by phase, walks one customer's story through the simplest design and looks up how this kind of system is built (${ref("product-brief.md")}, ${ref("journey-map.md")} and ${ref("story-walk.md")}). The owner sees that plan, and nothing is built until the owner replies, including when the owner asked for defaults. First of all, if the request does not say in which app or on which device people will use this, ask that one question in plain words and wait for the answer, even when the owner said to go ahead: a build for the wrong app is wasted. The interview sits outside this task's question allowance.`;
+const BRIEF_LINE = `No product brief yet, and this request reads as new work. For new work, Super-outer first builds the people record, then runs the brief interview, writes the journey map with the owner phase by phase, walks one customer's story through the simplest design and looks up how this kind of system is built (${ref("product-brief.md")}, ${ref("journey-map.md")} and ${ref("story-walk.md")}). The owner sees that plan, and nothing is built until the owner replies, including when the owner asked for defaults. First of all, if the request does not say in which app or on which device people will use this, ask that one question and wait for the answer, even when the owner said to go ahead. The interview sits outside this task's question allowance.`;
 // With a brief in place, the story walk is for work that changes the shape of
 // the system: a new kind of system, a new product, an overhaul, or work Jev
 // reads as new. A plain new feature such as a filter needs only the
 // assumption check.
 const WALK_LINE = `A product brief exists at .engineering/super-outer/product-brief.md. It is read before any question, and its answers are not asked again. This work changes the shape of the system, so Super-outer writes the journey map with the owner, or changes the rows this work touches when a map is recorded (${ref("journey-map.md")}), walks one customer's story through the simplest design and looks up how this kind of system is built (${ref("story-walk.md")}), asks only what the brief does not answer, and shows the owner the plan. Nothing is built until the owner replies.`;
-const GRANTED_BRIEF_LINE = `The owner authorised this build within the limits in this request. Prepare the brief, journey map and customer story walk (${ref("product-brief.md")}, ${ref("journey-map.md")}, ${ref("story-walk.md")}). If the request leaves open who will use it, or in which app or on which device, and the build depends on that, ask that one question first. Otherwise show the plan and assumptions, then build the authorised parts this turn. Ask only about an uncovered owner decision and pause only the work that depends on it. The brief interview sits outside the question allowance.`;
+const GRANTED_BRIEF_LINE = `The owner authorised this build within the limits in this request. Build the people record, then prepare the brief, journey map and customer story walk (${ref("product-brief.md")}, ${ref("journey-map.md")}, ${ref("story-walk.md")}). If the request leaves open who will use it, or in which app or on which device, and the build depends on that, ask that one question first. Otherwise show the plan and assumptions, then build the authorised parts this turn. Ask only about an uncovered owner decision and pause only the work that depends on it. The brief interview sits outside the question allowance.`;
 const GRANTED_WALK_LINE = `Read .engineering/super-outer/product-brief.md and reuse its answers. Update the affected journey rows (${ref("journey-map.md")}) and walk the changed customer story (${ref("story-walk.md")}). Show the revised plan and proceed this turn within the owner's stated limits. Pause dependent work for any new owner decision.`;
+// From 7.3 the people record is named only for a new product, a new kind of
+// system or an overhaul of what people see. A replacement or other reshaping
+// (a new database, a new payment provider, a rewrite behind the screens) gets
+// the same hold without it. With a brief in place, only a new product or an
+// overhaul names it.
+const RESHAPE_BRIEF_LINE = `No product brief yet, and this request reads as new work. For new work, Super-outer runs the brief interview, writes the journey map with the owner phase by phase, walks one customer's story through the simplest design and looks up how this kind of system is built (${ref("product-brief.md")}, ${ref("journey-map.md")} and ${ref("story-walk.md")}). The owner sees that plan, and nothing is built until the owner replies, including when the owner asked for defaults. First of all, if the request does not say in which app or on which device people will use this, ask that one question and wait for the answer, even when the owner said to go ahead. The interview sits outside this task's question allowance.`;
+const GRANTED_RESHAPE_BRIEF_LINE = `The owner authorised this build within the limits in this request. Prepare the brief, journey map and customer story walk (${ref("product-brief.md")}, ${ref("journey-map.md")}, ${ref("story-walk.md")}). If the request leaves open who will use it, or in which app or on which device, and the build depends on that, ask that one question first. Otherwise show the plan and assumptions, then build the authorised parts this turn. Ask only about an uncovered owner decision and pause only the work that depends on it. The brief interview sits outside the question allowance.`;
+const PEOPLE_WALK_LINE = `A product brief exists at .engineering/super-outer/product-brief.md. It is read before any question, and its answers are not asked again. This work changes the shape of the system, so Super-outer first builds the people record, or reuses it when it is under 90 days old, then writes the journey map with the owner, or changes the rows this work touches when a map is recorded (${ref("journey-map.md")}), walks one customer's story through the simplest design and looks up how this kind of system is built (${ref("story-walk.md")}), asks only what the brief does not answer, and shows the owner the plan. Nothing is built until the owner replies.`;
+const GRANTED_PEOPLE_WALK_LINE = `Read .engineering/super-outer/product-brief.md and reuse its answers. Build the people record, or reuse it when it is under 90 days old. Update the affected journey rows (${ref("journey-map.md")}) and walk the changed customer story (${ref("story-walk.md")}). Show the revised plan and proceed this turn within the owner's stated limits. Pause dependent work for any new owner decision.`;
 const WALK_SHAPES = new Set(["major_overhaul", "replacement", "coordinated_cross_system_change"]);
 const HEAVY_USE_DAILY_USERS = 10000;
 const HOT_PATH_MODULES = new Set(["product-ui-ux-motion", "frontend-client", "backend-api", "data-migrations"]);
@@ -2782,6 +2791,23 @@ const reshapesSystem = (wordRoute, description, jevNewWork) =>
     || jevNewWork
   );
 
+// Which reshaping work builds the people record (7.3): a new product, a new
+// kind of system, or an overhaul of what people see. A rewrite behind the
+// screens is read as an overhaul by its words, so the overhaul counts only
+// when it reaches the product's screens.
+const PEOPLE_HOLD = "people-hold";
+const overhaulPeopleSee = (wordRoute) => wordRoute.change_shape?.shape === "major_overhaul"
+  && (wordRoute.selected_modules.includes("product-ui-ux-motion") || (wordRoute.change_shape?.reasons ?? []).includes("visible_surface"));
+const newProductOrOverhaul = (wordRoute, description, jevNewWork) =>
+  namesNewProduct(description) || jevNewWork
+  || wordRoute.archetypes.some((archetype) => archetype.id === "new-product-setup")
+  || wordRoute.review_tier?.kind === "new_product" || overhaulPeopleSee(wordRoute);
+const buildsPeople = (wordRoute, description, jevNewWork, { briefExists }) =>
+  wordRoute.change_shape?.shape !== "replacement" && (
+    newProductOrOverhaul(wordRoute, description, jevNewWork)
+    || (!briefExists && (namesNewKindOfSystem(description) || wordRoute.review_tier?.kind === "new_system"))
+  );
+
 // From 7.0 (owner decision 11) new behaviour gets a short walk, said in the
 // tier line: the one journey the change touches, including coming back later,
 // walked before the build and shown with the plan. It never holds the build.
@@ -2812,16 +2838,22 @@ const grantedBriefLine = (wordRoute, description, jevNewWork, work, briefExists)
   const heldEarlier = work.kinds.includes(PLAN_HOLD)
     && wordRoute.change_shape?.shape !== "maintenance" && !readsAsFixOrTask(description);
   if (!reshapesSystem(wordRoute, description, jevNewWork) && !heldEarlier) return null;
-  return briefExists ? GRANTED_WALK_LINE : GRANTED_BRIEF_LINE;
+  // A bare go-ahead carries the people record from the turn that was held; a
+  // turn whose own words reshape the system is judged on those words alone.
+  const people = buildsPeople(wordRoute, description, jevNewWork, { briefExists })
+    || (heldEarlier && !reshapesSystem(wordRoute, description, jevNewWork) && work.kinds.includes(PEOPLE_HOLD));
+  if (briefExists) return people ? GRANTED_PEOPLE_WALK_LINE : GRANTED_WALK_LINE;
+  return people ? GRANTED_BRIEF_LINE : GRANTED_RESHAPE_BRIEF_LINE;
 };
 
 const briefLines = (route, wordRoute, description, jevNewWork, work, granted) => {
   const brief = readBriefHeader(root);
   const grantedLine = granted ? grantedBriefLine(wordRoute, description, jevNewWork, work, brief.exists) : null;
   const reshapes = !granted && reshapesSystem(wordRoute, description, jevNewWork) && !work.briefShown;
+  const people = reshapes && buildsPeople(wordRoute, description, jevNewWork, { briefExists: brief.exists });
   if (!brief.exists) {
     if (grantedLine) return { lines: [grantedLine], shown: "granted" };
-    if (reshapes) return { lines: [BRIEF_LINE], shown: "hold" };
+    if (reshapes) return { lines: [people ? BRIEF_LINE : RESHAPE_BRIEF_LINE], shown: "hold", people };
     // The offer never holds up the change, so it reads the same with a grant.
     return startsNewWork(wordRoute, description) && !work.briefShown
       ? { lines: [BRIEF_OFFER_LINE], shown: "offer" }
@@ -2829,7 +2861,7 @@ const briefLines = (route, wordRoute, description, jevNewWork, work, granted) =>
   }
   const lines = [];
   if (grantedLine) lines.push(grantedLine);
-  else if (reshapes) lines.push(WALK_LINE);
+  else if (reshapes) lines.push(people ? PEOPLE_WALK_LINE : WALK_LINE);
   const heavy = (brief.dailyUsers ?? 0) > HEAVY_USE_DAILY_USERS || brief.launchSpike;
   if (heavy && !route.selected_modules.includes("scale-performance-cost")
     && route.selected_modules.some((id) => HOT_PATH_MODULES.has(id))) {
@@ -2838,7 +2870,7 @@ const briefLines = (route, wordRoute, description, jevNewWork, work, granted) =>
       : "a launch spike";
     lines.push(`The product brief records ${stated}, so this change on the busiest path also gets the scale specialist: ${path.join(SKILL_DIR, "modules", "scale-performance-cost.md")}.`);
   }
-  return { lines, shown: grantedLine ? "granted" : reshapes ? "hold" : null };
+  return { lines, shown: grantedLine ? "granted" : reshapes ? "hold" : null, people };
 };
 
 const assumptionLines = (route, granted) =>
@@ -3334,7 +3366,7 @@ const routeContext = async () => {
     const ledger = ledgerLines();
     const briefs = briefLines(route, wordRoute, description, jevNewWork, underWay.work, granted);
     if (briefs.shown === "offer" || briefs.shown === "hold") {
-      noteWork(sessionOnlyScope(), { briefShown: true, kinds: briefs.shown === "hold" ? [PLAN_HOLD] : [] });
+      noteWork(sessionOnlyScope(), { briefShown: true, kinds: briefs.shown === "hold" ? [PLAN_HOLD, ...(briefs.people ? [PEOPLE_HOLD] : [])] : [] });
     }
     // The lines in the order they are said. Each carries its kind for the
     // budget, which leaves the text as it is unless it is too long.

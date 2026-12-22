@@ -100,3 +100,58 @@ about one project belongs in that project's
   For a secret two systems share, give the owner a one-line statement to run
   in the database's own editor. Put this in the runbook before asking for
   approval.
+
+## A design review that adds sentences
+
+- Learned: 21 December 2026, rehearsal.page. Source: the owner, 21 December
+  2026: "Never use text for what can be done better with visuals/motion/animation
+  and such." and "So much small text....yuk."
+- Trigger: a design review, usability sweep, experience review or user cabinet
+  proposes adding a sentence (a subline, a helper line, a confirmation
+  message, an explanation) to make a screen clearer.
+- What goes wrong: on rehearsal.page the reviewers' and testers' fixes for
+  unclear controls were sentences, and the site gathered 12 to 14 px lines
+  that explained icons, toggles and state changes it already showed. The owner
+  sent the small text back, and the fixes he accepted were visual: a copy
+  icon that turns into a green tick, a PIN made the moment it is chosen, a
+  wrong PIN that shakes and clears. Two lines stayed: the word Public on each
+  card, because three testers asked for it, and the AI notice on published
+  pages, which a reviewer proposed cutting and he kept: "This disclaimer is
+  ok".
+- What to do: answer the finding with the visual fix first (an icon, a state
+  change, motion, or a default done for the person), and add a sentence only
+  when nothing visual can carry it, saying in the review notes what it tells
+  the person that nothing else on the screen does. Never cut a line the owner
+  chose to keep or the law requires. When super-design is installed, its
+  product-screen rule "Visuals, icons and motion before text" holds the
+  detail.
+
+## A run's last message can be the wiki receipt
+
+- Learned: 21 December 2026, rehearsal.page (the cabinet's test plan). Source:
+  the owner's handover of 21 December 2026, item 4: a Codex run's final message
+  became the wiki receipt and overwrote its output file (`codex exec -o`).
+- Trigger: a step runs `codex exec` or `claude -p` and takes its result from
+  the run's last message: `codex exec -o <file>`
+  (`--output-last-message`), the printed reply, or the last message in
+  `--json` output.
+- What goes wrong: the owner's wiki session hook
+  (`~/.agents/hooks/wiki-session-discipline-core.mjs`, installed for Claude
+  Code and Codex outside any plugin) tells the agent to end every finished
+  reply with a "Wiki disposition:" receipt and blocks a reply that lacks one.
+  The run then either appends the receipt to its answer or writes one more
+  message, the receipt, which `-o` saves in place of the work. On 21 December
+  2026 a Codex run's output file on rehearsal.page was overwritten this way,
+  and the cabinet's test plan, written through Codex the same day, was
+  committed with the receipt appended.
+- What to do: name a result file in the prompt, have the run write its result
+  there, and read that file; treat the last message as unverified. Before
+  using the file, check it holds the work, and delete a trailing "Wiki
+  disposition:" line and the no-write sentence before it. For a
+  second opinion use `super-outer consult`, which already reads an answer
+  file. Leave the owner's hooks on: consultations keep his setup.
+- Assumption: the wiki hook blocks the end of a non-interactive run the same
+  way it blocks an interactive session.
+- Retire when: a `codex exec -o` run on the owner's machine, with the wiki
+  hook installed, writes the full answer to its output file with no receipt
+  line.

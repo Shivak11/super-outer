@@ -1,4 +1,4 @@
-export const SUPER_OUTER_VERSION = "7.2.0";
+export const SUPER_OUTER_VERSION = "7.4.0";
 export const CONTRACT_VERSION = "1.0.0";
 
 export const REPOSITORY_PROFILE_PATH =

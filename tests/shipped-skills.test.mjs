@@ -148,6 +148,33 @@ test("the breaker and the cabinet say where the installed launcher is when the b
   }
 });
 
+// 21 December 2026, rehearsal.page: the cabinet ran on named staging with seeded test accounts after a
+// test plan written by a separate model, and a design review's added sentences gave way to visual fixes.
+test("the cabinet runs on named staging with seeded accounts after a separate model's test plan, read from its file", () => {
+  const skill = read("skills/test-with-a-user-cabinet/SKILL.md");
+  assert.match(skill, /\*\*Named staging first, a local copy only when there is none\.\*\*/);
+  assert.match(skill, /made by a seed script\.\*\* [\s\S]*`\.engineering\/super-outer\/cabinet\/seed\/`/);
+  const step = skill.indexOf("## Step 1b. Get a test plan from a separate model");
+  assert.ok(step > skill.indexOf("## Step 1. Learn the thing and the goal") && step < skill.indexOf("## Step 2. Choose the cabinet and start"), "the test plan comes before the cabinet is chosen");
+  assert.match(skill, /`super-outer consult --stdin` with purpose `plan`/);
+  assert.match(skill, /first write the test plan \(Step 1b\), then run `super-outer review run --plan <file>`/, "a consulted cabinet gets the saved plan");
+  assert.match(skill, /Remove a trailing wiki receipt line/);
+  assert.match(skill, /refuses any host or database that is not the named staging or a local copy/);
+  assert.match(skill, /git-ignored `seed\/out\/`/);
+  assert.match(skill, /`Covers` column/);
+  const plan = read("skills/test-with-a-user-cabinet/references/test-plan.md");
+  for (const point of ["**Never** the agent that built the change", "**PASS.**", "**FAIL.**", "never from its last message", "delete a trailing \"Wiki disposition:\" line"]) assert.ok(plan.includes(point), `test-plan.md says: ${point}`);
+  assert.match(read("skills/test-with-a-user-cabinet/references/cabinet-design.md"), /- \*\*Account\*\*: [\s\S]*- \*\*Covers\*\*: /);
+});
+
+test("the kit's lessons hold the visual fix for added sentences and the wiki receipt that replaces a run's last message", () => {
+  const lessons = read("skills/super-outer/references/lessons.md");
+  assert.match(lessons, /## A design review that adds sentences\n\n- Learned: 21 December 2026, rehearsal\.page\. Source: the owner, 21 December\n  2026: "Never use text for what can be done better with visuals\/motion\/animation\n  and such\."/);
+  assert.match(lessons, /## A run's last message can be the wiki receipt\n\n- Learned: 21 December 2026/);
+  assert.match(lessons, /What to do: name a result file in the prompt/);
+  assert.match(read("skills/super-outer/references/design-package.md"), /answered with a visual fix first/);
+});
+
 test("no seat or persona is pinned to a small model: the model comes from the change's tier", () => {
   for (const name of ["break-the-service", "test-with-a-user-cabinet"]) {
     const text = markdownFiles(path.join(root, "skills", name)).map((file) => readFileSync(file, "utf8")).join("\n");

@@ -143,7 +143,10 @@ StyleRef layout on a surface whose host sets the look, is redrawn before the
 owner sees it. The reviewer who checks the frames before the owner sees them
 asks whether someone who used the benchmark apps could get through each
 critical journey without being taught, and whether every part comes from an
-allowed source.
+allowed source. A finding whose fix adds a sentence (a subline, a helper line,
+a confirmation message) is answered with a visual fix first: an icon, a state
+change, motion or a default done for the person. See the lesson "A design
+review that adds sentences" in [lessons.md](lessons.md).
 
 ## Recording the owner's answers
 

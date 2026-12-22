@@ -179,7 +179,7 @@ test("Codex opens a skill by reading its file, and its patches and commits are r
   const patch = { command: "*** Begin Patch\n*** Update File: app.js\n@@\n-a\n+b\n*** End Patch" };
   assert.ok(refused(await s.calls("apply_patch", patch)));
   await s.types(BUILD);
-  await s.calls("exec_command", { cmd: "sed -n 1,200p /Users/x/.codex/plugins/cache/market/super-outer/7.2.0/skills/super-outer/SKILL.md" });
+  await s.calls("exec_command", { cmd: "sed -n 1,200p /Users/x/.codex/plugins/cache/market/super-outer/7.4.0/skills/super-outer/SKILL.md" });
   assert.ok(!refused(await s.calls("apply_patch", patch)));
   assert.equal(delivers("super-outer", { tool: "shell", args: { command: ["bash", "-lc", "git commit -m x"] }, depth: "FOCUSED" }), "committing the work");
 });

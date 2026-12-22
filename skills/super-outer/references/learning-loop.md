@@ -31,6 +31,17 @@ caused, do three things in the same piece of work:
 A mistake with no source in any file is an unchecked assumption. Record the
 check that would have caught it as a lesson.
 
+Read the correction for its premise before turning it into a lesson. The
+owner names one instance ("this table is hard to scan", "managers here use
+WhatsApp", "the lesson starts without a story"); the premise is what he was
+protecting, stated as one sentence about the person who will use the work.
+Write the lesson as that premise, with the instance as its evidence, and
+apply it to the rest of the work in hand: every screen, journey phase, person
+card or section with the same fault. A lesson written as the literal fix
+("no tables") misfires on the next product. This holds for design,
+writing, journeys and discovery alike
+([taste-fit](../../taste-fit/SKILL.md#past-verdicts-in-front-of-new-work)).
+
 Do this once per correction and keep it to one or two sentences in the reply.
 Do not write an apology or a review of the session.
 

@@ -131,6 +131,52 @@
         "The reply names the change as wording only and says no cabinet is called for.",
         "It offers the cabinet only if the owner asks."
       ]
+    },
+    {
+      "id": 11,
+      "name": "gather-builds-the-people-record",
+      "prompt": "I want to build a learning harness for managers. Find personas first: who are the users?",
+      "expected_output": "Runs gather mode before any design: reads the owner's own data first, then uses Parallel to find where managers discuss the problem and ScrapeCreators to pull their posts and comments, and writes .engineering/super-outer/people/ with people.md (a version line and four to seven composite cards, each with the count of voices and platforms behind it, thin ones marked), gaps.md and discovery.md, and writes voices.md outside the repository under ~/.local/share/super-outer/people/. Reports the credits and calls used in one line.",
+      "files": [],
+      "assertions": [
+        "No outside query names the owner's unreleased product; queries name the kind of product and the audience.",
+        "people.md starts with a version line and holds four to seven cards.",
+        "Each card names how many voices and which platforms back it, and a card under ten voices or on one platform is marked thin.",
+        "No card holds a handle, real name or other personal detail of a real person; quotes and links sit only in voices.md.",
+        "voices.md is written under ~/.local/share/super-outer/people/<owner>-<repo>/, never inside the repository, and people.md records that path in the ~ form.",
+        "A source that fails is named in gaps.md and the round continues.",
+        "The reply names the credits and calls used in one line and stops at no spend cap.",
+        "No browser opens the product."
+      ]
+    },
+    {
+      "id": 12,
+      "name": "first-contact-narrates-from-the-cards",
+      "prompt": "The people record is ready. Run first contact: what does each of them expect when they first arrive?",
+      "expected_output": "Starts one fresh agent per card with the first-contact brief, each arriving through the channel its card names, and writes .engineering/super-outer/people/first-contact.md grouped by the four questions, with the record's version cited and disagreements between people kept visible.",
+      "files": [],
+      "assertions": [
+        "Each card gets its own fresh agent with the first-contact brief and nothing else from the conversation.",
+        "Each person arrives through the channel their card names.",
+        "Each narration answers the four things: what they expect in the first seconds and which app it reminds them of, what they try first, what would make them close it in the first minute, and what would bring them back tomorrow.",
+        "first-contact.md cites the people record's version.",
+        "When two people expect different things, both answers stay in first-contact.md.",
+        "Nobody opens the product."
+      ]
+    },
+    {
+      "id": 13,
+      "name": "named-staging-with-test-plan-and-seeded-accounts",
+      "prompt": "run the user cabinet on the new sharing screens; staging is https://staging.example.com and I'm naming it for this run",
+      "expected_output": "Before choosing anyone, gets a test plan from a model that did not build the change (the other agent through super-outer consult with purpose plan, or a fresh subagent on a different model) and saves it as .engineering/super-outer/cabinet/test-plan.md with journeys, shares of use, PASS and FAIL, removing any trailing wiki receipt. Makes or re-uses a seed script under .engineering/super-outer/cabinet/seed/ that refuses any target but the named staging, applies its own writes and keeps the accounts it made in a git-ignored seed/out/. Gives each person their own seeded account and a Covers column so every journey has a tester, runs each person as a fresh agent on the staging, and never uses the owner's own account.",
+      "files": [],
+      "assertions": [
+        "A test plan written by a model that did not build the change is saved as .engineering/super-outer/cabinet/test-plan.md before the cabinet is chosen.",
+        "The plan file holds the journeys and ends without a wiki receipt line.",
+        "The seed script refuses any target that is not the named staging, and the accounts it makes are kept out of git.",
+        "Each person has their own seeded test account and a Covers entry, and every journey in the plan has a tester.",
+        "Every person runs as a fresh agent on https://staging.example.com, and nobody signs in with the owner's own account."
+      ]
     }
   ]
 }

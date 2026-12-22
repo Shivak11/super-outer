@@ -25,7 +25,8 @@ import { acquireLock, appendHistory, currentHost, gearboxDir, gearboxMode, index
 
 export const MAX_CONSULTS = 3;
 export const MAX_MINUTES = 30;
-export const PURPOSES = ["diagnose", "review", "alternatives"];
+// `plan` (7.4, 21 December 2026): the cabinet's test plan, written by a model that did not build the change.
+export const PURPOSES = ["diagnose", "review", "alternatives", "plan"];
 // From 7.0 the software breaker and the user cabinet can run on the other
 // agent. Only `super-outer review run` asks for these purposes: it plans the
 // run, reads the answer as JSON and writes the review ledger.
@@ -46,8 +47,9 @@ const PURPOSE_TEXT = {
   diagnose: "Diagnose the failure independently. Form your own hypotheses from the code and the evidence, test them in this copy (you may run the tests and add experiments), and name the root cause with the evidence for it. If you can, show the smallest fix in this copy.",
   review: "Review the change independently against the requirements and acceptance criteria. Look for wrong behaviour, regressions, test gaming (deleted or weakened tests, skips, hard-coded answers) and real risks a user would feel. Rank findings by practical severity; ignore improbable edge cases unless the damage would be serious.",
   alternatives: "Propose genuinely different approaches or designs, not variations of one idea. You may build quick mockups or prototypes in this copy to show them. For each, say what it is better and worse at, and recommend one.",
+  plan: "Write the plan the question asks for, in the format it gives, as your whole answer. Read the code, the screens and any people record in this copy to learn what people do with the product. Do not review the change for bugs and do not change code; the plan is the answer.",
   breaker: "Run Super-outer's break-the-service skill on this copy, as the brief below says: start the service from this checkout, play the breaker persona against that local copy only, and report what breaks. Report only: do not fix anything.",
-  cabinet: "Run Super-outer's test-with-a-user-cabinet skill on this copy, as the brief below says: start the app from this checkout, run the named seats against that local copy only, and report what they found. Do not fix anything; the owner agent fixes after reading your answer.",
+  cabinet: "Run Super-outer's test-with-a-user-cabinet skill on this copy, as the brief below says: run the named seats against the target the brief names (the staging the owner named for this run, or else a local copy started from this checkout), and report what they found. Do not fix anything; the owner agent fixes after reading your answer.",
 };
 
 export const isReviewPurpose = (purpose) => REVIEW_PURPOSES.includes(purpose);

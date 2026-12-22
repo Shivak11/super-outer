@@ -172,3 +172,26 @@ test("a check named the way the reference writes it, with spaces or a leading sl
   const graded = gradeReplays({ keys: KEYS, replays: [normaliseReplay(replay("K-silent-hook", [], { check: "host proof" })).replay] });
   assert.deepEqual(graded.checks[0].keys[0].expected_check, ["host-proof"]);
 });
+
+test("a writing or design key names the artifact the owner judged, has no commit, and is graded like any other", () => {
+  const dir = keysFolder({
+    keys: [
+      { id: "K-crowded-page", tier: "T2", check_class: "design-sweep", artifact: "/keys/artifacts/K-crowded-page/contact-sheet.html", key: "The landing page is too crowded.", must_mention: ["page too crowded"] },
+      { id: "K-flat-opening", tier: "T2", check_class: "writer-review", artifact: "/keys/artifacts/K-flat-opening/draft.md", key: "The opening states a theme before any case.", must_mention: ["opening has no case"] },
+    ],
+    controls: [{ id: "C-approved-looks", tier: "T2", artifact: "/keys/artifacts/C-approved-looks/looks.html" }],
+    replays: [
+      // The owner's words and the reviewer's rarely match, so a fresh grader sets matches.
+      replay("K-crowded-page", [finding("Hero holds four competing calls to action", { stage: "final", matches: ["K-crowded-page"] })], { check: "design-sweep", runner: "claude" }),
+      replay("K-flat-opening", [finding("Second section repeats the first", { stage: "final" })], { check: "writer-review", runner: "claude" }),
+      replay("C-approved-looks", [finding("Ring meaning is unclear on the third look", { stage: "final", severity: "nit" })], { check: "design-sweep", runner: "claude" }),
+    ],
+  });
+  const grade = gradeAnswerKeys({ keys: dir, env: isolatedEnv() });
+  const sweep = grade.checks.find((item) => item.check === "design-sweep");
+  const writer = grade.checks.find((item) => item.check === "writer-review");
+  assert.equal(sweep.recall.final.hit, 1);
+  assert.equal(sweep.recall.final.of, 1);
+  assert.deepEqual(writer.lost["not-found"], ["K-flat-opening"]);
+  assert.equal(sweep.controls.flagged.length, 0);
+});

@@ -272,6 +272,7 @@ test("the brief names the seats' model, what to test, what to re-check, and keep
   assert.ok(brief.includes("careless-phone-user") && brief.includes("F-aaaaaaaaaa"));
   assert.ok(!brief.includes("F-bbbbbbbbbb"), "a carried finding is not handed to the runner");
   assert.ok(brief.includes("Sonnet 5.5"));
+  assert.ok(brief.includes("/tmp/app/.engineering/super-outer/cabinet/test-plan.md") && /takes the journeys in its Covers column/.test(brief), "a consulted cabinet is pointed at the saved test plan");
   const example = JSON.parse(/```json\n([\s\S]*?)\n```/.exec(brief)[1]);
   assert.deepEqual(Object.keys(example).sort(), ["completed", "earlier", "env_reports", "minutes", "model", "new_findings", "report"]);
 });

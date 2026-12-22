@@ -23,7 +23,9 @@ Contents:
 - [Example: the study-buddy agent](#example-the-study-buddy-agent)
 
 The map runs after the first facts of the [product brief](product-brief.md)
-are written and before the story walk. It is saved in the brief.
+are written and before the story walk. It is saved in the brief. For a new
+product, a new kind of system, an overhaul or a new main surface, the
+[people record](people.md) is gathered before both.
 
 ## When it runs
 
@@ -51,6 +53,20 @@ Draw one table for each of these people.
 
 A personal tool that only its owner uses has one table. Its owner is both the
 main user and the person who runs it.
+
+When the product has a [people record](people.md), fit each card to one of the
+roles above, the main user or a second role, and cite each card as
+`card <n>, people v<N>`. Cards that share a role share its table, and phases 1 to 3 note
+where those cards differ. Draft phases 1 to 3 (finds it, signs up,
+first use) from each card's channels and from `first-contact.md`: where the
+person first hears of the product, what they expect in the first seconds, what
+they try first, and what would make them close it. Those drafts become the
+recommended answers in the journey interview, and a disagreement that
+`first-contact.md` keeps becomes a question for the owner. When the gather
+found too few voices and wrote no cards, `gaps.md` exists without
+`people.md`: draft the people as this section describes, mark them
+`assumed`, and say on the map that the cards are missing; later stages use
+these people in place of the cards.
 
 ## The eleven phases
 
@@ -252,6 +268,11 @@ launch list and the dependencies.
 - **A scope change** follows [requirement changes](requirement-changes.md). A
   new audience gets its own table. A new device or place changes the phases
   it touches. A new capability adds or changes rows.
+- **Every correction** is read for the premise behind it
+  ([learning loop](learning-loop.md#fix-the-source)). When the owner moves
+  one step ("they should see their last session before they are asked anything"),
+  name what he is protecting for the person, then check every other phase and
+  every other person's table against it, and change the rows that break it.
 
 ## Show the plan, then wait or proceed
 

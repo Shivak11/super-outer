@@ -476,6 +476,7 @@ export function renderBrief(plan) {
   ];
   if (plan.request) lines.push("", "## What the owner asked", "Test what this asks for; the scope below says which parts to cover.", "", ...plan.request.split("\n").map((line) => `> ${line}`), "");
   if (check === "cabinet") lines.push(`The saved cabinet, if there is one: ${path.join(root, ".engineering", "super-outer", "cabinet", "cabinet.md")}. Use its people.`);
+  if (check === "cabinet") lines.push(`The test plan, if there is one: ${path.join(root, ".engineering", "super-outer", "cabinet", "test-plan.md")}. Each seat takes the journeys in its Covers column and signs in with its own seeded test account; do not write a new plan.`);
   if (check === "breaker") lines.push("If the project keeps a breaker ledger (docs/<service>/breaker/LEDGER.md), play the persona it records and read its open entries.");
   if (plan.previous?.report) lines.push(`The previous run's report: ${plan.previous.report}`);
   lines.push("", "## Scope");

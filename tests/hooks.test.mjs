@@ -988,7 +988,7 @@ test("probe records bind activation to the installed source digest and version",
     SUPER_OUTER_HOOK_PROBE_FILE: probeFile,
     SUPER_OUTER_ACTIVATION_ID: "activation-1",
     SUPER_OUTER_SOURCE_DIGEST: "digest-123",
-    SUPER_OUTER_VERSION: "7.2.0"
+    SUPER_OUTER_VERSION: "7.4.0"
   });
   const raw = fs.readFileSync(probeFile, "utf8");
   const records = raw.trim().split("\n").map((line) => JSON.parse(line));
@@ -997,7 +997,7 @@ test("probe records bind activation to the installed source digest and version",
   assert.deepEqual(records.map((record) => record.phase), ["started", "routed", "completed"]);
   assert.equal(records[1].route_reader, "words");
   assert.equal(raw.includes("ordinary prompt"), false);
-  assert.ok(records.every((record) => record.source_digest === "digest-123" && record.version === "7.2.0"));
+  assert.ok(records.every((record) => record.source_digest === "digest-123" && record.version === "7.4.0"));
 });
 
 test("official Codex apply_patch changes continue and path drift warns", () => {

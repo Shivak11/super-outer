@@ -43,7 +43,20 @@ that must work without anyone teaching them. For a learning harness: start a
 lesson, get unstuck in the middle of a lesson, and come back the next day and
 continue.
 
-- Take the people and journeys from the product's
+- Take the people from the product's [people record](people.md) when one
+  exists, and the critical journeys from its `discovery.md` and
+  `first-contact.md`: the jobs people most often try to get done, and what
+  they expect and try first when they arrive. Each `[P1]` entry names the
+  card it comes from and the record's version in the form
+  `card <n>, people v<N>`, for example
+  `[P1] First-time team lead (card 2, people v3)`. The apps the cards name
+  as what people use today, or as what the product reminds them of, are the
+  first candidates for the benchmarks in part 4 and the familiar patterns in
+  part 8. For a new product, a new kind of system, an overhaul or a new main
+  surface with no record, gather it first. When the gather found too few voices and wrote no
+  cards, take the people from the journey map, marked `assumed`, and say in
+  `research.md` that the cards are missing.
+- Otherwise take the people and journeys from the product's
   [journey map](journey-map.md) when one exists. Otherwise draft only the
   phases the work touches and mark each line `assumed`.
 - Organise everything after this by journey. The scripted journeys that run

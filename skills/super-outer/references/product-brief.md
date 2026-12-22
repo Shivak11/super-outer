@@ -32,6 +32,17 @@ Contents:
 | New product, new feature, overhaul or new subsystem | Write the brief, or add to it, before the journey map and the story walk |
 | Fix, regression or maintenance | Never written and never asked about. Read it if it exists |
 
+- For a new product, a new kind of system, an overhaul or a new main
+  surface, the [people record](people.md) is gathered first. When
+  `.engineering/super-outer/people/` holds `people.md` and `discovery.md`,
+  the "Who uses it" row and the most common action are drafted from them:
+  the group discovery names as the first to build for, and the job its
+  people most often try to get done. The row cites the cards it draws on, as
+  `card <n>, people v<N>`, and the interview's recommended answers come from
+  the cards. When the folder holds `gaps.md` without `people.md`, the gather
+  found too few voices: draft the row as below and say that the cards are
+  missing.
+
 - In an empty repository, start from the owner's request and run the
   interview below.
 - In an existing repository, draft the brief from what the code already shows:

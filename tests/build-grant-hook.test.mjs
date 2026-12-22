@@ -31,11 +31,14 @@ const SHORT_GRANT = "You may choose the libraries you need. Go ahead and build i
 
 // ---------------------------------------------------------------- the lines this change owns
 
-const GRANTED_BRIEF = `The owner authorised this build within the limits in this request. Prepare the brief, journey map and customer story walk (${ref("product-brief.md")}, ${ref("journey-map.md")}, ${ref("story-walk.md")}). If the request leaves open who will use it, or in which app or on which device, and the build depends on that, ask that one question first. Otherwise show the plan and assumptions, then build the authorised parts this turn. Ask only about an uncovered owner decision and pause only the work that depends on it. The brief interview sits outside the question allowance.`;
+const GRANTED_BRIEF = `The owner authorised this build within the limits in this request. Build the people record, then prepare the brief, journey map and customer story walk (${ref("product-brief.md")}, ${ref("journey-map.md")}, ${ref("story-walk.md")}). If the request leaves open who will use it, or in which app or on which device, and the build depends on that, ask that one question first. Otherwise show the plan and assumptions, then build the authorised parts this turn. Ask only about an uncovered owner decision and pause only the work that depends on it. The brief interview sits outside the question allowance.`;
 const GRANTED_WALK = `Read .engineering/super-outer/product-brief.md and reuse its answers. Update the affected journey rows (${ref("journey-map.md")}) and walk the changed customer story (${ref("story-walk.md")}). Show the revised plan and proceed this turn within the owner's stated limits. Pause dependent work for any new owner decision.`;
+// 7.3 review: with a brief, a new product or an overhaul of what people see also names the people record.
+const GRANTED_PEOPLE_WALK = `Read .engineering/super-outer/product-brief.md and reuse its answers. Build the people record, or reuse it when it is under 90 days old. Update the affected journey rows (${ref("journey-map.md")}) and walk the changed customer story (${ref("story-walk.md")}). Show the revised plan and proceed this turn within the owner's stated limits. Pause dependent work for any new owner decision.`;
 const GRANTED_ASSUMPTIONS = `Show customer-visible assumptions in one block (${ref("product-intent.md")}). Proceed this turn on delegated choices. Ask about any remaining owner choice before building what depends on it. That question counts once.`;
-const WAITING_BRIEF = `No product brief yet, and this request reads as new work. For new work, Super-outer runs the brief interview, writes the journey map with the owner phase by phase, walks one customer's story through the simplest design and looks up how this kind of system is built (${ref("product-brief.md")}, ${ref("journey-map.md")} and ${ref("story-walk.md")}). The owner sees that plan, and nothing is built until the owner replies, including when the owner asked for defaults. First of all, if the request does not say in which app or on which device people will use this, ask that one question in plain words and wait for the answer, even when the owner said to go ahead: a build for the wrong app is wasted. The interview sits outside this task's question allowance.`;
+const WAITING_BRIEF = `No product brief yet, and this request reads as new work. For new work, Super-outer first builds the people record, then runs the brief interview, writes the journey map with the owner phase by phase, walks one customer's story through the simplest design and looks up how this kind of system is built (${ref("product-brief.md")}, ${ref("journey-map.md")} and ${ref("story-walk.md")}). The owner sees that plan, and nothing is built until the owner replies, including when the owner asked for defaults. First of all, if the request does not say in which app or on which device people will use this, ask that one question and wait for the answer, even when the owner said to go ahead. The interview sits outside this task's question allowance.`;
 const WAITING_WALK = `A product brief exists at .engineering/super-outer/product-brief.md. It is read before any question, and its answers are not asked again. This work changes the shape of the system, so Super-outer writes the journey map with the owner, or changes the rows this work touches when a map is recorded (${ref("journey-map.md")}), walks one customer's story through the simplest design and looks up how this kind of system is built (${ref("story-walk.md")}), asks only what the brief does not answer, and shows the owner the plan. Nothing is built until the owner replies.`;
+const WAITING_PEOPLE_WALK = `A product brief exists at .engineering/super-outer/product-brief.md. It is read before any question, and its answers are not asked again. This work changes the shape of the system, so Super-outer first builds the people record, or reuses it when it is under 90 days old, then writes the journey map with the owner, or changes the rows this work touches when a map is recorded (${ref("journey-map.md")}), walks one customer's story through the simplest design and looks up how this kind of system is built (${ref("story-walk.md")}), asks only what the brief does not answer, and shows the owner the plan. Nothing is built until the owner replies.`;
 const WAITING_ASSUMPTIONS = `For what a customer will see, Super-outer lists its assumptions in one block and asks the owner to reply 'ok' or correct any line, before it is built. That block counts as one question: ${ref("product-intent.md")}.`;
 const BRIEF_OFFER = `No product brief yet. For a plain new feature, Super-outer drafts one from what the code shows, saves it, and offers the interview without holding up the change: ${ref("product-brief.md")}.`;
 
@@ -84,7 +87,7 @@ const STUDY_BUDDY_ROUTE = route("FULL", 7, "ai-llm, backend-api, data-migrations
 const FILTER = "Add a filter to the orders page";
 const FILTER_ROUTE = route("FOCUSED", 4, "product-ui-ux-motion", NO_LIBRARY, tier(FILTER));
 const PRINT_DESK_GRANTED = [...PRINT_DESK_ROUTE, GRANTED_BRIEF, APPROACH, GRANTED_ASSUMPTIONS, GRANTED_DESIGN_PATH].join(" ");
-const PRINT_DESK_GRANTED_WITH_BRIEF = [...PRINT_DESK_ROUTE, GRANTED_WALK, APPROACH, GRANTED_ASSUMPTIONS, GRANTED_DESIGN_PATH].join(" ");
+const PRINT_DESK_GRANTED_WITH_BRIEF = [...PRINT_DESK_ROUTE, GRANTED_PEOPLE_WALK, APPROACH, GRANTED_ASSUMPTIONS, GRANTED_DESIGN_PATH].join(" ");
 
 // No sentence of the waiting branch, in any wording the hook has used for it.
 const WAITING_WORDING = /nothing is built|until the owner replies|before it is built|reply 'ok'/i;
@@ -141,7 +144,7 @@ test("the print-desk request later in a session that already got the waiting lin
   for (const brief of [false, true]) {
     const fx = repo({ brief });
     // The first request of the session waits, and its line is said once a session.
-    assert.ok(say(fx, MOCK_INTERVIEWS).includes(brief ? WAITING_WALK : WAITING_BRIEF));
+    assert.ok(say(fx, MOCK_INTERVIEWS).includes(brief ? WAITING_PEOPLE_WALK : WAITING_BRIEF));
     const context = say(fx, PRINT_DESK);
     assert.equal(context, brief ? PRINT_DESK_GRANTED_WITH_BRIEF : PRINT_DESK_GRANTED);
     assert.doesNotMatch(context, WAITING_WORDING);
@@ -151,11 +154,38 @@ test("the print-desk request later in a session that already got the waiting lin
 test("a follow-up that continues the task and itself grants the build gets the granted line", () => {
   for (const brief of [false, true]) {
     const fx = repo({ brief });
-    assert.ok(say(fx, MOCK_INTERVIEWS).includes(brief ? WAITING_WALK : WAITING_BRIEF));
+    assert.ok(say(fx, MOCK_INTERVIEWS).includes(brief ? WAITING_PEOPLE_WALK : WAITING_BRIEF));
     const context = say(fx, SHORT_GRANT);
     // The hook took the continuation path, which before 6.8 returned before any brief line.
-    assert.equal(context, [continues("FULL", "new-product-setup"), WALK_DUE, brief ? GRANTED_WALK : GRANTED_BRIEF].join(" "));
+    assert.equal(context, [continues("FULL", "new-product-setup"), WALK_DUE, brief ? GRANTED_PEOPLE_WALK : GRANTED_BRIEF].join(" "));
     assert.doesNotMatch(context, WAITING_WORDING);
+  }
+});
+
+// 7.3 review: a replacement waits for the brief or the walk like any work that
+// reshapes the system, but neither turn names the people record.
+test("a replacement held in one turn and granted in the next never names the people record", () => {
+  for (const brief of [false, true]) {
+    const fx = repo({ brief });
+    const first = say(fx, "Replace our Postgres database with Cloudflare D1");
+    assert.match(first, brief ? /A product brief exists/ : /No product brief yet, and this request reads as new work/);
+    if (brief) assert.ok(first.includes(WAITING_WALK), first);
+    const context = say(fx, SHORT_GRANT);
+    assert.match(context, brief ? /reuse its answers/ : /The owner authorised this build within/);
+    if (brief) assert.ok(context.includes(GRANTED_WALK), context);
+    assert.doesNotMatch(`${first} ${context}`, /people record/);
+  }
+});
+
+// A new product held earlier in the session does not lend the people record
+// to a later replacement that grants its own build.
+test("a granted replacement after a held new product never names the people record", () => {
+  for (const brief of [false, true]) {
+    const fx = repo({ brief });
+    assert.ok(say(fx, MOCK_INTERVIEWS).includes(brief ? WAITING_PEOPLE_WALK : WAITING_BRIEF));
+    const context = say(fx, `Replace our Postgres database with Cloudflare D1. ${SHORT_GRANT}`);
+    assert.match(context, brief ? /reuse its answers/ : /The owner authorised this build within/, context);
+    assert.doesNotMatch(context, /people record/, context);
   }
 });
 
@@ -192,7 +222,7 @@ test("a bare 'build me X' waits, and 'use your defaults' waits too", () => {
     assert.equal(withoutBrief, [...STUDY_BUDDY_ROUTE, WAITING_BRIEF, APPROACH, WAITING_ASSUMPTIONS].join(" "), prompt);
     assert.doesNotMatch(withoutBrief, GRANTED_WORDING, prompt);
     const withBrief = say(repo({ brief: true }), prompt);
-    assert.equal(withBrief, [...STUDY_BUDDY_ROUTE, WAITING_WALK, APPROACH, WAITING_ASSUMPTIONS].join(" "), prompt);
+    assert.equal(withBrief, [...STUDY_BUDDY_ROUTE, WAITING_PEOPLE_WALK, APPROACH, WAITING_ASSUMPTIONS].join(" "), prompt);
     assert.doesNotMatch(withBrief, GRANTED_WORDING, prompt);
   }
 });
@@ -304,6 +334,7 @@ const hookLine = (name) => {
 };
 const WAITING_BRIEF = hookLine("BRIEF_LINE");
 const WAITING_WALK = hookLine("WALK_LINE");
+const WAITING_PEOPLE_WALK = hookLine("PEOPLE_WALK_LINE");
 const WAITING_ASSUMPTIONS = hookLine("ASSUMPTION_LINE");
 const DESIGN_PATH = hookLine("DESIGN_PATH_LINE");
 const APPROACH = hookLine("APPROACH_LINE");
@@ -321,12 +352,12 @@ const bookingRoute = (prompt) => [
   `Failure-mode libraries for this request, worked in "now" then "decide" order before Super-outer's own questions: ${ref(path.join("archetypes", "new-product-setup.json"))}. Each mode is checked against the repository first; one it answers is reported as settled, not asked, and the rest share the allowance.`,
 ];
 const WAITS_NO_BRIEF = (prompt) => [...bookingRoute(prompt), WAITING_BRIEF, APPROACH, WAITING_ASSUMPTIONS, DESIGN_PATH].join(" ");
-const WAITS_WITH_BRIEF = (prompt) => [...bookingRoute(prompt), WAITING_WALK, APPROACH, WAITING_ASSUMPTIONS, DESIGN_PATH].join(" ");
+const WAITS_WITH_BRIEF = (prompt) => [...bookingRoute(prompt), WAITING_PEOPLE_WALK, APPROACH, WAITING_ASSUMPTIONS, DESIGN_PATH].join(" ");
 // "Go ahead and build" also reads as a request to plan the build, so the
 // recounting turn gets the line that names the missing walk and journey map.
 const WALK_DUE = `No customer story walk is recorded for the new work this session is planning, and no journey map is recorded either. Before the plan, Super-outer writes the journey map with the owner phase by phase (${ref("journey-map.md")}), then walks one customer's week through the design with the owner (${ref("story-walk.md")}), and saves both tables to the product brief or the intent record. Not yet covered by the code or a recorded walk: many people doing this at the same moment; a person coming back days later; something slow or down halfway through; someone misusing it; what each use costs; someone other than a developer needing to change it; data that must be kept or deleted. The owner is asked only the choices that are theirs, in the customer's terms.`;
 const RECOUNTED_NO_BRIEF = [...bookingRoute(RECOUNTED), WALK_DUE, WAITING_BRIEF, APPROACH, WAITING_ASSUMPTIONS, DESIGN_PATH].join(" ");
-const RECOUNTED_WITH_BRIEF = [...bookingRoute(RECOUNTED), WALK_DUE, WAITING_WALK, APPROACH, WAITING_ASSUMPTIONS, DESIGN_PATH].join(" ");
+const RECOUNTED_WITH_BRIEF = [...bookingRoute(RECOUNTED), WALK_DUE, WAITING_PEOPLE_WALK, APPROACH, WAITING_ASSUMPTIONS, DESIGN_PATH].join(" ");
 
 // Every wording the hook uses to tell the assistant to go ahead.
 const GRANTED_WORDING = /The owner authorised (?:this|the) build|proceed this turn|build the authorised parts this turn|Proceed this turn on delegated choices|build it this turn/i;
@@ -406,7 +437,7 @@ test("after a turn that was granted, recounting it grants nothing", () => {
     assert.match(context, /^Super-outer routed this request as FULL\./);
     assert.doesNotMatch(context, /The owner authorised this build/);
     assert.doesNotMatch(context, GRANTED_WORDING);
-    assert.ok(context.includes(brief ? WAITING_WALK : WAITING_BRIEF), context);
+    assert.ok(context.includes(brief ? WAITING_PEOPLE_WALK : WAITING_BRIEF), context);
     assert.ok(context.includes(WAITING_ASSUMPTIONS), context);
     assert.ok(context.includes(DESIGN_PATH), context);
   }
@@ -415,7 +446,7 @@ test("after a turn that was granted, recounting it grants nothing", () => {
 test("after a turn that was told to wait, recounting a go-ahead does not lift the hold", () => {
   for (const brief of [false, true]) {
     const fx = repo({ brief });
-    assert.ok(say(fx, MOCK_INTERVIEWS).includes(brief ? WAITING_WALK : WAITING_BRIEF));
+    assert.ok(say(fx, MOCK_INTERVIEWS).includes(brief ? WAITING_PEOPLE_WALK : WAITING_BRIEF));
     const context = say(fx, RECOUNTED);
     assert.notEqual(context, "");
     assert.doesNotMatch(context, /The owner authorised this build/);

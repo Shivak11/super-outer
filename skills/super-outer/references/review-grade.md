@@ -1,9 +1,9 @@
 # Grading the checks on past misses
 
 Each check keeps its place only where it catches real problems. The answer
-keys are the owner's real misses: the commit before each fix, a one-sentence
-key, the check class that should have caught it, and what a finding must
-mention to count. The controls are clean merged changes, where a good review
+keys are the owner's real misses: the commit before each fix (or, for writing
+and design, the artifact he judged), a one-sentence key, the check class that
+should have caught it, and what a finding must mention to count. The controls are clean merged changes, where a good review
 raises nothing important. Both stay on the owner's machine, by default in
 `~/.local/share/super-outer/answer-keys/` (`keys.json`, `controls.json`). They
 quote private repositories: never copy a key, a control or a replay into a
@@ -46,6 +46,32 @@ reads the key's `must_mention` beside the finding; without it, the finding
 counts when it carries most of the words of one must-mention phrase.
 
 Replay controls the same way.
+
+## Keys for writing and design
+
+A plugin's reviewer of a draft or a set of screens is graded the same way. Its
+keys come from the owner's recorded verdicts in the taste stores (`kit taste
+report --plugin <id> --json`), which name the work that was shown:
+
+- A key is a rejection or correction whose showing recorded an artifact path.
+  It carries `artifact` (the file or folder the owner judged, copied into
+  `<keys folder>/artifacts/<case id>/` so it survives the project moving on),
+  `key` (one sentence of what was wrong, from the owner's words) and
+  `must_mention` (the short phrases a finding must carry to count). It has no
+  repository or `before_commit`.
+- A control is an approval of the same kind, with its `artifact`.
+- A verdict whose showing recorded no artifact cannot be replayed. Leave it
+  out and count it, because that count shows how much recording is missing.
+
+Name the checks after the plugin's reviewer: `writer-review` for super-writer's
+reviewer, `design-sweep` for super-design's sweep reviewer, `learner-review`
+for shva's reviewers. To replay one, give a fresh agent the reviewer's own
+procedure from the installed plugin, the artifact and the job as it stood then
+(product, audience, purpose, surface), never the verdict, the key or any other
+file in the keys folder. It writes one replay record. Then a second fresh agent
+reads each finding beside the key's `must_mention` and sets `matches`, because
+the owner's words rarely share the reviewer's vocabulary ("too many cards" and
+"the page holds four competing calls to action" name one fault).
 
 ## Grade
 

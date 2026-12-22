@@ -33,7 +33,7 @@ const sourceFixture = () => {
   const root = tempDir("super-outer-package-source-");
   for (const relative of [".codex-plugin/plugin.json", ".claude-plugin/plugin.json"]) {
     fs.mkdirSync(path.dirname(path.join(root, relative)), { recursive: true });
-    fs.writeFileSync(path.join(root, relative), JSON.stringify({ name: "super-outer", version: "7.2.0" }));
+    fs.writeFileSync(path.join(root, relative), JSON.stringify({ name: "super-outer", version: "7.4.0" }));
   }
   fs.mkdirSync(path.join(root, "hooks"), { recursive: true });
   fs.writeFileSync(path.join(root, "hooks/hooks.json"), "{}\n");

@@ -200,6 +200,19 @@ test("stage A briefs leave out the owner agent's hypotheses; stage B includes th
   assert.match(a, /Write your complete answer.*\/c\/a\.md/);
 });
 
+// 21 December 2026: the user cabinet's test plan is written by the other agent with purpose `plan`, and a
+// cabinet run on the other agent runs against the target its brief names, staging included.
+test("a plan consultation writes the plan and changes no code; a consulted cabinet runs on the target its brief names", () => {
+  const base = { root: "/r", copy: "/c", answerFile: "/c/a.md", failures: [], diffStat: "" };
+  const plan = buildBrief(normaliseRequest({ purpose: "plan", question: "Write the cabinet's test plan." }, { host: "claude" }), base);
+  assert.match(plan, /## Your job\nWrite the plan the question asks for/);
+  assert.match(plan, /Do not review the change for bugs and do not change code/);
+  assert.match(plan, /Write your complete answer.*\/c\/a\.md/);
+  const cabinet = buildBrief(normaliseRequest({ purpose: "cabinet", question: "Run the cabinet." }, { host: "claude", reviewRun: true }), { ...base, answerFile: "/c/answer.json" });
+  assert.match(cabinet, /against the target the brief names \(the staging the owner named for this run, or else a local copy started from this checkout\)/);
+  assert.doesNotMatch(cabinet, /against that local copy only/);
+});
+
 test("budget: at most three consultations per task, reserved atomically", () => {
   const env = freshEnv();
   const { dir } = repo();

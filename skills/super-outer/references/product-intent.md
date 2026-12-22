@@ -164,10 +164,24 @@ owner can correct one by one:
    change of words keeps the design exactly as it is.
 3. **Starting point:** the last version the owner approved, linked, or
    "nothing approved yet".
-4. **People and critical journeys,** from the research.
+4. **People and critical journeys,** from the research. When the product has
+   a [people record](people.md), this line names the record's version and the
+   cards it draws on, as `card <n>, people v<N>`, for example
+   `cards 1 and 2, people v3`.
 5. **Kind of surface, host, and the apps it should feel like,** shown as
    captured screens, with the recommendation and its chain of reasons from
    `research.md`.
+
+Under the five lines, add what the owner's earlier notes on matching work
+mean for this one. Read his past reasons for this product, surface and skill
+(`kit taste report --plugin super-outer --json`, and `super-design.mjs taste
+reasons` when super-design draws the screens), write the premise behind each
+(what he was protecting for the person using the screens), check it against
+his recorded principles, and show at most three premises, each with the choice
+it changes in this job. Never list his old notes as they are, and never turn
+one into a literal rule ([taste-fit](../../taste-fit/SKILL.md#past-verdicts-in-front-of-new-work)).
+Hand the same premises to the design prototyper and the experience reviewer.
+When nothing matches, add nothing. It adds no question.
 
 Add one line for each source that could not be reached. When the kind of
 surface is unclear, it opens the card as a question with your recommended
@@ -177,8 +191,9 @@ kind. For example:
 Stage: see directions.
 How far: the layout of the lesson screen; words and colours stay.
 Starting point: nothing approved yet.
-People and journeys: a working professional learning in short sessions;
-start a lesson, get unstuck mid-lesson, come back next day and continue.
+People and journeys (cards 1 and 2, people v3): a working professional
+learning in short sessions; start a lesson, get unstuck mid-lesson, come back
+next day and continue.
 Kind: a harness inside Claude Code; it should feel like Claude and Cursor,
 with a progress rail like Duolingo's (screens attached). Recommended: a
 progress panel beside the host's chat, because the host already supplies the
