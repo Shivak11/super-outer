@@ -148,7 +148,7 @@ test("the breaker and the cabinet say where the installed launcher is when the b
   }
 });
 
-// 21 December 2026, rehearsal.page: the cabinet ran on named staging with seeded test accounts after a
+// 21 December 2026, a page-publishing project: the cabinet ran on named staging with seeded test accounts after a
 // test plan written by a separate model, and a design review's added sentences gave way to visual fixes.
 test("the cabinet runs on named staging with seeded accounts after a separate model's test plan, read from its file", () => {
   const skill = read("skills/test-with-a-user-cabinet/SKILL.md");
@@ -169,7 +169,7 @@ test("the cabinet runs on named staging with seeded accounts after a separate mo
 
 test("the kit's lessons hold the visual fix for added sentences and the wiki receipt that replaces a run's last message", () => {
   const lessons = read("skills/super-outer/references/lessons.md");
-  assert.match(lessons, /## A design review that adds sentences\n\n- Learned: 21 December 2026, rehearsal\.page\. Source: the owner, 21 December\n  2026: "Never use text for what can be done better with visuals\/motion\/animation\n  and such\."/);
+  assert.match(lessons, /## A design review that adds sentences\n\n- Learned: 21 December 2026, a page-publishing project\. Source: the owner, 21 December\n  2026: "Never use text for what can be done better with visuals\/motion\/animation\n  and such\."/);
   assert.match(lessons, /## A run's last message can be the wiki receipt\n\n- Learned: 21 December 2026/);
   assert.match(lessons, /What to do: name a result file in the prompt/);
   assert.match(read("skills/super-outer/references/design-package.md"), /answered with a visual fix first/);

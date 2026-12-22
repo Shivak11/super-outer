@@ -2,7 +2,7 @@
 
 A cabinet tests what someone decided to test. When the agent that built the change also chooses the journeys, it tests the paths it already thought of. So before anyone is chosen, a model that did not build the change writes the plan: what people do with this product, how often, and what passing and failing look like. The cabinet's people are then given the journeys to cover.
 
-This step came from the rehearsal.page cabinet of 21 December 2026: a plan written by a separate model (twelve journeys, weighted by share of use) decided which of six testers covered which journeys, and the run found eleven defects, two of them major.
+This step came from the cabinet of a page-publishing project, 21 December 2026: a plan written by a separate model (twelve journeys, weighted by share of use) decided which of six testers covered which journeys, and the run found eleven defects, two of them major.
 
 ## Who writes it
 

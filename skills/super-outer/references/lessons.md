@@ -103,13 +103,13 @@ about one project belongs in that project's
 
 ## A design review that adds sentences
 
-- Learned: 21 December 2026, rehearsal.page. Source: the owner, 21 December
+- Learned: 21 December 2026, a page-publishing project. Source: the owner, 21 December
   2026: "Never use text for what can be done better with visuals/motion/animation
   and such." and "So much small text....yuk."
 - Trigger: a design review, usability sweep, experience review or user cabinet
   proposes adding a sentence (a subline, a helper line, a confirmation
   message, an explanation) to make a screen clearer.
-- What goes wrong: on rehearsal.page the reviewers' and testers' fixes for
+- What goes wrong: on a page-publishing project the reviewers' and testers' fixes for
   unclear controls were sentences, and the site gathered 12 to 14 px lines
   that explained icons, toggles and state changes it already showed. The owner
   sent the small text back, and the fixes he accepted were visual: a copy
@@ -128,7 +128,7 @@ about one project belongs in that project's
 
 ## A run's last message can be the wiki receipt
 
-- Learned: 21 December 2026, rehearsal.page (the cabinet's test plan). Source:
+- Learned: 21 December 2026, a page-publishing project (the cabinet's test plan). Source:
   the owner's handover of 21 December 2026, item 4: a Codex run's final message
   became the wiki receipt and overwrote its output file (`codex exec -o`).
 - Trigger: a step runs `codex exec` or `claude -p` and takes its result from
@@ -141,7 +141,7 @@ about one project belongs in that project's
   reply with a "Wiki disposition:" receipt and blocks a reply that lacks one.
   The run then either appends the receipt to its answer or writes one more
   message, the receipt, which `-o` saves in place of the work. On 21 December
-  2026 a Codex run's output file on rehearsal.page was overwritten this way,
+  2026 a Codex run's output file on a page-publishing project was overwritten this way,
   and the cabinet's test plan, written through Codex the same day, was
   committed with the receipt appended.
 - What to do: name a result file in the prompt, have the run write its result
